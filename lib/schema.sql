@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS wishlist_items (
   url         TEXT    NOT NULL DEFAULT '',
   notes       TEXT    NOT NULL DEFAULT '',
   priority    INTEGER NOT NULL DEFAULT 50,
+  cooldown_days INTEGER NOT NULL DEFAULT 30,
   created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT    NOT NULL DEFAULT (datetime('now'))
 );

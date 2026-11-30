@@ -48,19 +48,20 @@ function getDomain(urlStr: string): string {
   }
 }
 
-const WISHLIST_COOLDOWN_DAYS = 30;
+const DEFAULT_COOLDOWN_DAYS = 30;
 
-function CooldownRing({ days }: { days: number }) {
+function CooldownRing({ days, total }: { days: number; total: number }) {
   const d = Math.max(0, days);
-  const pct = Math.min(d / WISHLIST_COOLDOWN_DAYS, 1);
+  const pct = Math.min(d / total, 1);
+  const pctLabel = Math.round(pct * 100);
   const r = 14;
   const c = 2 * Math.PI * r;
-  const ready = d >= WISHLIST_COOLDOWN_DAYS;
+  const ready = d >= total;
 
   return (
     <span
       className="inline-flex items-center justify-end"
-      title={`${d} ${d === 1 ? "day" : "days"} waiting${ready ? " — cooldown passed (ready to purchase)" : ` · ${WISHLIST_COOLDOWN_DAYS - d}d remaining`}`}
+      title={`${d} ${d === 1 ? "day" : "days"} waiting${ready ? " — cooldown passed (ready to purchase)" : ` · ${total - d}d remaining of ${total}d`}`}
     >
       <span className="relative inline-flex h-8 w-8 items-center justify-center">
         <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden="true">
@@ -76,8 +77,8 @@ function CooldownRing({ days }: { days: number }) {
             className={ready ? "stroke-accent" : "stroke-accent/70"}
           />
         </svg>
-        <span className={`tabular relative text-[11px] font-semibold ${ready ? "text-accent" : "text-ink"}`}>
-          {d}
+        <span className={`tabular relative text-[10px] font-semibold ${ready ? "text-accent" : "text-ink"}`}>
+          {pctLabel}%
         </span>
       </span>
     </span>
@@ -118,6 +119,7 @@ export default function WishlistClient({
   const [addUrl, setAddUrl] = useState("");
   const [addNotes, setAddNotes] = useState("");
   const [addPriority, setAddPriority] = useState<number>(50);
+  const [addCooldown, setAddCooldown] = useState("30");
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
@@ -133,6 +135,7 @@ export default function WishlistClient({
   const [editUrl, setEditUrl] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [editPriority, setEditPriority] = useState<number>(50);
+  const [editCooldown, setEditCooldown] = useState("30");
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -278,10 +281,10 @@ export default function WishlistClient({
         return (a.url || "").localeCompare(b.url || "") * dir;
       }
       if (sort.key === "waiting") {
-        const daysA = daysSinceDate(a.createdAt.slice(0, 10)) ?? 0;
-        const daysB = daysSinceDate(b.createdAt.slice(0, 10)) ?? 0;
-        if (daysA !== daysB) {
-          return (daysA - daysB) * dir;
+        const pctA = (daysSinceDate(a.createdAt.slice(0, 10)) ?? 0) / (a.cooldownDays || DEFAULT_COOLDOWN_DAYS);
+        const pctB = (daysSinceDate(b.createdAt.slice(0, 10)) ?? 0) / (b.cooldownDays || DEFAULT_COOLDOWN_DAYS);
+        if (pctA !== pctB) {
+          return (pctA - pctB) * dir;
         }
         return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
       }
@@ -339,6 +342,7 @@ export default function WishlistClient({
           url: addUrl.trim(),
           notes: addNotes.trim(),
           priority: addPriority,
+          cooldownDays: Number(addCooldown) || DEFAULT_COOLDOWN_DAYS,
         }),
       });
 
@@ -356,6 +360,7 @@ export default function WishlistClient({
       setAddUrl("");
       setAddNotes("");
       setAddPriority(50);
+      setAddCooldown("30");
       setShowAddForm(false);
       setAddBusy(false);
       load();
@@ -375,6 +380,7 @@ export default function WishlistClient({
     setEditUrl(item.url);
     setEditNotes(item.notes);
     setEditPriority(item.priority);
+    setEditCooldown(String(item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS));
     setEditError(null);
   };
 
@@ -397,6 +403,7 @@ export default function WishlistClient({
           url: editUrl.trim(),
           notes: editNotes.trim(),
           priority: editPriority,
+          cooldownDays: Number(editCooldown) || DEFAULT_COOLDOWN_DAYS,
         }),
       });
 
@@ -767,6 +774,20 @@ export default function WishlistClient({
             </div>
 
             <div>
+              <label className="label" htmlFor="add-cooldown">Cooldown (days)</label>
+              <input
+                id="add-cooldown"
+                type="number"
+                min="1"
+                max="3650"
+                value={addCooldown}
+                onChange={(e) => setAddCooldown(e.target.value)}
+                className="input w-28 tabular"
+              />
+              <p className="text-xs text-muted mt-1">Default is 30 days.</p>
+            </div>
+
+            <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="label mb-0" htmlFor="add-priority">Priority</label>
                 <span className="text-xs font-semibold tabular text-muted">{addPriority}</span>
@@ -944,7 +965,7 @@ export default function WishlistClient({
               <tbody>
                 {paginatedItems.map((item) => {
                   const daysWaiting = daysSinceDate(item.createdAt.slice(0, 10)) ?? 0;
-                  const cooldownPassed = daysWaiting >= 30;
+                  const cooldownPassed = daysWaiting >= (item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS);
 
                   return (
                     <tr
@@ -1184,7 +1205,7 @@ export default function WishlistClient({
 
                       {/* Cooldown */}
                       <td className="tabular px-2 sm:px-4 py-2 sm:py-2.5 align-middle text-right text-[13px]">
-                        <CooldownRing days={daysWaiting} />
+                        <CooldownRing days={daysWaiting} total={item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS} />
                       </td>
 
                       {/* Actions: Edit icon removed, only Bought and Delete */}
@@ -1353,6 +1374,20 @@ export default function WishlistClient({
                   className="input w-16 shrink-0 py-1 px-2 text-center text-sm font-semibold tabular"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="edit-cooldown">Cooldown (days)</label>
+              <input
+                id="edit-cooldown"
+                type="number"
+                min="1"
+                max="3650"
+                value={editCooldown}
+                onChange={(e) => setEditCooldown(e.target.value)}
+                className="input w-28 tabular"
+              />
+              <p className="text-xs text-muted mt-1">Default is 30 days.</p>
             </div>
 
             <div>
