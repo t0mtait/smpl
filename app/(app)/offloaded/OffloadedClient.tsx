@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Item } from "@/lib/db";
+import { quarterToOrder } from "@/lib/dates";
 import { CATEGORIES, formatCategory, formatMoney, formatQuarter, getCurrencySymbol, getItemStatusInfo, getYearStyle } from "@/lib/format";
 import { shouldAutoSelectInput } from "@/lib/device";
 import { CategoryTag, Pagination, StatusTag } from "@/components/ui";
@@ -24,9 +25,15 @@ import { handleFormQuickSave } from "@/lib/keyboard";
 export default function OffloadedClient({
   initialItems,
   saleAmounts,
+  disposalDates = {},
+  currentQuarterLabel = "",
+  initialQuarterFilter = "all",
 }: {
   initialItems: Item[];
   saleAmounts: Record<number, number>;
+  disposalDates?: Record<number, string>;
+  currentQuarterLabel?: string;
+  initialQuarterFilter?: "all" | "this_quarter";
 }) {
   const currencySymbol = getCurrencySymbol();
   const router = useRouter();
@@ -34,6 +41,7 @@ export default function OffloadedClient({
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [quarterFilter, setQuarterFilter] = useState<"all" | "this_quarter">(initialQuarterFilter);
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [deletingItem, setDeletingItem] = useState<Item | null>(null);
@@ -211,11 +219,21 @@ export default function OffloadedClient({
     return [...set].sort();
   }, [items]);
 
+  const curQuarterOrder = useMemo(
+    () => (currentQuarterLabel ? quarterToOrder(currentQuarterLabel) : null),
+    [currentQuarterLabel]
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return items.filter((item) => {
       if (statusFilter !== "all" && item.status !== statusFilter) return false;
       if (categoryFilter !== "all" && item.category !== categoryFilter) return false;
+      if (quarterFilter === "this_quarter" && curQuarterOrder !== null) {
+        const dispDate = disposalDates[item.id];
+        const ord = quarterToOrder(item.offloadedDate) ?? (dispDate ? quarterToOrder(dispDate) : null);
+        if (ord !== curQuarterOrder) return false;
+      }
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -225,11 +243,11 @@ export default function OffloadedClient({
         item.description.toLowerCase().includes(q)
       );
     });
-  }, [items, query, statusFilter, categoryFilter]);
+  }, [items, query, statusFilter, categoryFilter, quarterFilter, curQuarterOrder, disposalDates]);
 
   useEffect(() => {
     setPage(1);
-  }, [query, statusFilter, categoryFilter]);
+  }, [query, statusFilter, categoryFilter, quarterFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / 10));
   const safePage = Math.min(page, totalPages);
@@ -329,6 +347,23 @@ export default function OffloadedClient({
                 ))}
               </select>
             </div>
+
+            {currentQuarterLabel && (
+              <div className="col-span-2 sm:col-span-1 sm:w-40">
+                <label className="label hidden sm:block" htmlFor="offload-quarter">
+                  Quarter
+                </label>
+                <select
+                  id="offload-quarter"
+                  className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
+                  value={quarterFilter}
+                  onChange={(e) => setQuarterFilter(e.target.value === "this_quarter" ? "this_quarter" : "all")}
+                >
+                  <option value="all">All time</option>
+                  <option value="this_quarter">This Qtr ({currentQuarterLabel})</option>
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Share milestone button */}
