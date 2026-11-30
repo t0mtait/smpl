@@ -81,8 +81,8 @@ function OffloadModal({ item, onClose, onSuccess }: OffloadModalProps) {
             <label className="label" htmlFor="offload-amount">
               {currencySymbol} Returned on offload
             </label>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+            <div className="input flex items-center gap-1.5 focus-within:border-accent-solid focus-within:ring-4 focus-within:ring-accent-solid/10">
+              <span className="shrink-0 select-none text-muted">
                 {currencySymbol}
               </span>
               <input
@@ -90,7 +90,7 @@ function OffloadModal({ item, onClose, onSuccess }: OffloadModalProps) {
                 type="number"
                 min="0"
                 step="any"
-                className="input pl-7"
+                className="w-full min-w-0 bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none tabular"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0"
