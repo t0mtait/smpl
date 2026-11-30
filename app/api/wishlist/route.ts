@@ -49,6 +49,7 @@ export async function POST(req: Request) {
     url: typeof body.url === "string" ? body.url.trim() : "",
     notes: typeof body.notes === "string" ? body.notes.trim() : "",
     priority,
+    ...(body.cooldownDays !== undefined ? { cooldownDays: body.cooldownDays } : {}),
   };
 
   const item = createWishlistItem(user.id, input);

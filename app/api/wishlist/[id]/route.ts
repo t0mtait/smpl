@@ -75,6 +75,10 @@ export async function PATCH(
     patch.priority = parseWishlistPriority(body.priority);
   }
 
+  if (body.cooldownDays !== undefined) {
+    patch.cooldownDays = body.cooldownDays;
+  }
+
   const updated = updateWishlistItem(user.id, numId, patch);
   return NextResponse.json({ item: updated });
 }

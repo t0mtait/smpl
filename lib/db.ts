@@ -180,6 +180,7 @@ export function getDb(): DatabaseSync {
   ensureColumn(db, "items", "quality", "quality TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "items", "purgatory_date", "purgatory_date TEXT");
   ensureColumn(db, "wishlist_items", "subcategory", "subcategory TEXT NOT NULL DEFAULT ''");
+  ensureColumn(db, "wishlist_items", "cooldown_days", "cooldown_days INTEGER NOT NULL DEFAULT 30");
   ensureColumn(db, "users", "avatar_path", "avatar_path TEXT");
   ensureColumn(db, "users", "plan", "plan TEXT NOT NULL DEFAULT 'free'");
   ensureColumn(db, "users", "subscription_interval", "subscription_interval TEXT");
@@ -1072,8 +1073,19 @@ export interface WishlistItem {
   url: string;
   notes: string;
   priority: number;
+  cooldownDays: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export const DEFAULT_COOLDOWN_DAYS = 30;
+
+export function parseCooldownDays(val: unknown): number {
+  const n = typeof val === "string" ? Number(val.trim()) : val;
+  if (typeof n === "number" && Number.isFinite(n)) {
+    return Math.min(3650, Math.max(1, Math.round(n)));
+  }
+  return DEFAULT_COOLDOWN_DAYS;
 }
 
 export interface WishlistInput {
@@ -1084,6 +1096,7 @@ export interface WishlistInput {
   url?: string;
   notes?: string;
   priority?: number | string;
+  cooldownDays?: number | string;
 }
 
 export function parseWishlistPriority(val: unknown): number {
@@ -1114,6 +1127,7 @@ function toWishlistItem(row: Record<string, unknown>): WishlistItem {
     url: String(row.url ?? ""),
     notes: String(row.notes ?? ""),
     priority: parseWishlistPriority(row.priority),
+    cooldownDays: parseCooldownDays(row.cooldown_days ?? DEFAULT_COOLDOWN_DAYS),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -1137,8 +1151,8 @@ export function createWishlistItem(ownerId: number, input: WishlistInput): Wishl
   const priority = input.priority !== undefined ? parseWishlistPriority(input.priority) : 50;
   const res = getDb()
     .prepare(
-      `INSERT INTO wishlist_items (owner_id, name, category, subcategory, price, url, notes, priority)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO wishlist_items (owner_id, name, category, subcategory, price, url, notes, priority, cooldown_days)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       ownerId,
@@ -1148,7 +1162,8 @@ export function createWishlistItem(ownerId: number, input: WishlistInput): Wishl
       input.price === null || input.price === undefined ? null : Number(input.price),
       (input.url ?? "").trim(),
       (input.notes ?? "").trim(),
-      priority
+      priority,
+      input.cooldownDays !== undefined ? parseCooldownDays(input.cooldownDays) : DEFAULT_COOLDOWN_DAYS
     );
   const item = getWishlistItem(ownerId, Number(res.lastInsertRowid))!;
   scheduleAutoBackup();
@@ -1171,12 +1186,13 @@ export function updateWishlistItem(
     url: input.url !== undefined ? input.url.trim() : existing.url,
     notes: input.notes !== undefined ? input.notes.trim() : existing.notes,
     priority: input.priority !== undefined ? parseWishlistPriority(input.priority) : existing.priority,
+    cooldownDays: input.cooldownDays !== undefined ? parseCooldownDays(input.cooldownDays) : existing.cooldownDays,
   };
 
   getDb()
     .prepare(
       `UPDATE wishlist_items
-       SET name = ?, category = ?, subcategory = ?, price = ?, url = ?, notes = ?, priority = ?, updated_at = datetime('now')
+       SET name = ?, category = ?, subcategory = ?, price = ?, url = ?, notes = ?, priority = ?, cooldown_days = ?, updated_at = datetime('now')
        WHERE id = ? AND owner_id = ?`
     )
     .run(
@@ -1187,6 +1203,7 @@ export function updateWishlistItem(
       merged.url,
       merged.notes,
       merged.priority,
+      merged.cooldownDays,
       id,
       ownerId
     );
