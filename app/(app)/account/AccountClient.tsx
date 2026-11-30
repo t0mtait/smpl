@@ -14,6 +14,7 @@ import {
   IconArrowLeft,
   IconBox,
   IconCheck,
+  IconCloud,
   IconEye,
   IconEyeOff,
   IconChevronDown,
@@ -1117,6 +1118,10 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                     <IconSparkles width={14} height={14} className="text-accent shrink-0" />
                     <span>API Access (Coming Soon!)</span>
                   </li>
+                  <li className="flex items-center gap-1.5">
+                    <IconCloud width={14} height={14} className="text-accent shrink-0" />
+                    <span>Self-hosting capabilities (Coming Soon!)</span>
+                  </li>
                 </ul>
               </div>
 
@@ -1170,6 +1175,19 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
             <span className="font-semibold text-ink shrink-0">14-Day Free Trial:</span>
             <span>
               We offer a 14-day free Pro trial so you can experience all premium features risk-free.
+            </span>
+          </div>
+        </div>
+
+        {/* Self-Hosting note */}
+        <div className="mt-2.5 border-t border-line-soft pt-2.5 shrink-0">
+          <div className="flex items-start gap-2 text-[11px] text-muted leading-relaxed">
+            <span className="font-semibold text-accent shrink-0 flex items-center gap-1">
+              <IconCloud width={12} height={12} />
+              Self-Hosting:
+            </span>
+            <span>
+              Self-hosting capabilities and homelab deployment options are coming soon. Your data remains 100% exportable and private.
             </span>
           </div>
         </div>

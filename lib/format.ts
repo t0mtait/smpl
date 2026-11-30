@@ -306,6 +306,18 @@ export const CATEGORIES = [
   "misc",
 ];
 
+export function normalizeCategory(cat: string | null | undefined): string {
+  if (!cat || !cat.trim()) return "misc";
+  const c = cat.trim().toLowerCase();
+  if (c === "computer" || c === "phone" || c === "console" || c === "tech") return "electronics";
+  if (c === "furniture" || c === "appliance" || c === "christmas") return "home";
+  if (c === "hobby" || c === "toys" || c === "books" || c === "entertainment") return "hobbies";
+  if (c === "camping" || c === "health" || c === "outdoor" || c === "fitness") return "sports";
+  if (c === "vehicle") return "tools";
+  if (c === "documents" || c === "jewelry" || c === "uncategorized") return "misc";
+  return c;
+}
+
 /** Capitalize the first letter of each word in a category string. */
 export function formatCategory(category: string | null | undefined): string {
   if (!category) return "Uncategorized";

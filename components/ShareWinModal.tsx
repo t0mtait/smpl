@@ -1,0 +1,320 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { formatMoney, getCurrencySymbol } from "@/lib/format";
+import { IconBox, IconCash, IconCheck, IconCopy, IconExport, IconHeart, IconSparkles, IconX } from "./icons";
+
+interface ShareWinModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  stats: {
+    totalOffloaded: number;
+    totalRecovered: number;
+    soldCount: number;
+    donatedCount: number;
+    disposedCount?: number;
+    userName?: string;
+  };
+}
+
+export function ShareWinModal({ isOpen, onClose, stats }: ShareWinModalProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [copiedImage, setCopiedImage] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+  const currencySymbol = getCurrencySymbol();
+
+  const formattedRecovered = formatMoney(stats.totalRecovered);
+
+  // Render high-res social image (1200x630) to canvas
+  useEffect(() => {
+    if (!isOpen || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Dimensions
+    const w = 1200;
+    const h = 630;
+    canvas.width = w;
+    canvas.height = h;
+
+    // Background: Warm Paper palette
+    ctx.fillStyle = "#FBF9F5"; // warm paper
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle inner border
+    ctx.strokeStyle = "#E7E2D6"; // paper line
+    ctx.lineWidth = 12;
+    ctx.strokeRect(24, 24, w - 48, h - 48);
+
+    // Header Tag / Pill
+    ctx.fillStyle = "#EFECE4";
+    roundRect(ctx, 80, 70, 240, 44, 22);
+    ctx.fill();
+
+    ctx.fillStyle = "#5E5A54";
+    ctx.font = "600 16px Inter, system-ui, sans-serif";
+    ctx.letterSpacing = "2px";
+    ctx.fillText("DECLUTTER REPORT", 108, 98);
+
+    // App Branding Right
+    ctx.fillStyle = "#1E1D1A";
+    ctx.font = "italic 700 36px 'Instrument Serif', Georgia, serif";
+    ctx.letterSpacing = "0px";
+    ctx.fillText("smpl.", w - 180, 102);
+
+    // Hero Title
+    ctx.fillStyle = "#1E1D1A";
+    ctx.font = "italic 700 68px 'Instrument Serif', Georgia, serif";
+    ctx.fillText("Possessions offloaded.", 80, 200);
+
+    // Subtitle / Motto
+    ctx.fillStyle = "#736E65";
+    ctx.font = "400 24px Inter, system-ui, sans-serif";
+    ctx.fillText("Know what you own. Let go of what you don't.", 80, 245);
+
+    // Stat Cards
+    const cardY = 300;
+    const cardH = 190;
+    const cardW = 320;
+    const gap = 30;
+
+    // Card 1: Total Offloaded
+    drawStatCard(ctx, 80, cardY, cardW, cardH, "ITEMS FREED", `${stats.totalOffloaded}`, "items cleared out", "#1E1D1A");
+
+    // Card 2: Cash Recovered
+    drawStatCard(ctx, 80 + cardW + gap, cardY, cardW, cardH, "CASH RECOVERED", formattedRecovered, "from intentional sales", "#226B48");
+
+    // Card 3: Donated / Good Homes
+    drawStatCard(ctx, 80 + (cardW + gap) * 2, cardY, cardW, cardH, "PASSED FORWARD", `${stats.donatedCount}`, "donated to others", "#8F5E24");
+
+    // Footer Bar
+    ctx.fillStyle = "#E7E2D6";
+    ctx.fillRect(80, 530, w - 160, 2);
+
+    ctx.fillStyle = "#8F897F";
+    ctx.font = "500 18px Inter, system-ui, sans-serif";
+    ctx.fillText("Tracked with smpl. — A calm, mindful inventory companion", 80, 565);
+
+    ctx.fillStyle = "#1E1D1A";
+    ctx.font = "600 18px Inter, system-ui, sans-serif";
+    ctx.fillText("gosmpl.app", w - 210, 565);
+  }, [isOpen, stats, formattedRecovered]);
+
+  const shareText = `Just reviewed my declutter progress with smpl. (https://gosmpl.app):\n` +
+    `📦 ${stats.totalOffloaded} items cleared out\n` +
+    `💰 ${formattedRecovered} recovered in sales\n` +
+    `🌱 ${stats.donatedCount} items donated to new homes\n` +
+    `Less clutter, clearer numbers.`;
+
+  const handleCopyImage = async () => {
+    if (!canvasRef.current) return;
+    try {
+      canvasRef.current.toBlob(async (blob) => {
+        if (!blob) return;
+        if (navigator.clipboard && window.ClipboardItem) {
+          await navigator.clipboard.write([
+            new ClipboardItem({ "image/png": blob }),
+          ]);
+          setCopiedImage(true);
+          setTimeout(() => setCopiedImage(false), 2500);
+        } else {
+          handleDownloadImage();
+        }
+      }, "image/png");
+    } catch {
+      handleDownloadImage();
+    }
+  };
+
+  const handleDownloadImage = () => {
+    if (!canvasRef.current) return;
+    const url = canvasRef.current.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `smpl-declutter-win.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const handleCopyText = async () => {
+    await navigator.clipboard.writeText(shareText);
+    setCopiedText(true);
+    setTimeout(() => setCopiedText(false), 2500);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="share-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto"
+      onClick={onClose}
+    >
+      <div
+        className="card relative w-full max-w-xl bg-paper dark:bg-shell border border-line shadow-2xl p-6 sm:p-7 flex flex-col space-y-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between pb-3 border-b border-line-soft">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-wash text-accent">
+                <IconSparkles width={15} height={15} />
+              </span>
+              <p className="eyebrow">Milestone</p>
+            </div>
+            <h2 id="share-title" className="display text-2xl sm:text-3xl mt-1 text-ink">
+              Share your declutter win
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-muted hover:bg-wash hover:text-ink transition-colors"
+            title="Close"
+          >
+            <IconX width={20} height={20} />
+          </button>
+        </div>
+
+        {/* Visual Card Preview */}
+        <div className="relative rounded-xl border border-line-soft bg-paper dark:bg-card p-5 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold tracking-wider text-muted uppercase bg-wash px-2.5 py-1 rounded-full">
+              Declutter Report
+            </span>
+            <span className="font-serif italic font-bold text-lg text-ink">smpl.</span>
+          </div>
+
+          <div>
+            <h3 className="font-serif italic font-bold text-2xl sm:text-3xl text-ink">
+              Possessions offloaded.
+            </h3>
+            <p className="text-xs text-muted mt-0.5">Know what you own. Let go of what you don&apos;t.</p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5 pt-2">
+            <div className="rounded-lg bg-wash/60 p-3 text-center border border-line-soft/60">
+              <span className="text-[10px] uppercase font-semibold text-muted block">Freed</span>
+              <span className="text-xl sm:text-2xl font-bold text-ink block mt-0.5">
+                {stats.totalOffloaded}
+              </span>
+              <span className="text-[10px] text-muted">items</span>
+            </div>
+            <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 p-3 text-center border border-emerald-200/50 dark:border-emerald-900/50">
+              <span className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-300 block">Recovered</span>
+              <span className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400 block mt-0.5">
+                {formattedRecovered}
+              </span>
+              <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80">in cash</span>
+            </div>
+            <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 p-3 text-center border border-amber-200/50 dark:border-amber-900/50">
+              <span className="text-[10px] uppercase font-semibold text-amber-800 dark:text-amber-300 block">Donated</span>
+              <span className="text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-400 block mt-0.5">
+                {stats.donatedCount}
+              </span>
+              <span className="text-[10px] text-amber-700/80 dark:text-amber-400/80">to others</span>
+            </div>
+          </div>
+
+          <div className="pt-2 flex items-center justify-between text-[11px] text-muted border-t border-line-soft/60">
+            <span>gosmpl.app</span>
+            <span>Mindful inventory & decluttering</span>
+          </div>
+        </div>
+
+        {/* Hidden Canvas used for high-res PNG generation */}
+        <canvas ref={canvasRef} className="hidden" />
+
+        {/* Action Buttons */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
+          <button
+            type="button"
+            onClick={handleCopyText}
+            className="btn-secondary text-xs sm:text-sm flex items-center justify-center gap-1.5"
+          >
+            {copiedText ? <IconCheck width={15} height={15} className="text-accent" /> : <IconCopy width={15} height={15} />}
+            {copiedText ? "Copied text snippet!" : "Copy text snippet"}
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleDownloadImage}
+              className="btn-secondary text-xs sm:text-sm flex-1 sm:flex-initial flex items-center justify-center gap-1.5"
+              title="Download image"
+            >
+              <IconExport width={15} height={15} />
+              Save PNG
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyImage}
+              className="btn-primary text-xs sm:text-sm flex-1 sm:flex-initial flex items-center justify-center gap-1.5"
+            >
+              {copiedImage ? <IconCheck width={15} height={15} /> : <IconSparkles width={15} height={15} />}
+              {copiedImage ? "Image copied!" : "Copy graphic"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function drawStatCard(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  tag: string,
+  val: string,
+  caption: string,
+  valColor: string
+) {
+  ctx.fillStyle = "#FFFFFF";
+  roundRect(ctx, x, y, w, h, 16);
+  ctx.fill();
+
+  ctx.strokeStyle = "#E7E2D6";
+  ctx.lineWidth = 2;
+  roundRect(ctx, x, y, w, h, 16);
+  ctx.stroke();
+
+  ctx.fillStyle = "#736E65";
+  ctx.font = "600 14px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "1px";
+  ctx.fillText(tag, x + 24, y + 42);
+
+  ctx.fillStyle = valColor;
+  ctx.font = "bold 44px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "-0.5px";
+  ctx.fillText(val, x + 24, y + 104);
+
+  ctx.fillStyle = "#8F897F";
+  ctx.font = "400 16px Inter, system-ui, sans-serif";
+  ctx.letterSpacing = "0px";
+  ctx.fillText(caption, x + 24, y + 145);
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}

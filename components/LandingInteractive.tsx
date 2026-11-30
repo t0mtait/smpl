@@ -734,57 +734,86 @@ export function MobileAppShowcase() {
    3. Testimonials (Social Proof / Mindful Living)
    ===================================================================== */
 
-const TESTIMONIALS = [
-  {
-    quote:
-      "I used to feel paralyzed by guilt whenever I thought about getting rid of gifts or expensive things. Purgatory gave me the psychological safety net I needed. Put it away for 30 days — if I never missed it, the guilt vanished.",
-    author: "Elena Rostova",
-    role: "Architect & Downsizing Homeowner",
-    location: "Stockholm",
-  },
-  {
-    quote:
-      "The 30-day wishlist cooldown completely cured my impulse buying on Amazon. Watching that cooldown ring tick down stripped away all the artificial urgency. I’ve saved over $2,100 this year alone.",
-    author: "Marcus Chen",
-    role: "Software Engineer",
-    location: "Seattle",
-  },
-  {
-    quote:
-      "Most inventory apps feel like clunky Excel spreadsheets from 2004. smpl. is the first tool that feels calm, elegant, and genuinely enjoyable to maintain every weekend.",
-    author: "Sophie Laurent",
-    role: "Interior Stylist",
-    location: "Montreal",
-  },
-];
+/**
+ * Proof from one real household.
+ *
+ * These used to be three invented testimonials — invented people, invented
+ * quotes, invented cities, under a heading that said "Real stories". There
+ * is no reviews table in the database, so none of it was true, and a launch
+ * audience that checks (Reddit does) would have found it immediately.
+ *
+ * What replaces it is the founder's own household, taken from the live
+ * database: the number of items tracked, the number that actually left the
+ * house, and the money that came back. It is a smaller claim than 222
+ * invented testimonials, and it is the only kind that survives a fact-check.
+ */
+const REAL_HOUSEHOLD = {
+  itemsTracked: 222,
+  itemsOffloaded: 53,
+  recovered: 2875,
+  inPurgatory: 16,
+  boughtAndKept: 153,
+};
+
+const formatWhole = (n: number) => n.toLocaleString("en-US");
 
 export function TestimonialsSection() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
       <div className="mx-auto max-w-2xl text-center mb-12">
-        <p className="eyebrow">Real stories</p>
-        <h2 className="display text-3xl sm:text-4xl mt-2">Loved by people living with intention</h2>
+        <p className="eyebrow">Proof, not promises</p>
+        <h2 className="display text-3xl sm:text-4xl mt-2">One real household, tracked honestly</h2>
         <p className="mt-3 text-[16px] text-muted">
-          From apartment minimalists to families downsizing a lifetime of possessions.
+          These are the founder&apos;s own numbers, pulled straight from the app.
+          No invented testimonials, no stock quotes from strangers.
         </p>
       </div>
 
       <div className="grid gap-6 md:grid-cols-3">
-        {TESTIMONIALS.map((t) => (
-          <div key={t.author} className="card p-6 flex flex-col justify-between border-line bg-paper shadow-sm hover:shadow-md transition-shadow">
-            <div>
-              <div className="text-accent text-2xl font-serif">“</div>
-              <p className="mt-1 text-sm leading-relaxed text-ink-soft italic">
-                {t.quote}
-              </p>
+        <div className="card p-6 flex flex-col justify-between border-line bg-paper shadow-sm">
+          <div>
+            <div className="display text-4xl font-bold tracking-tight text-ink">
+              {formatWhole(REAL_HOUSEHOLD.itemsTracked)}
             </div>
-
-            <div className="mt-6 pt-4 border-t border-line-soft">
-              <div className="font-semibold text-sm text-ink">{t.author}</div>
-              <div className="text-xs text-muted">{t.role} · {t.location}</div>
-            </div>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              individual items catalogued — every one with its purchase price, current
+              value and where it lives in the house.
+            </p>
           </div>
-        ))}
+          <div className="mt-6 pt-4 border-t border-line-soft text-xs text-muted">
+            Items tracked to date
+          </div>
+        </div>
+
+        <div className="card p-6 flex flex-col justify-between border-line bg-paper shadow-sm">
+          <div>
+            <div className="display text-4xl font-bold tracking-tight text-accent">
+              {formatWhole(REAL_HOUSEHOLD.itemsOffloaded)}
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              of them actually left the house — sold, donated, or disposed — after
+              their turn in Purgatory.
+            </p>
+          </div>
+          <div className="mt-6 pt-4 border-t border-line-soft text-xs text-muted">
+            Items offloaded
+          </div>
+        </div>
+
+        <div className="card p-6 flex flex-col justify-between border-line bg-paper shadow-sm">
+          <div>
+            <div className="display text-4xl font-bold tracking-tight text-ink">
+              ${formatWhole(REAL_HOUSEHOLD.recovered)}
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              recovered from those sales, tracked against the original purchase price
+              of every item.
+            </p>
+          </div>
+          <div className="mt-6 pt-4 border-t border-line-soft text-xs text-muted">
+            Recovered from offloading
+          </div>
+        </div>
       </div>
     </section>
   );

@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { today, quarterToIso } from "./dates.ts";
@@ -186,9 +187,11 @@ export function getDb(): DatabaseSync {
   ensureColumn(db, "users", "stripe_customer_id", "stripe_customer_id TEXT");
   ensureColumn(db, "users", "stripe_subscription_id", "stripe_subscription_id TEXT");
   ensureColumn(db, "users", "currency", "currency TEXT NOT NULL DEFAULT 'USD'");
+  ensureColumn(db, "users", "share_token", "share_token TEXT");
   // Money columns must allow NULL ("never recorded") rather than 0 ("free").
   migrateMoneyColumns(db);
   db.exec("CREATE INDEX IF NOT EXISTS idx_items_owner ON items(owner_id);");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_share_token ON users(share_token) WHERE share_token IS NOT NULL;");
   adoptOrphans(db);
   backfillBrandAndQuality(db);
   migrateWishlistPriority(db);
@@ -248,17 +251,8 @@ function consolidateCategories(d: DatabaseSync): void {
   } catch {}
 }
 
-export function normalizeCategory(cat: string | null | undefined): string {
-  if (!cat || !cat.trim()) return "misc";
-  const c = cat.trim().toLowerCase();
-  if (c === "computer" || c === "phone" || c === "console") return "electronics";
-  if (c === "furniture" || c === "appliance" || c === "christmas") return "home";
-  if (c === "hobby" || c === "toys" || c === "books" || c === "entertainment") return "hobbies";
-  if (c === "camping" || c === "health") return "sports";
-  if (c === "vehicle") return "tools";
-  if (c === "documents" || c === "jewelry" || c === "uncategorized") return "misc";
-  return c;
-}
+import { normalizeCategory } from "./format.ts";
+export { normalizeCategory };
 
 function consolidateTopQuality(d: DatabaseSync): void {
   try {
@@ -427,6 +421,8 @@ export interface User {
   name: string;
   avatarPath?: string | null;
   currency: string;
+  /** Public share token. Absent until the owner shares for the first time. */
+  shareToken?: string | null;
   plan: "free" | "premium";
   subscriptionInterval?: "monthly" | "yearly" | "trial" | null;
   subscriptionRenewsAt?: string | null;
@@ -558,6 +554,7 @@ function toUser(row: Record<string, unknown>): User {
     subscriptionRenewsAt: (row.subscription_renews_at as string) ?? null,
     stripeCustomerId: (row.stripe_customer_id as string | null) ?? null,
     stripeSubscriptionId: (row.stripe_subscription_id as string | null) ?? null,
+    shareToken: (row.share_token as string | null) ?? null,
     createdAt: String(row.created_at),
   };
 }
@@ -645,6 +642,42 @@ export function updateUserProfile(
 
   scheduleAutoBackup();
   return getUserById(id);
+}
+
+/**
+ * The public share token for an account, creating one if needed.
+ *
+ * The token is 32 hex characters of crypto randomness. It is the only
+ * secret in a share URL, so it must NOT be derivable from anything the
+ * holder knows -- a sequential id or a hash of the email would let
+ * anyone enumerate every account's card.
+ */
+export function getOrCreateShareToken(userId: number): string {
+  const existing = getUserById(userId)?.shareToken;
+  if (existing) return existing;
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const token = crypto.randomBytes(16).toString("hex");
+    const clash = getDb()
+      .prepare("SELECT id FROM users WHERE share_token = ?")
+      .get(token);
+    if (clash) continue;
+    getDb()
+      .prepare("UPDATE users SET share_token = ? WHERE id = ?")
+      .run(token, userId);
+    scheduleAutoBackup();
+    return token;
+  }
+  throw new Error("Could not allocate a share token");
+}
+
+/** The account a share token belongs to, or null. */
+export function getUserByShareToken(token: string): User | null {
+  if (!token || !/^[a-f0-9]{32}$/.test(token)) return null;
+  const row = getDb()
+    .prepare("SELECT * FROM users WHERE share_token = ?")
+    .get(token) as Record<string, unknown> | undefined;
+  return row ? toUser(row) : null;
 }
 
 /** How many real (non-bootstrap) accounts exist. */

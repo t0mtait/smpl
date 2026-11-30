@@ -13,10 +13,12 @@ import {
   IconCash,
   IconRecycle,
   IconSearch,
+  IconSparkles,
   IconTrash,
   IconUndo,
 } from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ShareWinModal } from "@/components/ShareWinModal";
 import { handleFormQuickSave } from "@/lib/keyboard";
 
 export default function OffloadedClient({
@@ -36,6 +38,7 @@ export default function OffloadedClient({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [deletingItem, setDeletingItem] = useState<Item | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   // Inline cell editing state
   const [editingCell, setEditingCell] = useState<{ itemId: number; field: string } | null>(null);
@@ -326,6 +329,19 @@ export default function OffloadedClient({
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* Share milestone button */}
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => setShowShareModal(true)}
+              className="btn-secondary text-xs sm:text-sm flex items-center gap-1.5"
+              title="Share your declutter wins"
+            >
+              <IconSparkles width={15} height={15} />
+              Share win
+            </button>
           </div>
         </div>
       </header>
@@ -836,31 +852,31 @@ export default function OffloadedClient({
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 mt-1 border-t border-line-soft">
               <button
                 type="button"
                 onClick={() => setDeletingItem(editingItem)}
-                className="btn-danger inline-flex items-center gap-1.5 text-xs py-1.5 px-3"
+                className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
               >
                 <IconTrash width={14} height={14} />
                 Delete item
               </button>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingItem(null)}
-                  className="btn border border-line"
+                  className="btn-secondary text-xs sm:text-sm py-2 px-3.5 flex-1 sm:flex-initial"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={editBusy}
-                  className="btn-primary"
+                  className="btn-primary text-xs sm:text-sm py-2 px-4 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
                   title="Save changes (⌘+Enter / Ctrl+Enter)"
                 >
                   {editBusy ? "Saving…" : "Save changes"}
-                  <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
+                  <kbd className="ml-1 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
                     ⌘↵
                   </kbd>
                 </button>
@@ -886,6 +902,18 @@ export default function OffloadedClient({
           if (deletingItem) deleteItemPermanently(deletingItem);
         }}
         onCancel={() => setDeletingItem(null)}
+      />
+
+      <ShareWinModal
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        stats={{
+          totalOffloaded: items.length,
+          totalRecovered: soldTotal,
+          soldCount: soldItems.length,
+          donatedCount: items.filter((i) => i.status === "donated").length,
+          disposedCount: items.filter((i) => i.status === "disposed").length,
+        }}
       />
     </div>
   );

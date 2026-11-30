@@ -218,7 +218,7 @@ export function BarRow({
   return (
     <div className="group">
       <div className="flex items-baseline justify-between gap-3 text-[13px]">
-        <span className="truncate text-ink-soft">{label}</span>
+        <span className="truncate text-ink-soft group-hover:text-accent transition-colors">{label}</span>
         <span className="tabular shrink-0 font-medium text-ink">
           {display}
           {suffix ? <span className="ml-0.5 text-muted">{suffix}</span> : null}

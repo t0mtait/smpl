@@ -112,7 +112,7 @@ export default async function DashboardPage() {
               <div className="mt-1 text-base font-bold tabular text-ink leading-none">{goneCount}</div>
               <div className="mt-1 text-[9px] tabular font-medium text-accent">{formatMoney(stats.lifetimeSalesEarnings, user.currency)}</div>
             </Link>
-            <Link href="/items" className="px-1 py-0.5 block hover:opacity-80">
+            <Link href="/items?acquired=this_quarter" className="px-1 py-0.5 block hover:opacity-80" title="View items acquired this quarter">
               <div className="text-[9px] font-semibold uppercase tracking-wider text-muted">Net Qtr</div>
               <div className="mt-1 text-base font-bold tabular text-ink leading-none">
                 {stats.currentQuarterNet > 0 ? `+${stats.currentQuarterNet}` : stats.currentQuarterNet}
@@ -171,7 +171,7 @@ export default async function DashboardPage() {
           {/* Net items & Top categories tile below it, double its width as well */}
           <div className="card p-5 sm:p-6 shadow-sm flex-1 flex flex-col justify-between">
             <div className="grid grid-cols-2 divide-x divide-line h-full items-center">
-              <Link href="/items" className="px-4 py-2 group hover:bg-wash/40 rounded-lg transition-colors flex flex-col justify-center h-full">
+              <Link href="/items?acquired=this_quarter" className="px-4 py-2 group hover:bg-wash/40 rounded-lg transition-colors flex flex-col justify-center h-full" title="View items acquired this quarter">
                 <div className="flex items-center justify-between text-muted">
                   <span className="text-[11px] font-semibold uppercase tracking-wider">Net items ({stats.currentQuarter})</span>
                   <span className="text-muted group-hover:text-ink"><IconChart width={15} height={15} /></span>
@@ -192,7 +192,7 @@ export default async function DashboardPage() {
                   </span>
                 </div>
               </Link>
-              <Link href="/items" className="px-4 py-2 group hover:bg-wash/40 rounded-lg transition-colors flex flex-col justify-center h-full">
+              <Link href="/items?sort=category" className="px-4 py-2 group hover:bg-wash/40 rounded-lg transition-colors flex flex-col justify-center h-full" title="View inventory sorted by category">
                 <div className="flex items-center justify-between text-muted">
                   <span className="text-[11px] font-semibold uppercase tracking-wider">Top categories</span>
                   <span className="text-muted group-hover:text-ink"><IconTag width={15} height={15} /></span>
@@ -246,23 +246,35 @@ export default async function DashboardPage() {
         <section className="card p-6 lg:col-span-2">
           <div className="mb-1 flex items-baseline justify-between gap-3">
             <h2 className="display text-xl">Where the value sits</h2>
-            <span className="text-xs text-muted">owned</span>
+            <Link
+              href="/items?sort=value&direction=desc"
+              className="text-xs text-muted hover:text-accent font-medium transition-colors"
+              title="View all items sorted by value"
+            >
+              View all →
+            </Link>
           </div>
-          <p className="mb-3 text-[13px] text-muted">By category</p>
+          <p className="mb-3 text-[13px] text-muted">Click any category to filter inventory</p>
           {stats.byCategory.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted">Nothing tracked yet.</p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-1">
               {stats.byCategory.slice(0, 6).map((cat, i) => (
-                <BarRow
+                <Link
                   key={cat.category}
-                  label={formatCategory(cat.category)}
-                  value={cat.value}
-                  valueDisplay={formatMoney(cat.value, user.currency)}
-                  max={maxCatValue}
-                  suffix={` · ${cat.count}`}
-                  tone={i === 0 ? "clay" : "moss"}
-                />
+                  href={`/items?category=${encodeURIComponent(cat.category)}`}
+                  className="group block -mx-2 px-2 py-1.5 rounded-lg hover:bg-wash/70 dark:hover:bg-shell/70 transition-all cursor-pointer"
+                  title={`View ${formatCategory(cat.category)} items in inventory`}
+                >
+                  <BarRow
+                    label={formatCategory(cat.category)}
+                    value={cat.value}
+                    valueDisplay={formatMoney(cat.value, user.currency)}
+                    max={maxCatValue}
+                    suffix={` · ${cat.count}`}
+                    tone={i === 0 ? "clay" : "moss"}
+                  />
+                </Link>
               ))}
             </div>
           )}

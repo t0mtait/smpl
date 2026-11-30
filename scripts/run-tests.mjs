@@ -109,6 +109,7 @@ runSuite("features", [path.join(OUT, "tests", "features.test.js")]);
 runSuite("permissions", [path.join(OUT, "tests", "permissions.test.js")]);
 runSuite("keyboard", [path.join(OUT, "tests", "keyboard.test.js")]);
 runSuite("import", [path.join(ROOT, "tests", "import.test.mjs")]);
+runSuite("csv-import", [path.join(ROOT, "tests", "csv-import.test.mjs")]);
 
 fs.rmSync(OUT, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);
