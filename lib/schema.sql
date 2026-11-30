@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT    NOT NULL DEFAULT '',
   avatar_path   TEXT,
   currency      TEXT    NOT NULL DEFAULT 'USD',
+  email_reminders INTEGER NOT NULL DEFAULT 1,
   -- A bootstrap account holds data that predates accounts. It has no
   -- password, cannot log in, and is claimed by the first real registration.
   is_bootstrap  INTEGER NOT NULL DEFAULT 0,
@@ -114,6 +115,7 @@ CREATE TABLE IF NOT EXISTS wishlist_items (
   notes       TEXT    NOT NULL DEFAULT '',
   priority    INTEGER NOT NULL DEFAULT 50,
   cooldown_days INTEGER NOT NULL DEFAULT 30,
+  cooldown_reminded_at TEXT,
   created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT    NOT NULL DEFAULT (datetime('now'))
 );
@@ -143,3 +145,16 @@ CREATE TABLE IF NOT EXISTS wishlist_avoided (
 );
 
 CREATE INDEX IF NOT EXISTS idx_wishlist_avoided_owner ON wishlist_avoided(owner_id);
+
+-- Lightweight, privacy-first funnel & retention analytics (no PII, no third-party scripts).
+CREATE TABLE IF NOT EXISTS analytics_events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  event      TEXT    NOT NULL,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  anon_id    TEXT    NOT NULL DEFAULT '',
+  meta       TEXT    NOT NULL DEFAULT '{}',
+  created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_analytics_event_date ON analytics_events(event, created_at);
+CREATE INDEX IF NOT EXISTS idx_analytics_user ON analytics_events(user_id, created_at);

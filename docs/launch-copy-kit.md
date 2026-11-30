@@ -1,9 +1,9 @@
 # smpl. — Complete Launch Copy Kit & Marketing Playbook
 
 > **Product**: smpl. (gosmpl.app)  
-> **Tagline**: Know what you own. Let go of what you don't.  
-> **Value Proposition**: A calm, intentional inventory companion that helps you surface idle possessions, curb impulse purchases with a 30-day cooldown, and offload what you don't need.  
-> **Pricing**: Free forever tier (unlimited items, 30-day purgatory, possession analytics). Pro at $4.29/month or $34.99/year with a 14-day zero-risk free trial (AI Declutter Advisor, 30-day Wishlist cooldown tracker, unlimited custom categories, CSV/JSON backups).
+> **Tagline**: Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend.  
+> **Value Proposition**: A calm, intentional impulse-cooldown and personal inventory companion that helps you wait 30 days before buying, track the money you didn't spend, and keep a clean home for what you already own.  
+> **Pricing**: Free forever tier (unlimited items, free 30-day Wishlist cooldown & money-not-spent tracker, 30-day purgatory, possession analytics). Pro at $4.29/month or $34.99/year with a 14-day zero-risk free trial (unlimited custom categories & subcategories, full CSV/JSON backups).
 
 ---
 
@@ -32,7 +32,7 @@ I built smpl. around three principles:
 
 smpl. is built on Next.js and SQLite, runs with zero ads, and never sells user data. 
 
-The core inventory tracker, analytics, and 30-day Purgatory are 100% free forever. For folks who want intelligent recommendations, our Pro plan unlocks the AI Declutter Advisor, Wishlist cooldown tracker, and full CSV/JSON data exporting with a 14-day free trial.
+The 30-day Wishlist cooldown, money-not-spent counter, core inventory tracker, analytics, and 30-day Purgatory are 100% free forever. For folks who want unlimited custom categories & subcategories and full CSV/JSON data exporting, our Pro plan has a 14-day free trial.
 
 I'd love to hear your thoughts, feedback, and what features you’d love to see next!
 ```
@@ -57,18 +57,18 @@ smpl. focuses on mindful possession lifecycles:
 - **Possession Inventory**: Clean, table-based inventory with inline editing, photos, categories, acquisition dates, purchase prices, and estimated current values.
 - **30-Day Purgatory**: A physical and digital holding pen. When you think you want to get rid of an item, you move it to Purgatory and put it in a closet. A 30-day timer runs. If you don't retrieve it in 30 days, you can offload it with confidence.
 - **Wishlist Cooldown**: Instead of buying on impulse, potential purchases get logged into a cooldown queue with priority scoring (0–100). After 30 days, you decide whether to convert it into active inventory or discard the desire.
-- **AI Declutter Heuristics**: An advisor engine that analyzes usage frequency, idle time, depreciation, and seasonal timing to highlight candidates for resale or donation.
+- **Money Not Spent**: Tracks every skipped wishlist item so you see the exact cash that stayed in your pocket.
 - **Disposal History & Lifetime Proceeds**: Tracks what you sold, donated, or recycled, including realized sales earnings and net items per quarter.
 
 Tech stack:
 - Next.js 15 (App Router, React Server Components)
 - SQLite with WAL mode (`node:sqlite`) for fast, zero-latency local queries
 - Automated daily backups (raw SQLite snapshot + structured JSON dump)
-- Zero ad tracking or behavioral analytics scripts
+- Zero ad tracking or third-party behavioral analytics scripts
 
-The core inventory app is free. Pro ($4.29/mo) unlocks the AI advisor, wishlist cooldown, and automated exports.
+The 30-day wishlist cooldown, money-not-spent tracker, and core inventory app are free forever. Pro ($4.29/mo) unlocks unlimited custom categories & subcategories and full CSV/JSON exports.
 
-Would love any feedback on the UI, the mechanics, or the heuristics!
+Would love any feedback on the UI or the cooldown flow!
 ```
 
 ---
@@ -145,9 +145,9 @@ If you’re doing a no-buy year or want to see where your money is quietly tied 
   Instead of checking out immediately, add items to your smpl. Wishlist with a priority score (0–100).  
   smpl. holds them in a 30-day cooling-off period. Most desires fade by day 14. You save hundreds every month.
 
-- **Tweet 5 (The AI Declutter Advisor)**:  
-  Feature 3: The Heuristic Declutter Engine.  
-  smpl. cross-references usage frequency, idle days, depreciation curves, and seasonal timing to highlight the top items you should offload first.
+- **Tweet 5 (Money Not Spent)**:  
+  Feature 3: Money Not Spent.  
+  Every time you skip an item after the cooldown fades, smpl. adds its price to a running total of money that stayed in your pocket—plus shareable win cards.
 
 - **Tweet 6 (Privacy & Transparency)**:  
   Privacy-first:  
@@ -213,9 +213,9 @@ Founder, smpl.
 ## 7. Conversion Optimization: Free to Pro ($4.29/mo)
 
 ### The 3 Golden Moments of Conversion
-1. **The Day 30 Purgatory Completion**: When an item completes its 30 days in Purgatory, the user feels validated. Prompt: *"Ready to find more idle items? Let the AI Advisor spot what to sell next with a 14-day free trial."*
-2. **The First Avoided Impulse Purchase**: When a user lets a wishlist item expire or deletes it after cooling off: *"You just saved $85! Unlock unlimited wishlist candidates with Pro."*
-3. **The Category Ceiling**: When a user adds their 5th custom category: *"You’ve unlocked 5 categories! Need unlimited organization? Start your 14-day Pro trial."*
+1. **The First Avoided Impulse Purchase**: When a user skips a wishlist item after cooling off: *"You just saved $85! Share your win or keep building your streak."*
+2. **The Category Ceiling**: When a user adds their 5th custom category: *"You’ve unlocked 5 categories! Need unlimited organization? Start your 14-day Pro trial."*
+3. **Full Backup & Export**: When a user wants a full CSV/JSON archive of their inventory and wishlist history, Pro unlocks 1-click exports anytime.
 
 ### Reassurance Guarantee
 Always reinforce: **Downgrading never loses data.** All wishlist candidates, priorities, custom categories, subcategories, and inventory history remain safely stored forever.

@@ -1,15 +1,15 @@
 # smpl.
 
-> **A mindful, self-hosted personal inventory and decluttering companion.**  
-> Know what you own, curb impulse buys, and let intelligent signals guide what to let go.
+> **Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend.**  
+> A calm, self-hosted impulse-cooldown tracker and personal inventory companion.
 
-[![smpl. — Mindful inventory & decluttering](https://gosmpl.app/og-image.png)](https://gosmpl.app)
+[![smpl. — Stop impulse buying. Wait 30 days.](https://gosmpl.app/og-image.png)](https://gosmpl.app)
 
 ---
 
 ## Overview
 
-**smpl.** is a lightweight, privacy-first web application designed to bring clarity and intentionality to physical possessions. Instead of maintaining a passive spreadsheet, **smpl.** actively evaluates your inventory—giving you transparent, data-driven nudges on what to sell, donate, or dispose of, while tracking lifetime earnings and recovery value.
+**smpl.** is a lightweight, privacy-first web application built around a simple habit: instead of checking out when an impulse hits, put the item on a **30-day cooldown wishlist** (or any duration you choose). When the timer ends, buy it on purpose — or skip it and watch your **money-not-spent** total grow. It also gives you a calm, searchable home for the things you already own, a 30-day Purgatory box for items you're unsure about keeping, and lifetime sales & donation tracking.
 
 Built with **Next.js 15 (App Router)** and **Node 22's native `node:sqlite`**, it requires zero external database services, zero native binary dependencies, and runs smoothly on any basic VPS or home server.
 
@@ -17,20 +17,20 @@ Built with **Next.js 15 (App Router)** and **Node 22's native `node:sqlite`**, i
 
 ## Key Features
 
-- 📦 **Effortless Inventory Management**  
-  Catalog everything you own with categories, locations, purchase prices, current estimated values, and usage history. Attach photos stored directly on disk.
-  
-- 🧠 **Smart Declutter Scoring (0–100)**  
-  Every item receives an automated declutter score based on multi-factor heuristics (idle duration, usage frequency, low resale value, duplicates, and seasonal cadence). Every score comes with a plain-English explanation. Easily override any item with **Keep** or **Get rid of**.
+- ⏳ **The 30-Day Wishlist (Impulse Cooldown)**  
+  Pause before you purchase. Add items you're tempted to buy with their price, store link, and a 30-day (or custom) cooldown timer. A progress ring shows how far through the wait you are, with one-click conversion to owned inventory if you decide to buy.
 
-- ⏳ **The 30-Day Wishlist (Impulse Buffer)**  
-  Pause before you purchase. Track items you are considering buying with target prices and priorities. The built-in 30-day cooldown helps separate fleeting impulses from genuine utility, with one-click conversion to owned inventory when acquired.
+- 💸 **Money Not Spent**  
+  Every time you skip an item on your wishlist, its price is added to a running total of money that stayed in your pocket — plus shareable win cards.
+
+- 📦 **Calm Personal Inventory**  
+  Catalog what you already own with categories, locations, purchase prices, current estimated values, and photos stored directly on disk.
+
+- 🔥 **30-Day Purgatory**  
+  Not sure whether to keep something? Park it in Purgatory with a 30-day countdown ring. If you don't miss it, sell or donate it with zero guilt.
 
 - 💰 **Disposal & Sales Tracking**  
   Mark items as **Sold**, **Donated**, or **Disposed**. Record sales proceeds and marketplace channels (eBay, FB Marketplace, Buy Nothing). Items retain their history for lifetime statistics and can be restored at any time.
-
-- 📊 **Insightful Stats & Trends**  
-  Instant visibility into your total owned value, declutter conversion rate, monthly sales earnings over the last 12 months, and category-by-category breakdowns.
 
 - 🔒 **Multi-User & Secure by Default**  
   Multi-tenant architecture with complete account isolation. Passwords hashed using `scrypt`, 32-byte cryptographic session cookies, and strict server-side ownership enforcement on all routes and photo assets.

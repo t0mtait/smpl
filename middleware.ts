@@ -20,8 +20,11 @@ const LEGACY_SESSION_COOKIE = "declutter_session";
 const PUBLIC_PREFIXES = [
   "/auth/",
   "/api/auth/",
+  "/api/analytics",
+  "/api/reminders/cooldown",
   "/api/stripe/webhook",
   "/welcome",
+  "/manifest.webmanifest",
   "/opengraph-image",
   "/twitter-image",
   // The shared card and its OG image. A social platform's crawler fetches

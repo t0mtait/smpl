@@ -5,15 +5,15 @@ import { lora } from "./fonts";
 export const metadata: Metadata = {
   metadataBase: new URL("https://gosmpl.app"),
   title: {
-    default: "smpl. — know what you own, let go of what you don't",
+    default: "smpl. — stop impulse buying. Wait 30 days.",
     template: "%s | smpl.",
   },
   description:
-    "smpl. is a calm, simple place to keep track of your things. See what's quietly sitting unused, and decide what to sell, donate, or keep. Less clutter, clearer numbers.",
+    "Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend. Free, private, and ad-free.",
   openGraph: {
-    title: "smpl. — Know what you own. Let go of what you don't.",
+    title: "smpl. — Stop impulse buying. Wait 30 days.",
     description:
-      "smpl. is a calm, simple place to keep track of your things. See what's quietly sitting unused, and decide what to sell, donate, or keep. Less clutter, clearer numbers.",
+      "Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend. Free, private, and ad-free.",
     url: "https://gosmpl.app",
     siteName: "smpl.",
     images: [
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "smpl. — Mindful inventory & decluttering. Know what you own. Let go of what you don't.",
+        alt: "smpl. — Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend.",
       },
     ],
     locale: "en_US",
@@ -29,9 +29,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "smpl. — Know what you own. Let go of what you don't.",
+    title: "smpl. — Stop impulse buying. Wait 30 days.",
     description:
-      "smpl. is a calm, simple place to keep track of your things. See what's quietly sitting unused, and decide what to sell, donate, or keep. Less clutter, clearer numbers.",
+      "Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend. Free, private, and ad-free.",
     images: ["/og-image.png"],
   },
   icons: {

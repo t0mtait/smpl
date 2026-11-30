@@ -44,7 +44,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const patch: { name?: string; email?: string; passwordHash?: string; currency?: string } = {};
+  const patch: { name?: string; email?: string; passwordHash?: string; currency?: string; emailReminders?: boolean } = {};
 
   if (typeof body.name === "string") {
     patch.name = body.name.trim();
@@ -52,6 +52,10 @@ export async function PATCH(req: Request) {
 
   if (typeof body.currency === "string" && /^[A-Za-z]{3}$/.test(body.currency.trim())) {
     patch.currency = body.currency.trim().toUpperCase();
+  }
+
+  if (typeof body.emailReminders === "boolean") {
+    patch.emailReminders = body.emailReminders;
   }
 
   const newEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : null;

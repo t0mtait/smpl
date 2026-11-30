@@ -15,6 +15,7 @@ import {
   IconSparkles,
 } from "@/components/icons";
 import GuestCooldown from "@/components/GuestCooldown";
+import LandingTracker from "@/components/LandingTracker";
 import {
   FaqAccordion,
   InteractivePreviewWidget,
@@ -109,6 +110,7 @@ export default async function WelcomePage() {
 
   return (
     <div className="min-h-screen bg-paper text-ink">
+      <LandingTracker />
       {/* ---------- Nav ---------- */}
       <header className="sticky top-0 z-30 border-b border-line bg-shell/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
@@ -154,12 +156,12 @@ export default async function WelcomePage() {
           <div className="animate-rise">
             <p className="eyebrow">The impulse-buy cooldown</p>
             <h1 className="display mt-3 text-3xl sm:text-5xl lg:text-[52px] leading-[1.1] tracking-[-0.02em]">
-              <span className="block">Stop impulse buys.</span>
+              <span className="block">Stop impulse buying.</span>
               <span className="block text-accent">Wait 30 days.</span>
             </h1>
             <p className="mt-5 max-w-lg text-[16px] sm:text-[17px] leading-relaxed text-muted space-y-1">
-              <span className="block">Put what you want on a cooldown timer instead of in your cart.</span>
-              <span className="block">If you still want it when the timer ends, buy it on purpose. If not, watch the money you didn&apos;t spend add up.</span>
+              <span className="block">Put it on a 30-day wishlist and see the money you didn&apos;t spend.</span>
+              <span className="block">If you still want it when the timer ends, buy it on purpose. If not, keep the cash in your pocket.</span>
               <span className="block font-medium text-ink">Free. Private. No ads.</span>
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">

@@ -1,7 +1,7 @@
 # smpl. — Complete Launch Kit & Distribution Assets
 
 > **Product:** smpl. ([gosmpl.app](https://gosmpl.app))  
-> **Tagline:** Know what you own. Let go of what you don't.  
+> **Tagline:** Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend.  
 > **Repository:** [github.com/t0mtait/smpl](https://github.com/t0mtait/smpl)  
 > **License:** MIT (Self-hostable & Hosted Cloud)
 
@@ -13,32 +13,32 @@
 **URL to submit:** `https://gosmpl.app` or GitHub repo `https://github.com/t0mtait/smpl`  
 **Title:**
 ```text
-Show HN: smpl. – A mindful, self-hosted personal inventory app built with Node 22 SQLite
+Show HN: smpl. – Stop impulse buying with a 30-day wishlist cooldown (Next.js + Node 22 SQLite)
 ```
 
 **First Comment (by maker):**
 ```markdown
-Hi HN! Over the past couple of years, my home accumulated clutter. Spreadsheets were tedious to update, dedicated home inventory apps felt like enterprise barcode asset scanners or insurance forms, and Notion databases quickly became bloated and slow.
+Hi HN! I built **smpl.** (https://gosmpl.app, code at https://github.com/t0mtait/smpl) to break an annoying habit: buying things within 15 minutes of seeing them online, then watching them gather dust.
 
-I built **smpl.** (https://gosmpl.app, code at https://github.com/t0mtait/smpl) to explore a calmer, more intentional approach to what we own.
+Instead of checking out, you put the item on a 30-day cooldown wishlist (or any duration you pick per item). A progress ring tracks the wait. If you still want it when the timer ends, buy it on purpose and convert it to your owned inventory. If not, skip it and watch your "money not spent" total grow.
 
 A few architectural and design decisions:
 
 1. **Zero Database Servers & Zero C++ Bindings:** Built on Next.js 15 App Router and Node 22’s built-in `node:sqlite` (DatabaseSync). There is no PostgreSQL/MySQL to configure, no native compilation dependencies (like better-sqlite3), and no external DB daemon. A single Docker container persists everything cleanly to `./data/smpl.db`.
 2. **Offline-First Typography & Assets:** Zero CDNs or external fonts. Inter and Instrument Serif are bundled offline via `next/font/local`.
-3. **The 30-Day Impulse Buffer (Wishlist):** Rather than letting impulse purchases hit my credit card, candidates sit in a 30-day cooling-off buffer with a priority rating. Most impulses fade within 10–14 days. If I still want it on day 31, it converts to inventory with one click.
-4. **Transparent Declutter Heuristics (0–100):** Every possession is continuously scored across idle time, usage frequency, duplicate categories, depreciation, and cadence, accompanied by a plain-English explanation of why it was flagged.
-5. **Data Ownership & Portability:** Everything can be exported to CSV or JSON anytime, and you can import your existing spreadsheets in 1 click.
+3. **Try Before Signup:** Guests can start a cooldown right on the landing page in `localStorage`, and items sync automatically on first sign-in.
+4. **30-Day Purgatory & Inventory:** A calm home for what you already own, plus a 30-day Purgatory timer for items you're unsure about keeping.
+5. **Data Ownership & Portability:** Everything can be exported to CSV or JSON, and you can import existing spreadsheets in 1 click.
 
-The project is fully open source (MIT). You can run it via Docker Compose on any basic VPS or homelab box in 30 seconds:
+The project is open source (MIT). You can run it via Docker Compose on any basic VPS or homelab box:
 
 ```bash
 docker run -d -p 5010:5010 -v ./data:/app/data --name smpl ghcr.io/t0mtait/smpl:latest
 ```
 
-Or check out the hosted version at https://gosmpl.app.
+Or try the hosted version at https://gosmpl.app.
 
-I would love your feedback on the heuristic scoring model, UX, and self-hosting experience!
+I'd love your feedback on the cooldown UX, mobile flow, and SQLite architecture!
 ```
 
 ---
@@ -62,8 +62,8 @@ I built and open-sourced **smpl.** (https://github.com/t0mtait/smpl).
 Most existing self-hosted inventory software (Grocy, Snipe-IT) is designed for commercial asset tracking or pantries. `smpl.` is built specifically for **intentional personal living**:
 
 - 📦 **Zero-dependency architecture:** Uses Node 22's native `node:sqlite`. No Postgres container, no Redis, no native C++ bindings to recompile.
-- ⏳ **The 30-Day Impulse Buffer:** An anti-impulse wishlist. When you want to buy something, stage it on a 30-day cooldown timer.
-- 🧠 **Smart Declutter Scoring:** Ranks idle possessions by months since last used, replacement value, and cadence to surface what you should sell or donate.
+- ⏳ **The 30-Day Impulse Buffer:** An anti-impulse wishlist. When you want to buy something, stage it on a 30-day cooldown timer (or custom duration).
+- 💸 **Money Not Spent:** Tracks the running total of cash you kept in your pocket by skipping impulse buys.
 - 💰 **Disposal & Sales Proceeds:** Records sales price and channels (eBay, FB Marketplace) to track lifetime recovered cash.
 - 📥 **Spreadsheet Importer:** 1-click CSV/Notion/Excel importer with column auto-detection.
 - 🔒 **Privacy by default:** Multi-user support with account isolation, scrypt password hashing, and local disk storage for item photos.

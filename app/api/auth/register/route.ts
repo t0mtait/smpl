@@ -7,7 +7,7 @@ import {
   sessionCookieOptions,
   startSession,
 } from "@/lib/auth";
-import { claimBootstrapData, countUsers, createUser, getUserByEmail, checkRateLimit } from "@/lib/db";
+import { claimBootstrapData, countUsers, createUser, getUserByEmail, checkRateLimit, trackEvent } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,6 +55,7 @@ export async function POST(req: Request) {
   }
 
   const user = createUser(email, name || email.split("@")[0], hashPassword(password));
+  trackEvent("signup", { userId: user.id });
   // Hand over any pre-account data to the very first account.
   if (countUsers() === 1) {
     claimBootstrapData(user.id);

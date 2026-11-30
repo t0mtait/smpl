@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deleteWishlistItem, getWishlistItem, parseWishlistPriority, updateWishlistItem } from "@/lib/db";
+import { deleteWishlistItem, getWishlistItem, parseWishlistPriority, trackEvent, updateWishlistItem } from "@/lib/db";
 import type { WishlistInput } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 
@@ -99,5 +99,6 @@ export async function DELETE(
   const deleted = deleteWishlistItem(user.id, numId, { avoided: true });
   if (!deleted) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  trackEvent("wishlist_skip", { userId: user.id });
   return NextResponse.json({ ok: true });
 }

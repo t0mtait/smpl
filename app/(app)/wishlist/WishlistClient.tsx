@@ -125,6 +125,9 @@ export default function WishlistClient({
   const [addCooldown, setAddCooldown] = useState("30");
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  const [showBookmarklet, setShowBookmarklet] = useState(false);
+  const [bookmarkletCopied, setBookmarkletCopied] = useState(false);
+  const [origin, setOrigin] = useState("https://gosmpl.app");
 
   // General edit popup state
   const [editingItem, setEditingItem] = useState<WishlistItem | null>(null);
@@ -159,6 +162,7 @@ export default function WishlistClient({
   // Inline cell edit state
   const [editingCell, setEditingCell] = useState<{ itemId: number; field: string } | null>(null);
   const [inlinePriority, setInlinePriority] = useState<number>(50);
+  const [inlineCooldown, setInlineCooldown] = useState<string>("30");
   const [userCategories, setUserCategories] = useState<{ category: string; subcategories: string[] }[]>([]);
 
   useEffect(() => {
@@ -215,7 +219,35 @@ export default function WishlistClient({
 
   useEffect(() => {
     load();
+    if (typeof window !== "undefined") {
+      setOrigin(window.location.origin);
+      const sp = new URLSearchParams(window.location.search);
+      const preName = (sp.get("name") || sp.get("title") || "").trim();
+      const prePrice = (sp.get("price") || "").trim();
+      const preUrl = (sp.get("url") || "").trim();
+      const preNotes = (sp.get("notes") || sp.get("text") || "").trim();
+      if (sp.get("add") === "1" || preName || preUrl) {
+        if (preName) setAddName(preName.slice(0, 120));
+        if (prePrice && Number.isFinite(Number(prePrice))) setAddPrice(prePrice);
+        if (preUrl) setAddUrl(preUrl);
+        if (preNotes && preNotes !== preUrl) setAddNotes(preNotes.slice(0, 500));
+        setShowAddForm(true);
+        window.history.replaceState({}, "", "/wishlist");
+      }
+    }
   }, []);
+
+  const readyToDecide = useMemo(() => {
+    return (items ?? []).filter((it) => {
+      const days = Math.max(0, daysSinceDate(it.createdAt.slice(0, 10)) ?? 0);
+      return days >= (it.cooldownDays ?? DEFAULT_COOLDOWN_DAYS);
+    });
+  }, [items]);
+
+  const bookmarkletHref = useMemo(() => {
+    const code = `(function(){var t=document.title.trim().slice(0,120);var m=document.querySelector('meta[property="product:price:amount"],meta[property="og:price:amount"],[itemprop="price"]');var p=m?(m.getAttribute('content')||m.textContent||'').replace(/[^0-9.]/g,''):'';var u=location.href;window.open('${origin}/wishlist?add=1&name='+encodeURIComponent(t)+'&price='+encodeURIComponent(p)+'&url='+encodeURIComponent(u),'_blank');})();`;
+    return `javascript:${encodeURIComponent(code)}`;
+  }, [origin]);
 
   const categories = useMemo(() => {
     const set = new Set((items ?? []).map((i) => i.category || "misc"));
@@ -669,6 +701,82 @@ export default function WishlistClient({
         </div>
       ) : (
         <>
+      {/* ---------------- Cooldown complete banner ---------------- */}
+      {readyToDecide.length > 0 && (
+        <div className="rounded-xl border border-accent/40 bg-accent-soft/50 px-4 py-3 text-sm">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-semibold text-ink">
+                {readyToDecide.length === 1
+                  ? `${readyToDecide[0].cooldownDays ?? DEFAULT_COOLDOWN_DAYS} days passed — still want "${readyToDecide[0].name}"?`
+                  : `${readyToDecide.length} items finished their cooldown — ready to decide`}
+              </p>
+              <p className="text-xs text-muted">
+                Buy it on purpose, or skip it to add its price to your money-not-spent total.
+              </p>
+            </div>
+            {readyToDecide.length === 1 && (
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openConvert(readyToDecide[0])}
+                  className="btn-primary px-3 py-1.5 text-xs"
+                >
+                  Bought it
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(readyToDecide[0])}
+                  className="btn-secondary px-3 py-1.5 text-xs"
+                >
+                  Skip it
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ---------------- Quick-add bookmarklet bar ---------------- */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-shell/60 px-4 py-2.5 text-xs">
+        <span className="text-muted">
+          Log an impulse in 1 click from any store page using the{" "}
+          <button
+            type="button"
+            onClick={() => setShowBookmarklet((v) => !v)}
+            className="font-semibold text-accent underline-offset-2 hover:underline"
+          >
+            Quick-add bookmarklet
+          </button>
+          .
+        </span>
+        {showBookmarklet && (
+          <div className="mt-2 w-full border-t border-line pt-2.5 flex flex-wrap items-center gap-3">
+            <a
+              href={bookmarkletHref}
+              onClick={(e) => e.preventDefault()}
+              title="Drag this button to your bookmarks bar"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 font-semibold text-brand-fg shadow-sm cursor-grab"
+            >
+              + Add to smpl.
+            </a>
+            <span className="text-muted">Drag this button to your bookmarks bar, or</span>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(bookmarkletHref).then(() => {
+                  setBookmarkletCopied(true);
+                  setTimeout(() => setBookmarkletCopied(false), 2000);
+                });
+              }}
+              className="btn-secondary px-2.5 py-1 text-xs"
+            >
+              {bookmarkletCopied ? "Copied!" : "Copy bookmarklet URL"}
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* ---------------- Notice if converted ---------------- */}
       {convertedNotice && (
         <div className="flex items-center justify-between rounded-xl border border-accent bg-accent-soft px-4 py-3 text-sm text-accent">
@@ -1215,7 +1323,46 @@ export default function WishlistClient({
 
                       {/* Cooldown */}
                       <td className="tabular px-2 sm:px-4 py-2 sm:py-2.5 align-middle text-right text-[13px]">
-                        <CooldownRing days={daysWaiting} total={item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS} />
+                        {editingCell?.itemId === item.id && editingCell?.field === "cooldown" ? (
+                          <input
+                            type="number"
+                            min="1"
+                            max="3650"
+                            autoFocus
+                            value={inlineCooldown}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => setInlineCooldown(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") e.currentTarget.blur();
+                              if (e.key === "Escape") {
+                                setInlineCooldown(String(item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS));
+                                setEditingCell(null);
+                              }
+                            }}
+                            onBlur={() => {
+                              const n = Math.min(3650, Math.max(1, Math.round(Number(inlineCooldown) || DEFAULT_COOLDOWN_DAYS)));
+                              if (n === (item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS)) {
+                                setEditingCell(null);
+                              } else {
+                                saveInline(item.id, { cooldownDays: n });
+                              }
+                            }}
+                            className="input py-0.5 px-2 text-xs h-7 tabular text-center w-16"
+                            aria-label="Cooldown days"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setInlineCooldown(String(item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS));
+                              setEditingCell({ itemId: item.id, field: "cooldown" });
+                            }}
+                            className="inline-flex cursor-pointer"
+                          >
+                            <CooldownRing days={daysWaiting} total={item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS} />
+                          </button>
+                        )}
                       </td>
 
                       {/* Actions: Edit icon removed, only Bought and Delete */}

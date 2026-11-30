@@ -3,13 +3,40 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  GUEST_AVOIDED_KEY,
   GUEST_WISHLIST_KEY,
   MAX_GUEST_ITEMS,
+  parseGuestAvoided,
   parseGuestItems,
+  type GuestAvoidedItem,
   type GuestWishItem,
 } from "@/lib/guest-wishlist";
 
 const DAY_MS = 86_400_000;
+
+const QUICK_EXAMPLES: { name: string; price: number }[] = [
+  { name: "Noise-cancelling headphones", price: 250 },
+  { name: "Espresso machine", price: 180 },
+  { name: "Mechanical keyboard", price: 140 },
+];
+
+function pingAnalytics(event: string, meta?: Record<string, unknown>) {
+  try {
+    const body = JSON.stringify({ event, meta });
+    if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+      navigator.sendBeacon("/api/analytics", new Blob([body], { type: "application/json" }));
+      return;
+    }
+    fetch("/api/analytics", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    /* ignore */
+  }
+}
 
 function Ring({ pct }: { pct: number }) {
   const r = 14;
@@ -43,17 +70,18 @@ function Ring({ pct }: { pct: number }) {
  */
 export default function GuestCooldown() {
   const [items, setItems] = useState<GuestWishItem[]>([]);
+  const [avoided, setAvoided] = useState<GuestAvoidedItem[]>([]);
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [days, setDays] = useState("30");
-  const [skipped, setSkipped] = useState(0);
   // Re-render each minute so the percentage ticks forward.
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     try {
       setItems(parseGuestItems(localStorage.getItem(GUEST_WISHLIST_KEY)));
+      setAvoided(parseGuestAvoided(localStorage.getItem(GUEST_AVOIDED_KEY)));
     } catch {
       /* storage blocked: the demo still works for this visit */
     }
@@ -71,25 +99,47 @@ export default function GuestCooldown() {
     }
   };
 
-  const add = (e: React.FormEvent) => {
-    e.preventDefault();
-    const n = name.trim();
+  const persistAvoided = (next: GuestAvoidedItem[]) => {
+    setAvoided(next);
+    try {
+      localStorage.setItem(GUEST_AVOIDED_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const addItem = (itemName: string, itemPrice: number | null, cooldownDays: number) => {
+    const n = itemName.trim();
     if (!n || items.length >= MAX_GUEST_ITEMS) return;
-    const p = price.trim() === "" ? null : Number(price);
-    const d = Math.min(3650, Math.max(1, Math.round(Number(days) || 30)));
     persist([
-      { name: n.slice(0, 120), price: p !== null && Number.isFinite(p) && p >= 0 ? p : null, cooldownDays: d, addedAt: new Date().toISOString() },
+      {
+        name: n.slice(0, 120),
+        price: itemPrice !== null && Number.isFinite(itemPrice) && itemPrice >= 0 ? itemPrice : null,
+        cooldownDays: Math.min(3650, Math.max(1, Math.round(cooldownDays || 30))),
+        addedAt: new Date().toISOString(),
+      },
       ...items,
     ]);
+    pingAnalytics("guest_cooldown_add", { hasPrice: itemPrice !== null, cooldownDays });
+  };
+
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    const p = price.trim() === "" ? null : Number(price);
+    const d = Math.min(3650, Math.max(1, Math.round(Number(days) || 30)));
+    addItem(name, p, d);
     setName("");
     setPrice("");
   };
 
   const skip = (i: number) => {
     const it = items[i];
-    setSkipped((s) => s + (it.price ?? 0));
+    persistAvoided([{ name: it.name, price: it.price }, ...avoided].slice(0, MAX_GUEST_ITEMS));
     persist(items.filter((_, idx) => idx !== i));
+    pingAnalytics("guest_cooldown_skip", { price: it.price });
   };
+
+  const skipped = avoided.reduce((sum, a) => sum + (a.price ?? 0), 0);
 
   return (
     <div className="card overflow-hidden shadow-lg">
@@ -108,7 +158,7 @@ export default function GuestCooldown() {
           maxLength={120}
         />
         <div className="flex flex-wrap items-end gap-3">
-          <label className="block w-28">
+          <label className="block min-w-[100px] flex-1 sm:flex-none sm:w-28">
             <span className="label">Price</span>
             <input
               className="input tabular"
@@ -121,7 +171,7 @@ export default function GuestCooldown() {
               placeholder="0"
             />
           </label>
-          <label className="block w-28">
+          <label className="block min-w-[100px] flex-1 sm:flex-none sm:w-28">
             <span className="label">Wait (days)</span>
             <input
               className="input tabular"
@@ -132,7 +182,11 @@ export default function GuestCooldown() {
               onChange={(e) => setDays(e.target.value)}
             />
           </label>
-          <button type="submit" className="btn-primary" disabled={!name.trim() || items.length >= MAX_GUEST_ITEMS}>
+          <button
+            type="submit"
+            className="btn-primary w-full sm:w-auto"
+            disabled={!name.trim() || items.length >= MAX_GUEST_ITEMS}
+          >
             Start cooldown
           </button>
         </div>
@@ -140,9 +194,23 @@ export default function GuestCooldown() {
 
       <div className="min-h-[96px] border-t border-line px-5 py-3">
         {ready && items.length === 0 ? (
-          <p className="py-4 text-center text-[13px] text-muted">
-            Add something you want. If you still want it when the timer ends, it&apos;s a considered purchase.
-          </p>
+          <div className="py-2 text-center">
+            <p className="text-[13px] text-muted">
+              Add something you want, or try one in 1 tap:
+            </p>
+            <div className="mt-2.5 flex flex-wrap justify-center gap-1.5">
+              {QUICK_EXAMPLES.map((ex) => (
+                <button
+                  key={ex.name}
+                  type="button"
+                  onClick={() => addItem(ex.name, ex.price, Number(days) || 30)}
+                  className="rounded-full border border-line bg-wash px-3 py-1 text-[12px] font-medium text-ink-soft transition-colors hover:border-accent hover:text-accent"
+                >
+                  + {ex.name} (${ex.price})
+                </button>
+              ))}
+            </div>
+          </div>
         ) : (
           <ul className="divide-y divide-line">
             {items.map((it, i) => {
@@ -179,9 +247,11 @@ export default function GuestCooldown() {
             💸 You just kept <span className="tabular font-bold">${skipped.toLocaleString()}</span> in your pocket.
           </p>
         )}
-        {items.length > 0 ? (
+        {items.length > 0 || skipped > 0 ? (
           <Link href="/auth/register" className="font-semibold text-accent hover:underline">
-            Save my list with a free account →
+            {items.length > 0
+              ? "Save my cooldown list with a free account →"
+              : `Save my $${skipped.toLocaleString()} not spent with a free account →`}
           </Link>
         ) : (
           <span className="text-muted">Free to use. Your list saves to your account when you sign up.</span>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { convertWishlistItemToInventory, getWishlistItem } from "@/lib/db";
+import { convertWishlistItemToInventory, getWishlistItem, trackEvent } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -35,5 +35,6 @@ export async function POST(
   const item = convertWishlistItemToInventory(user.id, numId, purchasePrice);
   if (!item) return NextResponse.json({ error: "Failed to convert" }, { status: 500 });
 
+  trackEvent("wishlist_convert", { userId: user.id });
   return NextResponse.json({ item }, { status: 200 });
 }

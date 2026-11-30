@@ -181,7 +181,9 @@ export function getDb(): DatabaseSync {
   ensureColumn(db, "items", "purgatory_date", "purgatory_date TEXT");
   ensureColumn(db, "wishlist_items", "subcategory", "subcategory TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "wishlist_items", "cooldown_days", "cooldown_days INTEGER NOT NULL DEFAULT 30");
+  ensureColumn(db, "wishlist_items", "cooldown_reminded_at", "cooldown_reminded_at TEXT");
   ensureColumn(db, "users", "avatar_path", "avatar_path TEXT");
+  ensureColumn(db, "users", "email_reminders", "email_reminders INTEGER NOT NULL DEFAULT 1");
   ensureColumn(db, "users", "plan", "plan TEXT NOT NULL DEFAULT 'free'");
   ensureColumn(db, "users", "subscription_interval", "subscription_interval TEXT");
   ensureColumn(db, "users", "subscription_renews_at", "subscription_renews_at TEXT");
@@ -422,6 +424,7 @@ export interface User {
   name: string;
   avatarPath?: string | null;
   currency: string;
+  emailReminders: boolean;
   /** Public share token. Absent until the owner shares for the first time. */
   shareToken?: string | null;
   plan: "free" | "premium";
@@ -468,7 +471,7 @@ export function findOAuthAccount(provider: string, providerId: string): (OAuthAc
   const row = getDb()
     .prepare(
       `SELECT o.*, u.id as u_id, u.email as u_email, u.name as u_name, u.avatar_path as u_avatar,
-              u.currency as u_currency,
+              u.currency as u_currency, u.email_reminders as u_email_reminders,
               u.plan as u_plan, u.subscription_interval as u_sub_interval, u.subscription_renews_at as u_sub_renews,
               u.created_at as u_created_at
        FROM oauth_accounts o
@@ -490,6 +493,7 @@ export function findOAuthAccount(provider: string, providerId: string): (OAuthAc
       name: String(row.u_name ?? ""),
       avatarPath: (row.u_avatar as string | null) ?? null,
       currency: (row.u_currency as string) || "USD",
+      emailReminders: row.u_email_reminders === undefined ? true : Number(row.u_email_reminders) !== 0,
       plan: ((row.u_plan as string) || "free") === "premium" ? "premium" : "free",
       subscriptionInterval: (row.u_sub_interval as "monthly" | "yearly" | "trial") ?? null,
       subscriptionRenewsAt: (row.u_sub_renews as string) ?? null,
@@ -550,6 +554,7 @@ function toUser(row: Record<string, unknown>): User {
     name: String(row.name ?? ""),
     avatarPath: (row.avatar_path as string | null) ?? null,
     currency: (row.currency as string) || "USD",
+    emailReminders: row.email_reminders === undefined ? true : Number(row.email_reminders) !== 0,
     plan: ((row.plan as string) || "free") === "premium" ? "premium" : "free",
     subscriptionInterval: (row.subscription_interval as "monthly" | "yearly" | "trial") ?? null,
     subscriptionRenewsAt: (row.subscription_renews_at as string) ?? null,
@@ -605,6 +610,7 @@ export function updateUserProfile(
     passwordHash?: string;
     avatarPath?: string | null;
     currency?: string;
+    emailReminders?: boolean;
   }
 ): User | null {
   const existing = getUserById(id);
@@ -632,6 +638,10 @@ export function updateUserProfile(
   if (typeof fields.currency === "string" && fields.currency.trim()) {
     sets.push("currency = ?");
     args.push(fields.currency.trim().toUpperCase());
+  }
+  if (typeof fields.emailReminders === "boolean") {
+    sets.push("email_reminders = ?");
+    args.push(fields.emailReminders ? 1 : 0);
   }
 
   if (sets.length === 0) return existing;
@@ -1230,6 +1240,17 @@ export function deleteWishlistItem(
   return res.changes > 0;
 }
 
+/** Record a wishlist item the user decided not to buy (money not spent). */
+export function recordAvoidedWishlistItem(ownerId: number, name: string, price: number | null): void {
+  const cleanName = name.trim().slice(0, 120);
+  if (!cleanName) return;
+  const cleanPrice = price !== null && Number.isFinite(price) && price >= 0 ? price : null;
+  getDb()
+    .prepare("INSERT INTO wishlist_avoided (owner_id, name, price) VALUES (?, ?, ?)")
+    .run(ownerId, cleanName, cleanPrice);
+  scheduleAutoBackup();
+}
+
 /** Money the user decided not to spend: wishlist items removed without buying. */
 export function getAvoidedTotals(ownerId: number): { total: number; count: number } {
   const row = getDb()
@@ -1446,5 +1467,146 @@ export function deleteUserSubcategory(userId: number, category: string, subcateg
     "DELETE FROM user_categories WHERE user_id = ? AND category = ? AND subcategory = ?"
   ).run(userId, cat, sub);
   scheduleAutoBackup();
+}
+
+/* ----------------------------------------------------- cooldown reminders */
+
+export interface DueWishlistReminder {
+  itemId: number;
+  userId: number;
+  email: string;
+  userName: string;
+  currency: string;
+  itemName: string;
+  price: number | null;
+  cooldownDays: number;
+}
+
+/**
+ * Wishlist items whose cooldown timer has finished and that have not yet been
+ * reminded, for users with email reminders enabled.
+ */
+export function listDueWishlistReminders(userId?: number): DueWishlistReminder[] {
+  const d = getDb();
+  const sql = `
+    SELECT
+      w.id AS itemId,
+      u.id AS userId,
+      u.email AS email,
+      u.name AS userName,
+      u.currency AS currency,
+      w.name AS itemName,
+      w.price AS price,
+      w.cooldown_days AS cooldownDays
+    FROM wishlist_items w
+    JOIN users u ON u.id = w.owner_id
+    WHERE w.cooldown_reminded_at IS NULL
+      AND u.email_reminders = 1
+      AND u.is_bootstrap = 0
+      AND (julianday('now') - julianday(w.created_at)) >= w.cooldown_days
+      ${userId !== undefined ? "AND u.id = ?" : ""}
+    ORDER BY w.created_at ASC
+    LIMIT 200
+  `;
+  const rows = (userId !== undefined ? d.prepare(sql).all(userId) : d.prepare(sql).all()) as Array<{
+    itemId: number;
+    userId: number;
+    email: string;
+    userName: string;
+    currency: string;
+    itemName: string;
+    price: number | null;
+    cooldownDays: number;
+  }>;
+  return rows.map((r) => ({
+    itemId: Number(r.itemId),
+    userId: Number(r.userId),
+    email: String(r.email),
+    userName: String(r.userName ?? ""),
+    currency: String(r.currency || "USD"),
+    itemName: String(r.itemName),
+    price: r.price === null || r.price === undefined ? null : Number(r.price),
+    cooldownDays: Number(r.cooldownDays) || 30,
+  }));
+}
+
+export function markWishlistReminded(itemId: number): void {
+  getDb()
+    .prepare("UPDATE wishlist_items SET cooldown_reminded_at = datetime('now') WHERE id = ?")
+    .run(itemId);
+}
+
+/* ----------------------------------------------------- lightweight analytics */
+
+export const ALLOWED_ANALYTICS_EVENTS = new Set([
+  "landing_view",
+  "guest_cooldown_add",
+  "guest_cooldown_skip",
+  "signup",
+  "wishlist_add",
+  "wishlist_skip",
+  "wishlist_convert",
+  "active_visit",
+]);
+
+export function trackEvent(
+  event: string,
+  opts: { userId?: number | null; anonId?: string; meta?: Record<string, unknown> } = {}
+): void {
+  if (!ALLOWED_ANALYTICS_EVENTS.has(event)) return;
+  try {
+    const anonId = typeof opts.anonId === "string" ? opts.anonId.slice(0, 64) : "";
+    const metaJson = opts.meta ? JSON.stringify(opts.meta).slice(0, 1000) : "{}";
+    getDb()
+      .prepare("INSERT INTO analytics_events (event, user_id, anon_id, meta) VALUES (?, ?, ?, ?)")
+      .run(event, opts.userId ?? null, anonId, metaJson);
+  } catch {
+    // Analytics must never break user flows.
+  }
+}
+
+export interface AnalyticsSummary {
+  days: number;
+  counts: Record<string, number>;
+  totalUsers: number;
+  day7RetainedUsers: number;
+}
+
+export function getAnalyticsSummary(days = 30): AnalyticsSummary {
+  const safeDays = Math.min(365, Math.max(1, Math.round(days)));
+  const d = getDb();
+  const rows = d
+    .prepare(
+      `SELECT event, COUNT(*) AS count
+       FROM analytics_events
+       WHERE created_at >= datetime('now', ?)
+       GROUP BY event`
+    )
+    .all(`-${safeDays} days`) as Array<{ event: string; count: number }>;
+
+  const counts: Record<string, number> = {};
+  for (const ev of ALLOWED_ANALYTICS_EVENTS) counts[ev] = 0;
+  for (const r of rows) counts[r.event] = Number(r.count) || 0;
+
+  const totalUsersRow = d
+    .prepare("SELECT COUNT(*) AS c FROM users WHERE is_bootstrap = 0")
+    .get() as { c: number };
+
+  const day7Row = d
+    .prepare(
+      `SELECT COUNT(DISTINCT a.user_id) AS c
+       FROM analytics_events a
+       JOIN users u ON u.id = a.user_id
+       WHERE a.user_id IS NOT NULL
+         AND (julianday(a.created_at) - julianday(u.created_at)) >= 7`
+    )
+    .get() as { c: number };
+
+  return {
+    days: safeDays,
+    counts,
+    totalUsers: Number(totalUsersRow.c) || 0,
+    day7RetainedUsers: Number(day7Row.c) || 0,
+  };
 }
 

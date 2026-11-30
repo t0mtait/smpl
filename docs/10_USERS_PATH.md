@@ -62,19 +62,19 @@ To hit 10 real users, you only need:
 ## ✉️ Direct Outreach DM Templates
 
 ### Template A: For someone asking about tracking/decluttering
-> **Subject:** Thought you might find this free inventory tool helpful
+> **Subject:** Thought you might find this free inventory & cooldown tool helpful
 > 
 > "Hey [Username]! Saw your post in r/declutter about wanting a better way to keep track of items without drowning in a complicated spreadsheet.
 > 
-> I had the exact same frustration, so I built a calm web app called smpl. (https://gosmpl.app). It calculates a 0–100 declutter score based on idle time and usage, plus has a 1-click CSV importer if you already have a list.
+> I had the exact same frustration, so I built a calm web app called smpl. (https://gosmpl.app). It gives you a 30-day wishlist cooldown to curb impulse buys, a 30-day Purgatory timer for things you're unsure about keeping, and a 1-click CSV importer if you already have a list.
 > 
-> The core app is completely free. Would love to gift you a free lifetime Pro upgrade if you want to try it out for your decluttering project—no pressure at all, just thought it might save you some headaches!"
+> The core app (including the full wishlist cooldown and money-not-spent tracker) is completely free. Would love to gift you a free lifetime Pro upgrade (unlimited custom categories & full CSV/JSON exports) if you want to try it out!"
 
 ### Template B: For someone struggling with impulse buying (r/nobuy / r/frugal)
 > **Subject:** Free 30-day impulse buffer tool
 > 
 > "Hey [Username]! Loved your perspective in r/nobuy on fighting online shopping impulses.
 > 
-> I built a simple companion app called smpl. (https://gosmpl.app) with a dedicated 30-day Wishlist cooldown timer. Whenever you want to buy something, you put it on the cooldown list with a priority score—usually after 10–14 days the dopamine fades and you delete it with zero guilt.
+> I built a simple companion app called smpl. (https://gosmpl.app) with a 30-day Wishlist cooldown timer (or any duration per item). Whenever you want to buy something, you put it on the cooldown list—usually after 10–14 days the urge fades, you skip it, and your 'money not spent' counter ticks up. You can even try it right on the landing page with no signup.
 > 
 > It's 100% free to use. Let me know if you check it out, happy to hook you up with a free lifetime Pro account!"

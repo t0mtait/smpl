@@ -1,6 +1,22 @@
 import fs from "node:fs";
 import path from "node:path";
-import { UPLOAD_DIR, createUser, createItem, getItem, listItems, getDb } from "../lib/db.ts";
+import {
+  UPLOAD_DIR,
+  createUser,
+  createItem,
+  getItem,
+  listItems,
+  getDb,
+  createWishlistItem,
+  recordAvoidedWishlistItem,
+  getAvoidedTotals,
+  listDueWishlistReminders,
+  markWishlistReminded,
+  updateUserProfile,
+  trackEvent,
+  getAnalyticsSummary,
+} from "../lib/db.ts";
+import { parseGuestAvoided } from "../lib/guest-wishlist.ts";
 import { cleanupOrphanedPhotos } from "../lib/storage.ts";
 import { formatFileSize } from "../lib/image-compression.ts";
 import { createZip } from "../lib/zip.ts";
@@ -145,6 +161,42 @@ async function run() {
   ]);
   check("createZip produces non-empty buffer", zipBuffer.length > 0);
   check("createZip has standard zip header signature", zipBuffer.readUInt32LE(0) === 0x04034b50);
+
+  // 5. Guest avoided parsing & syncing
+  const parsedAvoided = parseGuestAvoided(JSON.stringify([{ name: "Watch", price: 199 }, { name: "", price: 10 }]));
+  eq("parseGuestAvoided filters empty names", parsedAvoided.length, 1);
+  eq("parseGuestAvoided keeps price", parsedAvoided[0]?.price, 199);
+
+  recordAvoidedWishlistItem(user.id, "Watch", 199);
+  const avoidedTotals = getAvoidedTotals(user.id);
+  eq("avoided count incremented", avoidedTotals.count, 1);
+  eq("avoided total matches", avoidedTotals.total, 199);
+
+  // 6. Cooldown reminders
+  const dueWish = createWishlistItem(user.id, { name: "Espresso Machine", price: 320, cooldownDays: 7 });
+  d.prepare("UPDATE wishlist_items SET created_at = datetime('now', '-10 days') WHERE id = ?").run(dueWish.id);
+  const dueList = listDueWishlistReminders(user.id);
+  eq("due wishlist reminder found", dueList.length, 1);
+  eq("due wishlist item name matches", dueList[0]?.itemName, "Espresso Machine");
+
+  markWishlistReminded(dueWish.id);
+  eq("marked reminded clears from due list", listDueWishlistReminders(user.id).length, 0);
+
+  const dueWish2 = createWishlistItem(user.id, { name: "Camera Lens", price: 450, cooldownDays: 5 });
+  d.prepare("UPDATE wishlist_items SET created_at = datetime('now', '-6 days') WHERE id = ?").run(dueWish2.id);
+  updateUserProfile(user.id, { emailReminders: false });
+  eq("opt-out disables reminders", listDueWishlistReminders(user.id).length, 0);
+
+  // 7. Lightweight analytics
+  trackEvent("landing_view", { anonId: "anon-1" });
+  trackEvent("guest_cooldown_add", { anonId: "anon-1" });
+  trackEvent("signup", { userId: user.id });
+  trackEvent("unknown_ignored_event", { userId: user.id });
+  const summary = getAnalyticsSummary(30);
+  check("analytics counted landing_view", summary.counts.landing_view >= 1);
+  check("analytics counted guest_cooldown_add", summary.counts.guest_cooldown_add >= 1);
+  check("analytics counted signup", summary.counts.signup >= 1);
+  eq("analytics ignored unknown event", summary.counts.unknown_ignored_event, undefined);
 
   console.log(`\nFeatures tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) process.exit(1);
