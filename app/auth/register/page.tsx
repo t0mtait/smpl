@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth";
+import { isGoogleConfigured } from "@/lib/oauth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import AuthForm from "../AuthForm";
 
@@ -17,7 +18,7 @@ export default async function RegisterPage() {
       <div className="absolute right-4 top-4">
         <ThemeToggle variant="icon" />
       </div>
-      <AuthForm mode="register" />
+      <AuthForm mode="register" googleEnabled={isGoogleConfigured} />
     </div>
   );
 }

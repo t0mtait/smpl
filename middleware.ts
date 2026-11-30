@@ -24,6 +24,12 @@ const PUBLIC_PREFIXES = [
   "/welcome",
   "/opengraph-image",
   "/twitter-image",
+  // The shared card and its OG image. A social platform's crawler fetches
+  // these with no session, so they must be reachable -- and they render
+  // ONLY aggregate numbers (see app/s/[token]/page.tsx). The token is 32
+  // hex characters of crypto randomness and is the only secret.
+  "/s/",
+  "/og/",
   "/_next/",
   "/favicon",
 ];

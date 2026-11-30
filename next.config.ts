@@ -11,6 +11,15 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "12mb",
     },
   },
+  async redirects() {
+    return [
+      {
+        source: "/inventory",
+        destination: "/items",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

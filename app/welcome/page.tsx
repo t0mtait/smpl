@@ -187,6 +187,10 @@ export default async function WelcomePage() {
               <span className="inline-flex items-center gap-1.5 font-medium text-ink-soft">
                 <span className="font-bold text-accent">✓</span> 100% private &amp; ad-free
               </span>
+              <span className="hidden text-line-strong sm:inline">•</span>
+              <span className="inline-flex items-center gap-1.5 font-medium text-ink-soft">
+                <span className="font-bold text-accent">✓</span> Self-hosting capabilities coming soon
+              </span>
             </div>
           </div>
           <InteractivePreviewWidget />
@@ -321,9 +325,15 @@ export default async function WelcomePage() {
                   </tr>
                   <tr>
                     <td className="px-4 py-3.5 font-semibold text-ink">Data Ownership</td>
-                    <td className="rounded-b-lg bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">1-click JSON/CSV export. Downgrades never delete your data</td>
+                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">1-click JSON/CSV export. Downgrades never delete your data</td>
                     <td className="px-4 py-3.5 text-muted">Manual local files</td>
                     <td className="px-4 py-3.5 text-muted">Proprietary exports with broken images</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3.5 font-semibold text-ink">Self-Hosting</td>
+                    <td className="rounded-b-lg bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">Single-command Docker &amp; homelab support (Coming soon)</td>
+                    <td className="px-4 py-3.5 text-muted">Local files only, no sync or web UI</td>
+                    <td className="px-4 py-3.5 text-muted">Proprietary cloud only, no self-hosting</td>
                   </tr>
                 </tbody>
               </table>
@@ -343,7 +353,7 @@ export default async function WelcomePage() {
 
         {/* ---------- Pricing ---------- */}
         <section id="pricing" className="scroll-mt-16 border-y border-line bg-shell">
-          <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:py-24">
+          <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:py-24">
             <h2 className="display text-center text-3xl sm:text-4xl">Simple pricing</h2>
             <p className="mt-3 text-center text-[16px] text-muted">Start free. Upgrade when you want more.</p>
             <div className="mt-10 grid gap-5 md:grid-cols-2 items-stretch">
@@ -357,6 +367,7 @@ export default async function WelcomePage() {
                     <Check>Dashboard &amp; analytics</Check>
                     <Check>Purgatory &amp; offload tracking</Check>
                     <Check>Limited custom categories</Check>
+                    <Check>Self-hosting capabilities (Coming soon!)</Check>
                   </ul>
                 </div>
                 <div className="mt-7">
@@ -383,6 +394,7 @@ export default async function WelcomePage() {
                     <Check>Unlimited custom categories &amp; subcategories</Check>
                     <Check>Complete CSV &amp; JSON data exporting</Check>
                     <Check>API Access (Coming Soon!)</Check>
+                    <Check>Self-hosting capabilities (Coming soon!)</Check>
                   </ul>
                 </div>
                 <div className="mt-7">
@@ -394,49 +406,93 @@ export default async function WelcomePage() {
             </div>
 
             {/* Pro Value Equation / ROI banner */}
-            <div className="mt-8 rounded-2xl border border-accent/30 bg-accent-soft/30 p-6 sm:p-8">
-              <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-                <div className="max-w-2xl">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-accent-fg">
-                      <IconSparkles width={14} height={14} />
+            <div className="mt-10 rounded-2xl border border-accent/30 bg-accent-soft/25 p-6 sm:p-8 lg:p-10">
+              {/* Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-accent-fg">
+                    <IconSparkles width={14} height={14} />
+                  </span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-accent">
+                    The Pro Value Equation
+                  </span>
+                </div>
+                <span className="text-xs font-medium text-muted">
+                  Why investing in intentional living pays for itself
+                </span>
+              </div>
+
+              <h3 className="display mt-3 text-2xl font-bold sm:text-3xl text-ink">
+                How smpl. Pro pays for itself in week one
+              </h3>
+              <p className="mt-1.5 max-w-2xl text-sm text-muted">
+                Most subscriptions cost you money each month. smpl. is designed to directly prevent regretful spending and unlock cash sitting in your drawers.
+              </p>
+
+              {/* 3 Balanced Cards Grid */}
+              <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 items-stretch">
+                {/* Card 1: Impulse Shopping */}
+                <div className="flex flex-col justify-between rounded-xl border border-line/70 bg-card p-5 shadow-sm">
+                  <div>
+                    <span className="inline-block rounded-md bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                      +$150/mo saved
                     </span>
-                    <span className="text-xs font-bold uppercase tracking-wider text-accent">
-                      The Pro Value Equation
-                    </span>
+                    <h4 className="mt-3 text-base font-semibold text-ink">
+                      Impulse Buy Shield
+                    </h4>
+                    <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-muted">
+                      The 30-day Wishlist cooldown stops impulse purchases before checkout. Preventing just one regretful buy covers an entire year of Pro.
+                    </p>
                   </div>
-                  <h3 className="display mt-2 text-xl font-bold sm:text-2xl text-ink">
-                    How smpl. Pro pays for itself in week one
-                  </h3>
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    <div className="rounded-xl border border-line/60 bg-card p-4">
-                      <div className="text-sm font-semibold text-ink">
-                        +$150/mo saved on impulse buys
-                      </div>
-                      <p className="mt-1 text-xs leading-relaxed text-muted">
-                        The 30-day Wishlist cooldown stops regretful purchases before checkout. Preventing just one impulse purchase covers an entire year of Pro.
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-line/60 bg-card p-4">
-                      <div className="text-sm font-semibold text-ink">
-                        +$300+ in forgotten gear recovered
-                      </div>
-                      <p className="mt-1 text-xs leading-relaxed text-muted">
-                        AI Advisor highlights idle electronics, tools, and clothing quietly gathering dust, giving you the clarity and momentum to sell or donate.
-                      </p>
-                    </div>
+                  <div className="mt-4 pt-3 border-t border-line/50 text-[11px] font-medium text-ink-soft">
+                    ⏳ 30-day desire cooldown tracker
                   </div>
                 </div>
 
-                <div className="flex shrink-0 flex-col items-start rounded-xl border border-line/60 bg-card p-5 sm:min-w-[240px]">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-muted">Zero-Risk Promise</div>
-                  <div className="mt-1.5 display text-2xl font-bold text-accent">14-Day Free Trial</div>
-                  <p className="mt-1 text-xs text-muted">
-                    Cancel anytime in 1 click. If you downgrade to Free, <strong className="font-semibold text-ink">100% of your wishlist and category data remains safely preserved</strong>.
-                  </p>
-                  <Link href="/auth/register" className="btn-primary mt-4 w-full text-center text-xs">
-                    Start 14-day free trial
-                  </Link>
+                {/* Card 2: Recovered Gear */}
+                <div className="flex flex-col justify-between rounded-xl border border-line/70 bg-card p-5 shadow-sm">
+                  <div>
+                    <span className="inline-block rounded-md bg-sky-100 dark:bg-sky-950/60 px-2 py-0.5 text-xs font-bold text-sky-800 dark:text-sky-300">
+                      +$300+ recovered
+                    </span>
+                    <h4 className="mt-3 text-base font-semibold text-ink">
+                      Forgotten Gear Liquidation
+                    </h4>
+                    <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-muted">
+                      AI Advisor surfaces idle electronics, tools, and clothing quietly gathering dust, giving you the momentum to sell, donate, or let go.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-line/50 text-[11px] font-medium text-ink-soft">
+                    🧠 Multi-factor declutter heuristics
+                  </div>
+                </div>
+
+                {/* Card 3: Zero-Risk Trial */}
+                <div className="flex flex-col justify-between rounded-xl border border-accent/50 bg-card p-5 shadow-sm ring-1 ring-accent/20 sm:col-span-2 lg:col-span-1">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                        Zero-Risk Guarantee
+                      </span>
+                      <span className="inline-block rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">
+                        No Risk
+                      </span>
+                    </div>
+                    <div className="mt-2.5 display text-2xl font-bold text-accent">
+                      14-Day Free Trial
+                    </div>
+                    <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-muted">
+                      Cancel anytime in 1 click. If you downgrade, <strong className="font-semibold text-ink">100% of your wishlist and category data remains safely preserved</strong>.
+                    </p>
+                  </div>
+                  <div className="mt-5">
+                    <Link
+                      href="/auth/register"
+                      className="btn-primary w-full text-center text-xs sm:text-sm font-semibold py-2.5"
+                    >
+                      Start 14-day free trial →
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>

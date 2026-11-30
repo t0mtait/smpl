@@ -4,7 +4,7 @@ import {
   createOAuthState,
   getAppBaseUrl,
   getGoogleAuthUrl,
-  GOOGLE_CLIENT_ID,
+  isGoogleConfigured,
 } from "@/lib/oauth";
 
 export const runtime = "nodejs";
@@ -21,8 +21,14 @@ export async function GET(req: Request, { params }: Ctx) {
   const redirectUri = `${baseUrl}/api/auth/oauth/${provider}/callback`;
 
   if (provider === "google") {
-    if (!GOOGLE_CLIENT_ID) {
-      return NextResponse.json({ error: "Google OAuth is not configured on this server." }, { status: 400 });
+    if (!isGoogleConfigured) {
+      // Refuse cleanly instead of redirecting to Google with an
+      // unusable client id, which lands the user on Google's
+      // "client not found" page.
+      return NextResponse.json(
+        { error: "Google sign-in is not available on this server." },
+        { status: 400 }
+      );
     }
     const state = createOAuthState("google", returnTo);
     (await cookies()).set("oauth_state", state, {

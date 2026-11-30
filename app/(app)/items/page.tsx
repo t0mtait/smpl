@@ -15,8 +15,10 @@ import {
   getYearStyle,
 } from "@/lib/format";
 import { CategoryTag, Pagination, QualityIcon, StatusTag } from "@/components/ui";
-import { IconBox, IconCopy, IconFlame, IconPlus, IconSearch, IconSparkles, IconTag, IconTrash } from "@/components/icons";
+import { IconBox, IconCopy, IconExport, IconFlame, IconPlus, IconSearch, IconSparkles, IconTag, IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ImportModal } from "@/components/ImportModal";
+import { currentQuarter } from "@/lib/dates";
 import { handleFormQuickSave } from "@/lib/keyboard";
 import {
   DEFAULT_SORT,
@@ -24,6 +26,7 @@ import {
   filterItems,
   sortItems,
   toggleSort,
+  type SortDirection,
   type SortKey,
   type SortState,
 } from "@/lib/sort";
@@ -37,9 +40,29 @@ function InventoryInner() {
   const [status, setStatus] = useState(initialStatus === "owned" ? "all" : (initialStatus ?? "all"));
   const [category, setCategory] = useState(params.get("category") ?? "all");
   const [subcategory, setSubcategory] = useState("all");
+  const [acquired, setAcquired] = useState(params.get("acquired") ?? "all");
+
   const [page, setPage] = useState(1);
-  const [sort, setSort] = useState<SortState>(DEFAULT_SORT);
+  const initialSortKey = (params.get("sort") as SortKey) ?? DEFAULT_SORT.key;
+  const initialSortDir = (params.get("direction") as SortDirection) ?? DEFAULT_SORT.direction;
+  const [sort, setSort] = useState<SortState>({ key: initialSortKey, direction: initialSortDir });
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const acq = params.get("acquired");
+    if (acq !== null) {
+      setAcquired(acq);
+    }
+    const cat = params.get("category");
+    if (cat !== null) {
+      setCategory(cat);
+    }
+    const sKey = params.get("sort") as SortKey | null;
+    const sDir = params.get("direction") as SortDirection | null;
+    if (sKey) {
+      setSort({ key: sKey, direction: sDir || "asc" });
+    }
+  }, [params]);
 
   // General edit popup state (opened from clicking on the item name)
   const [editingItem, setEditingItem] = useState<Item | null>(null);
@@ -83,6 +106,7 @@ function InventoryInner() {
   const [confirmBulkPurgatory, setConfirmBulkPurgatory] = useState(false);
   const [bulkCategory, setBulkCategory] = useState<string>("misc");
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
 
   // Inline cell edit state: clicking on individual column values
   const [editingCell, setEditingCell] = useState<{ itemId: number; field: string } | null>(null);
@@ -151,15 +175,15 @@ function InventoryInner() {
   }, [items, category]);
 
   const filtered = useMemo(
-    () => filterItems(items ?? [], { query, status, category, subcategory }),
-    [items, status, category, subcategory, query]
+    () => filterItems(items ?? [], { query, status, category, subcategory, acquired }),
+    [items, status, category, subcategory, acquired, query]
   );
 
   const sorted = useMemo(() => sortItems(filtered, sort), [filtered, sort]);
 
   useEffect(() => {
     setPage(1);
-  }, [query, status, category, subcategory]);
+  }, [query, status, category, subcategory, acquired]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / 10));
   const safePage = Math.min(page, totalPages);
@@ -414,16 +438,24 @@ function InventoryInner() {
         </div>
         {/* Controls: Search, filters & Add Item */}
         <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end xl:w-auto xl:flex-1 xl:justify-end">
-          {/* Mobile search row: Add item to the left of search bar on mobile */}
-          <div className="flex items-center gap-2 flex-1 min-w-[200px] xl:max-w-[340px]">
+          {/* Mobile search row: Add item & Import to the left of search bar on mobile */}
+          <div className="flex items-center gap-1.5 flex-1 min-w-[200px] xl:max-w-[340px]">
             <Link
               href="/items/new"
-              className="btn-primary sm:hidden px-3 py-2 text-xs font-semibold shrink-0"
+              className="btn-primary sm:hidden px-2.5 py-2 text-xs font-semibold shrink-0"
               title="Add item"
             >
               <IconPlus width={15} height={15} />
               Add
             </Link>
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="btn-secondary sm:hidden px-2 py-2 text-xs font-semibold shrink-0"
+              title="Import from spreadsheet"
+            >
+              Import
+            </button>
             <div className="relative flex-1">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint">
                 <IconSearch width={15} height={15} />
@@ -438,8 +470,8 @@ function InventoryInner() {
             </div>
           </div>
 
-          {/* 3 Filters: consolidated into a single row on mobile devices side by side */}
-          <div className="grid grid-cols-3 gap-1.5 sm:flex sm:items-end sm:gap-3">
+          {/* Filters: Usage, Category, Subcategory, Acquired */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:flex sm:items-end sm:gap-2.5">
             <div className="sm:w-32">
               <label className="label hidden sm:block" htmlFor="status">
                 Usage
@@ -498,10 +530,33 @@ function InventoryInner() {
                 ))}
               </select>
             </div>
+            <div className="sm:w-36">
+              <label className="label hidden sm:block" htmlFor="acquired-filter">
+                Acquired
+              </label>
+              <select
+                id="acquired-filter"
+                className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
+                value={acquired}
+                onChange={(e) => setAcquired(e.target.value)}
+              >
+                <option value="all">All time</option>
+                <option value="this_quarter">This quarter</option>
+              </select>
+            </div>
           </div>
 
-          {/* Desktop Add item button */}
-          <div className="hidden sm:flex items-center">
+          {/* Desktop Add item & Import buttons */}
+          <div className="hidden sm:flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="btn-secondary"
+              title="Import from CSV, Excel, or Notion"
+            >
+              <IconExport width={16} height={16} className="rotate-180" />
+              Import CSV
+            </button>
             <Link href="/items/new" className="btn-primary">
               <IconPlus width={16} height={16} />
               Add item
@@ -509,6 +564,27 @@ function InventoryInner() {
           </div>
         </div>
       </header>
+
+      {acquired !== "all" && (
+        <div className="flex items-center justify-between text-xs text-muted bg-wash/60 px-3.5 py-2 rounded-xl border border-line-soft">
+          <div className="flex items-center gap-2">
+            <span className="inline-block h-2 w-2 rounded-full bg-accent" />
+            <span>
+              Showing inventory acquired in:{" "}
+              <strong className="text-ink font-semibold">
+                {acquired === "this_quarter" ? `This quarter (${currentQuarter()})` : acquired}
+              </strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAcquired("all")}
+            className="text-accent hover:underline font-semibold ml-2"
+          >
+            Clear filter
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="card border-danger-line bg-danger-soft p-4 text-sm text-danger">{error}</div>
@@ -530,10 +606,20 @@ function InventoryInner() {
                 : "Loosen the filters and they'll come back."}
             </p>
             {items.length === 0 ? (
-              <Link href="/items/new" className="btn-primary mt-5">
-                <IconPlus width={16} height={16} />
-                Add your first item
-              </Link>
+              <div className="flex flex-wrap items-center justify-center gap-3 mt-5">
+                <Link href="/items/new" className="btn-primary">
+                  <IconPlus width={16} height={16} />
+                  Add your first item
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setShowImportModal(true)}
+                  className="btn-secondary"
+                >
+                  <IconExport width={16} height={16} className="rotate-180" />
+                  Import spreadsheet
+                </button>
+              </div>
             ) : null}
           </div>
         </div>
@@ -1155,12 +1241,12 @@ function InventoryInner() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 mt-1 border-t border-line-soft">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setDeletingItem(editingItem)}
-                  className="btn-danger inline-flex items-center gap-1.5 text-xs py-1.5 px-3"
+                  className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
                 >
                   <IconTrash width={14} height={14} />
                   Delete item
@@ -1169,28 +1255,29 @@ function InventoryInner() {
                   type="button"
                   onClick={() => handleDuplicate(editingItem.id)}
                   disabled={duplicateBusy || editBusy}
-                  className="btn border border-line inline-flex items-center gap-1.5 text-xs py-1.5 px-3 hover:bg-wash"
+                  className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                  title="Duplicate this item"
                 >
                   <IconCopy width={14} height={14} />
                   {duplicateBusy ? "Duplicating…" : "Duplicate"}
                 </button>
               </div>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingItem(null)}
-                  className="btn border border-line"
+                  className="btn-secondary text-xs sm:text-sm py-2 px-3.5 flex-1 sm:flex-initial"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={editBusy}
-                  className="btn-primary"
+                  className="btn-primary text-xs sm:text-sm py-2 px-4 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
                   title="Save changes (⌘+Enter / Ctrl+Enter)"
                 >
                   {editBusy ? "Saving…" : "Save changes"}
-                  <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
+                  <kbd className="ml-1 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
                     ⌘↵
                   </kbd>
                 </button>
@@ -1373,6 +1460,13 @@ function InventoryInner() {
           </div>
         </div>
       )}
+
+      {/* Spreadsheet Import Modal */}
+      <ImportModal
+        isOpen={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        onSuccess={load}
+      />
     </div>
   );
 }

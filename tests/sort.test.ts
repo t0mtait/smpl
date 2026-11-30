@@ -344,6 +344,18 @@ function names(items: Item[]): string[] {
       item({ id: 23, name: "Sold Item", status: "sold" }),
     ], { query: "", status: "owned", category: "all" })),
     ["Owned Item 1", "Owned Item 2"]);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const thisQItem = item({ id: 30, name: "Bought This Quarter", purchaseDate: todayIso });
+  const oldItem = item({ id: 31, name: "Bought Long Ago", purchaseDate: "2020-01-15" });
+
+  eqList("acquired filter narrows to this quarter",
+    names(filterItems([thisQItem, oldItem], { query: "", status: "all", category: "all", acquired: "this_quarter" })),
+    ["Bought This Quarter"]);
+
+  eqList("acquired filter all keeps both",
+    names(filterItems([thisQItem, oldItem], { query: "", status: "all", category: "all", acquired: "all" })),
+    ["Bought This Quarter", "Bought Long Ago"]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -35,6 +35,7 @@ const NAV = [
   { href: "/purgatory", label: "Purgatory", icon: <IconFlame width={17} height={17} /> },
   { href: "/offloaded", label: "Offloaded", icon: <IconArchive width={17} height={17} /> },
   { href: "/wishlist", label: "Wishlist", icon: <IconHeart width={17} height={17} />, proOnly: true },
+  { href: "/share", label: "Share", icon: <IconSparkles width={17} height={17} /> },
 ];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {

@@ -20,6 +20,7 @@
 
 import type { Item, ItemStatus } from "./db.ts";
 import { daysSince } from "./scoring.ts";
+import { currentQuarter, quarterToOrder } from "./dates.ts";
 
 export type SortKey = "name" | "brand" | "category" | "subcategory" | "quality" | "status" | "value" | "acquired" | "offloaded" | "idle" | "added";
 export type SortDirection = "asc" | "desc";
@@ -34,6 +35,7 @@ export interface InventoryFilters {
   status: string;
   category: string;
   subcategory?: string;
+  acquired?: string;
 }
 
 /**
@@ -235,8 +237,18 @@ export function sortItems(items: readonly Item[], sort: SortState): Item[] {
  */
 export function filterItems(items: readonly Item[], filters: InventoryFilters): Item[] {
   const query = filters.query.trim().toLowerCase();
+  const targetAcquiredOrder =
+    filters.acquired && filters.acquired !== "all"
+      ? filters.acquired === "this_quarter" || filters.acquired === "current_quarter"
+        ? quarterToOrder(currentQuarter())
+        : quarterToOrder(filters.acquired)
+      : null;
 
   return items.filter((item) => {
+    if (targetAcquiredOrder !== null) {
+      const itemOrder = quarterToOrder(item.purchaseDate);
+      if (itemOrder !== targetAcquiredOrder) return false;
+    }
     if (filters.status !== "all") {
       const key = itemStatusRankKey(item);
       const isOffloaded =

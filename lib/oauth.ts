@@ -7,7 +7,28 @@ const GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo";
 export const GOOGLE_CLIENT_ID = process.env.AUTH_GOOGLE_ID || process.env.GOOGLE_CLIENT_ID;
 export const GOOGLE_CLIENT_SECRET = process.env.AUTH_GOOGLE_SECRET || process.env.GOOGLE_CLIENT_SECRET;
 
-export const isGoogleConfigured = Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+/**
+ * A credential value that is still the placeholder from the setup docs.
+ *
+ * The placeholder is a non-empty string, so a plain truthiness check treats
+ * it as a working credential: the OAuth route redirects to Google, Google
+ * answers "invalid_client -- the OAuth client was not found", and the user
+ * is dumped on an error page with no way back. Detecting the placeholder
+ * lets the app hide the button and refuse the route cleanly instead.
+ */
+function isPlaceholder(value: string | undefined | null): boolean {
+  if (!value) return true;
+  const v = value.trim();
+  if (v.startsWith("<") && v.endsWith(">")) return true;
+  return /^(your|change|replace|todo|xxx|placeholder)/i.test(v);
+}
+
+export const isGoogleConfigured = Boolean(
+  GOOGLE_CLIENT_ID &&
+    GOOGLE_CLIENT_SECRET &&
+    !isPlaceholder(GOOGLE_CLIENT_ID) &&
+    !isPlaceholder(GOOGLE_CLIENT_SECRET)
+);
 
 export interface OAuthUserInfo {
   provider: "google";

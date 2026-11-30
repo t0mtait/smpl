@@ -21,6 +21,10 @@ CREATE TABLE IF NOT EXISTS users (
   subscription_renews_at TEXT,
   stripe_customer_id TEXT,
   stripe_subscription_id TEXT,
+  -- A random, unguessable token that makes this account's public
+  -- share card reachable. It is the ONLY secret in the share URL, so
+  -- it must be long and random rather than a derivable id.
+  share_token   TEXT,
   created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 

@@ -1096,31 +1096,31 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 mt-1 border-t border-line-soft">
               <button
                 type="button"
                 onClick={() => setDeletingItem(editingItem)}
-                className="btn-danger inline-flex items-center gap-1.5 text-xs py-1.5 px-3"
+                className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
               >
                 <IconTrash width={14} height={14} />
                 Delete item
               </button>
-              <div className="flex gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingItem(null)}
-                  className="btn border border-line"
+                  className="btn-secondary text-xs sm:text-sm py-2 px-3.5 flex-1 sm:flex-initial"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={editBusy}
-                  className="btn-primary"
+                  className="btn-primary text-xs sm:text-sm py-2 px-4 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
                   title="Save changes (⌘+Enter / Ctrl+Enter)"
                 >
                   {editBusy ? "Saving…" : "Save changes"}
-                  <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
+                  <kbd className="ml-1 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
                     ⌘↵
                   </kbd>
                 </button>
