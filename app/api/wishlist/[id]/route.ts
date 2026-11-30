@@ -96,7 +96,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   }
 
-  const deleted = deleteWishlistItem(user.id, numId);
+  const deleted = deleteWishlistItem(user.id, numId, { avoided: true });
   if (!deleted) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   return NextResponse.json({ ok: true });

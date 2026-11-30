@@ -11,7 +11,6 @@ import {
   IconHeart,
   IconPlus,
   IconRecycle,
-  IconRobot,
   IconSearch,
   IconSparkles,
   IconUndo,
@@ -21,7 +20,7 @@ import {
    1. Interactive Preview Widget (Hero / Feature Deep-Dive)
    ===================================================================== */
 
-type PreviewTab = "inventory" | "purgatory" | "wishlist" | "advisor";
+type PreviewTab = "inventory" | "purgatory" | "wishlist";
 
 interface SampleItem {
   id: number;
@@ -59,10 +58,6 @@ export function InteractivePreviewWidget() {
   const [wishPriority, setWishPriority] = useState<number>(75);
   const [simulatedDays, setSimulatedDays] = useState<number>(12);
   const [wishConverted, setWishConverted] = useState(false);
-
-  // Tab 4: AI Advisor state
-  const [aiAnalyzed, setAiAnalyzed] = useState(false);
-  const [aiApplied, setAiApplied] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -156,16 +151,6 @@ export function InteractivePreviewWidget() {
           >
             <IconHeart width={13} height={13} />
             <span>Wishlist</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("advisor")}
-            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors ${
-              tab === "advisor" ? "bg-brand text-brand-fg shadow-sm" : "text-muted hover:text-ink"
-            }`}
-          >
-            <IconRobot width={13} height={13} />
-            <span>AI Advisor</span>
           </button>
         </div>
       </div>
@@ -475,100 +460,6 @@ export function InteractivePreviewWidget() {
           </div>
         )}
 
-        {/* TAB 4: AI ADVISOR */}
-        {tab === "advisor" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="flex h-5 w-5 items-center justify-center rounded bg-brand/10 text-brand">
-                    <IconRobot width={13} height={13} />
-                  </span>
-                  <p className="eyebrow text-[10px]">Pro Feature Preview</p>
-                </div>
-                <h3 className="display text-xl sm:text-2xl mt-0.5">AI Declutter Advisor</h3>
-              </div>
-
-              {!aiAnalyzed && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAiAnalyzed(true);
-                    showToast("AI analyzed 4 items and found 1 declutter candidate!");
-                  }}
-                  className="btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5"
-                >
-                  <IconSparkles width={13} height={13} />
-                  Run AI Possession Audit
-                </button>
-              )}
-            </div>
-
-            {!aiAnalyzed ? (
-              <div className="card p-8 border-line border-dashed text-center space-y-3 bg-shell/30">
-                <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-2xl bg-brand/10 text-brand">
-                  <IconRobot width={24} height={24} />
-                </div>
-                <h4 className="font-semibold text-ink text-base">Audit your possession clutter</h4>
-                <p className="text-xs text-muted max-w-md mx-auto">
-                  smpl. analyzes idle time, usage frequency, seasonal timing, depreciation, categorical distribution, and duplicates to highlight the top items you should consider parting with.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAiAnalyzed(true);
-                    showToast("AI analysis complete!");
-                  }}
-                  className="btn-secondary text-xs py-1.5 px-4"
-                >
-                  Click to simulate AI Audit
-                </button>
-              </div>
-            ) : (
-              <div className="card p-4 sm:p-5 border-accent/40 bg-accent-soft/10 space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="rounded bg-accent-soft px-2 py-0.5 text-[10px] font-bold text-accent uppercase tracking-wider">
-                      Recommended to Stage: 3-Person Camping Tent
-                    </span>
-                    <h4 className="font-semibold text-ink text-base">You haven&apos;t used your camping tent in 314 days</h4>
-                    <p className="text-xs text-muted leading-relaxed">
-                      Logged with <strong>Rare usage</strong>. Second-hand market value is currently <strong>$140–$160</strong>. Staging to 30-Day Purgatory will confirm whether you truly need it before peak season resale.
-                    </p>
-                  </div>
-                  <span className="rounded-full bg-accent-soft text-accent text-xs font-bold px-2.5 py-1 shrink-0">
-                    94% confidence
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-line-soft">
-                  <span className="text-[11px] text-muted">Estimated resale return: +$140</span>
-                  {aiApplied ? (
-                    <span className="text-xs text-accent font-semibold flex items-center gap-1">
-                      <IconCheck width={14} height={14} /> Staged to Purgatory
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAiApplied(true);
-                        stageToPurgatory(4);
-                      }}
-                      className="btn-primary text-xs py-1 px-3"
-                    >
-                      Stage Tent to Purgatory
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <p className="text-[11px] text-muted text-center pt-1">
-              💡 <em>The AI Advisor helps you see the invisible dead weight in your home without pressure or guilt.</em>
-            </p>
-          </div>
-        )}
-
         {/* Global Toast */}
         {toast && (
           <div className="mt-3 rounded-lg bg-brand text-brand-fg px-3 py-1.5 text-xs text-center font-medium animate-rise shadow-md">
@@ -826,7 +717,7 @@ export function TestimonialsSection() {
 const FAQS = [
   {
     q: "How is smpl. different from a spreadsheet or Notion template?",
-    a: "Spreadsheets don't nudge you when an item has sat unused in a closet for 11 months. smpl. is purpose-built for possession lifecycle: tracking usage frequency, calculating item depreciation, enforcing a 30-day purgatory decision clock, and providing an impulse-buy wishlist with a 30-day cooldown tracker.",
+    a: "Spreadsheets list things; they don't make you wait. smpl. is built around decisions: a wishlist cooldown that stops impulse buys, a money-not-spent counter, and a 30-day purgatory for things you're unsure about letting go.",
   },
   {
     q: "How does the 30-day Purgatory work?",
@@ -834,7 +725,7 @@ const FAQS = [
   },
   {
     q: "What is the Wishlist impulse cooldown?",
-    a: "Instead of checking out immediately when you see something online, you add it to your smpl. wishlist and score its priority from 0 to 100. It enters a 30-day cooling-off period. After 30 days, if you still genuinely need it, you can convert it straight into your active inventory.",
+    a: "Instead of checking out immediately, you add the thing to your smpl. wishlist. It starts a cooling-off timer, 30 days by default, or any length you choose per item. The Cooldown column shows how far through the wait you are. When it ends, you can buy it knowingly, or skip it and watch your money-not-spent total grow.",
   },
   {
     q: "Is my personal inventory data private?",
@@ -842,19 +733,19 @@ const FAQS = [
   },
   {
     q: "What is included in the Free tier vs. Pro?",
-    a: "The Free tier is free forever and includes unlimited items tracking, possession analytics, 30-day purgatory, and limited custom categories. Pro ($4.29/mo or $34.99/yr, including a 14-day free trial) unlocks the AI Declutter Advisor, Wishlist (track items you don't yet own with a 30-day cooldown tracker), unlimited custom categories & subcategories, and complete CSV & JSON data exporting.",
+    a: "Free includes unlimited items, the full wishlist cooldown with custom durations, the money-not-spent counter, purgatory, analytics and limited custom categories. Pro ($4.29/mo or $34.99/yr, with a 14-day free trial) adds unlimited custom categories and subcategories and complete CSV & JSON exporting.",
   },
   {
     q: "Is there a free trial for Pro?",
-    a: "Yes! We offer a full 14-day free trial on smpl. Pro with zero upfront commitment. You can explore the AI Declutter Advisor, Wishlist cooldown tracker, unlimited custom categories, and complete CSV & JSON data exporting completely free for 14 days. You can cancel anytime with a single click.",
+    a: "Yes. Pro has a 14-day free trial: unlimited custom categories & subcategories and full CSV & JSON exporting. You can cancel anytime with a single click.",
   },
   {
     q: "If I downgrade from Pro to Free, do I lose my wishlist or category data?",
-    a: "Never. All your data — including your saved wishlist candidates, priority scores, custom categories, subcategories, items, and photos — remains safely and permanently stored. If you ever downgrade, you never lose anything you've entered. You can upgrade back to Pro anytime to resume full access.",
+    a: "Never. Everything you've entered, including wishlist items, categories, subcategories, items and photos, stays safely stored. The wishlist is part of the Free plan anyway.",
   },
   {
-    q: "How does smpl. Pro pay for itself?",
-    a: "Most users recover far more than the annual cost of Pro ($34.99/yr) in their very first month — either by selling an idle item surfaced by the AI Declutter Advisor, or by avoiding a single impulse purchase with the 30-day Wishlist cooldown tracker.",
+    q: "Can I try the cooldown without signing up?",
+    a: "Yes. The box at the top of this page works with no account. Your list is kept in your browser, and it moves into your account if you sign up later.",
   },
   {
     q: "How do I install smpl. on my phone?",

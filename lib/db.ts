@@ -1212,13 +1212,30 @@ export function updateWishlistItem(
   return getWishlistItem(ownerId, id);
 }
 
-export function deleteWishlistItem(ownerId: number, id: number): boolean {
+export function deleteWishlistItem(
+  ownerId: number,
+  id: number,
+  opts: { avoided?: boolean } = {}
+): boolean {
+  const existing = opts.avoided ? getWishlistItem(ownerId, id) : null;
   const res = getDb()
     .prepare("DELETE FROM wishlist_items WHERE id = ? AND owner_id = ?")
     .run(id, ownerId);
-  const changed = Number(res.changes) > 0;
-  if (changed) scheduleAutoBackup();
-  return changed;
+  if (res.changes > 0 && existing) {
+    getDb()
+      .prepare("INSERT INTO wishlist_avoided (owner_id, name, price) VALUES (?, ?, ?)")
+      .run(ownerId, existing.name, existing.price);
+  }
+  scheduleAutoBackup();
+  return res.changes > 0;
+}
+
+/** Money the user decided not to spend: wishlist items removed without buying. */
+export function getAvoidedTotals(ownerId: number): { total: number; count: number } {
+  const row = getDb()
+    .prepare("SELECT COALESCE(SUM(price), 0) AS total, COUNT(*) AS count FROM wishlist_avoided WHERE owner_id = ?")
+    .get(ownerId) as { total: number; count: number };
+  return { total: Number(row.total) || 0, count: Number(row.count) || 0 };
 }
 
 export function convertWishlistItemToInventory(

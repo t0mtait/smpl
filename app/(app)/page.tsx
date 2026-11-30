@@ -15,7 +15,6 @@ import {
   IconChart,
   IconFlame,
   IconRecycle,
-  IconRobot,
   IconSparkles,
   IconTag,
 } from "@/components/icons";
@@ -80,16 +79,6 @@ export default async function DashboardPage() {
             {possessiveName} stuff, at a glance.
           </h1>
         </div>
-        <Link
-          href="/items/advisor"
-          className="btn-secondary px-3 py-2 text-xs sm:px-6 sm:py-3.5 sm:text-lg font-bold sm:ml-auto shadow-sm hover:shadow flex items-center gap-1.5 sm:gap-2"
-        >
-          <IconRobot className="h-4 w-4 sm:h-6 sm:w-6 shrink-0" />
-          <span>AI Advisor</span>
-          {user.plan !== "premium" && (
-            <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold text-accent">PRO</span>
-          )}
-        </Link>
       </header>
 
       {/* ---------------- Stat tiles beside status chart ---------------- */}

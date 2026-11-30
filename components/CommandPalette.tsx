@@ -9,7 +9,6 @@ import {
   IconHeart,
   IconHouse,
   IconPlus,
-  IconRobot,
   IconSearch,
   IconSparkles,
   IconTag,
@@ -140,18 +139,6 @@ export function CommandPalette() {
         onSelect: () => {
           setOpen(false);
           router.push("/items/new");
-        },
-      },
-      {
-        id: "advisor",
-        title: "AI Declutter Advisor",
-        subtitle: "View smart declutter heuristics & top offload suggestions",
-        badge: "AI",
-        category: "Actions",
-        icon: <IconRobot width={16} height={16} className="text-accent" />,
-        onSelect: () => {
-          setOpen(false);
-          router.push("/items/advisor");
         },
       },
       {

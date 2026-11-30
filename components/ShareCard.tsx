@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ShareSnapshot, formatShareMoney, formatShareNumber } from "@/lib/share-types";
+import { renderShareImage } from "@/lib/share-image";
 
 /**
  * The owner's own share panel: their numbers plus the tools to post them.
@@ -20,6 +21,7 @@ export function ShareCard({
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [imageCopied, setImageCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function makeLink() {
@@ -34,6 +36,39 @@ export function ShareCard({
       setError("Could not create a share link");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function downloadImage() {
+    setError(null);
+    try {
+      const blob = await renderShareImage(snapshot);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "smpl-declutter-report.png";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Could not create the image");
+    }
+  }
+
+  async function copyImage() {
+    setError(null);
+    try {
+      const blob = await renderShareImage(snapshot);
+      if (!navigator.clipboard || !window.ClipboardItem) {
+        await downloadImage();
+        return;
+      }
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      setImageCopied(true);
+      setTimeout(() => setImageCopied(false), 2000);
+    } catch {
+      setError("Could not copy the image. Try Download image instead.");
     }
   }
 
@@ -105,10 +140,23 @@ export function ShareCard({
 
       <div className="mt-8 border-t border-line-soft pt-6">
         <p className="text-sm text-muted">
-          Your share card shows only these totals — never item names, prices or
+          Your image and share card show only these totals — never item names, prices or
           photos.
         </p>
 
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" onClick={downloadImage} className="btn-primary">
+            Download image
+          </button>
+          <button type="button" onClick={copyImage} className="btn-secondary">
+            {imageCopied ? "Copied!" : "Copy image"}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          A PNG of these totals to post anywhere. No link needed.
+        </p>
+
+        <div className="mt-6 border-t border-line-soft pt-5" />
         {!link ? (
           <button
             type="button"
@@ -116,7 +164,7 @@ export function ShareCard({
             disabled={busy}
             className="btn-primary mt-4 w-full sm:w-auto disabled:opacity-60"
           >
-            {busy ? "Creating…" : "Create my share card"}
+            {busy ? "Creating…" : "Or create a share link"}
           </button>
         ) : (
           <div className="mt-4 space-y-3">

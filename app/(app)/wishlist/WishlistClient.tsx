@@ -90,15 +90,18 @@ export default function WishlistClient({
   currency,
   initialSavedCount = 0,
   initialSumCost = 0,
+  initialAvoided = { total: 0, count: 0 },
 }: {
   isPro?: boolean;
   currency?: string;
   initialSavedCount?: number;
   initialSumCost?: number;
+  initialAvoided?: { total: number; count: number };
 }) {
   const currencySymbol = getCurrencySymbol(currency);
   const [items, setItems] = useState<WishlistItem[] | null>(null);
   const [savedCount, setSavedCount] = useState<number>(initialSavedCount);
+  const [avoided, setAvoided] = useState(initialAvoided);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -200,6 +203,7 @@ export default function WishlistClient({
       if (data.savedCount !== undefined) {
         setSavedCount(data.savedCount);
       }
+      if (data.avoided) setAvoided(data.avoided);
       setItems(data.items ?? []);
       setError(null);
     } catch {
@@ -530,6 +534,12 @@ export default function WishlistClient({
               </span>
             </span>
           </div>
+          {avoided.count > 0 && (
+            <p className="mt-2 text-sm text-accent font-medium">
+              💸 You&apos;ve kept <span className="tabular font-bold">{formatMoney(avoided.total)}</span> in your pocket by skipping{" "}
+              {avoided.count} {avoided.count === 1 ? "purchase" : "purchases"}.
+            </p>
+          )}
         </div>
 
         {isPro && (
@@ -1514,15 +1524,15 @@ export default function WishlistClient({
       {/* ---------------- Confirm Delete Modal ---------------- */}
       <ConfirmDialog
         open={!!deletingItem}
-        title="Remove from wishlist?"
+        title="Not buying this?"
         message={
           deletingItem ? (
             <>
-              Are you sure you want to remove <strong className="text-ink">{deletingItem.name}</strong> from your wishlist?
+              Remove <strong className="text-ink">{deletingItem.name}</strong> without buying it?{deletingItem.price ? <> That counts {formatMoney(deletingItem.price)} toward money you didn&apos;t spend.</> : null}
             </>
           ) : null
         }
-        confirmLabel="Remove item"
+        confirmLabel="Skip it"
         busy={deleteBusy}
         onConfirm={confirmDeleteWishlistItem}
         onCancel={() => setDeletingItem(null)}

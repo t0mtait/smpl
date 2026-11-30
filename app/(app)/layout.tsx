@@ -1,3 +1,4 @@
+import GuestWishlistSync from "@/components/GuestWishlistSync";
 import Link from "next/link";
 import { NavLinks } from "@/components/NavLinks";
 import { BottomNav } from "@/components/BottomNav";
@@ -34,7 +35,7 @@ const NAV = [
   },
   { href: "/purgatory", label: "Purgatory", icon: <IconFlame width={17} height={17} /> },
   { href: "/offloaded", label: "Offloaded", icon: <IconArchive width={17} height={17} /> },
-  { href: "/wishlist", label: "Wishlist", icon: <IconHeart width={17} height={17} />, proOnly: true },
+  { href: "/wishlist", label: "Wishlist", icon: <IconHeart width={17} height={17} /> },
   { href: "/share", label: "Share", icon: <IconSparkles width={17} height={17} /> },
 ];
 
@@ -54,6 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       />
       <CurrencySync currency={user.currency || "USD"} />
       <CommandPalette />
+      <GuestWishlistSync />
       <div className="flex min-h-screen flex-col lg:flex-row">
       {/* ---------------- Sidebar (desktop) ---------------- */}
       <aside className="hidden w-64 shrink-0 border-r border-line bg-shell lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
@@ -80,13 +82,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 href={item.href}
                 label={item.label}
                 icon={item.icon}
-                badge={
-                  item.proOnly && !isPro ? (
-                    <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold text-accent">
-                      PRO
-                    </span>
-                  ) : undefined
-                }
               />
             </div>
           ))}
