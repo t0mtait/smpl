@@ -135,8 +135,8 @@ I'm Tom, the creator of smpl. (https://gosmpl.app).
 Most of us have hundreds of items quietly lingering in our closets, storage bins, and desks. We hold onto them because of decision fatigue, the sunk cost fallacy, or simply forgetting they exist. Meanwhile, online impulse buys keep adding to the pile.
 
 I built **smpl.** as an antidote: a calm, intentional companion that helps you:
-• 🧠 Surface idle possessions with an automated 0–100 declutter score.
-• ⏳ Block impulse purchases with a 30-day cooling-off wishlist.
+• ⏳ Block impulse purchases with a cooling-off wishlist (30 days by default, custom per item).
+• 💸 See a running total of money you decided not to spend.
 • 💰 Track lifetime cash recovered from sold items and donations.
 • 📊 Share milestone summary receipts with 1 click.
 • 📥 Import existing spreadsheets from Excel, Notion, or CSV instantly.

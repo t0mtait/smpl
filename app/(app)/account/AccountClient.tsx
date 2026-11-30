@@ -23,8 +23,8 @@ import {
   IconHeart,
   IconLock,
   IconPlus,
-  IconRobot,
-  IconShoppingCart,
+  
+  
   IconHierarchy,
   IconExport,
   IconSparkles,
@@ -997,7 +997,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
               ? `Unlocked on a ${
                   user.subscriptionInterval === "trial" ? "2-week free trial" : user.subscriptionInterval || "monthly"
                 } plan${user.subscriptionRenewsAt ? ` (renews on ${user.subscriptionRenewsAt})` : ""}.`
-              : "Upgrade to unlock AI Advisor, Wishlist cooldown tracker, and unlimited categories."}
+              : "Upgrade to unlock unlimited categories and full data export."}
           </p>
 
           {subMsg && (
@@ -1096,16 +1096,6 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                 </div>
 
                 <ul className="mt-2.5 space-y-1.5 text-xs text-ink-soft">
-                  <li className="flex items-center gap-1.5">
-                    <IconRobot width={14} height={14} className="text-accent shrink-0" />
-                    <span className="rainbow-gradient font-semibold">
-                      AI Advisor: Data-driven offload recommendations
-                    </span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <IconShoppingCart width={14} height={14} className="text-accent shrink-0" />
-                    <span>Wishlist: Track items you don&apos;t yet own, with a 30-day cooldown tracker</span>
-                  </li>
                   <li className="flex items-center gap-1.5">
                     <IconHierarchy width={14} height={14} className="text-accent shrink-0" />
                     <span>Unlimited custom categories & subcategories</span>

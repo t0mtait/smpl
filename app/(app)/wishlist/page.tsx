@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { listWishlist } from "@/lib/db";
+import { getAvoidedTotals, listWishlist } from "@/lib/db";
 import WishlistClient from "./WishlistClient";
 
 export const dynamic = "force-dynamic";
@@ -16,10 +16,10 @@ export default async function WishlistPage() {
   const initialSumCost = wishlistItems.reduce((acc, i) => acc + (i.price ?? 0), 0);
   return (
     <WishlistClient
-      isPro={user.plan === "premium"}
       currency={user.currency || "USD"}
       initialSavedCount={savedCount}
       initialSumCost={initialSumCost}
+      initialAvoided={getAvoidedTotals(user.id)}
     />
   );
 }

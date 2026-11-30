@@ -10,11 +10,11 @@ import {
   IconChart,
   IconFlame,
   IconHeart,
-  IconRobot,
   IconRecycle,
   IconSearch,
   IconSparkles,
 } from "@/components/icons";
+import GuestCooldown from "@/components/GuestCooldown";
 import {
   FaqAccordion,
   InteractivePreviewWidget,
@@ -25,13 +25,13 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "smpl. — know what you own, let go of what you don't",
+  title: "smpl. — stop impulse buys. Wait 30 days.",
   description:
-    "smpl. is a calm, simple place to keep track of your things. See what's quietly sitting unused, and decide what to sell, donate, or keep. Less clutter, clearer numbers.",
+    "Put what you want to buy on a cooldown timer. If you still want it when the timer ends, it's a considered purchase. If not, see how much money you didn't spend. Free, private and ad-free.",
   openGraph: {
-    title: "smpl. — Know what you own. Let go of what you don't.",
+    title: "smpl. — stop impulse buys. Wait 30 days.",
     description:
-      "smpl. is a calm, simple place to keep track of your things. See what's quietly sitting unused, and decide what to sell, donate, or keep. Less clutter, clearer numbers.",
+      "Put what you want to buy on a cooldown timer. If you still want it when the timer ends, it's a considered purchase. If not, see how much money you didn't spend. Free, private and ad-free.",
     url: "https://gosmpl.app",
     siteName: "smpl.",
     images: [
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "smpl. — Mindful inventory & decluttering. Know what you own. Let go of what you don't.",
+        alt: "smpl. — Stop impulse buys. Wait 30 days.",
       },
     ],
     locale: "en_US",
@@ -47,14 +47,19 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "smpl. — Know what you own. Let go of what you don't.",
+    title: "smpl. — stop impulse buys. Wait 30 days.",
     description:
-      "smpl. is a calm, simple place to keep track of your things. See what's quietly sitting unused, and decide what to sell, donate, or keep. Less clutter, clearer numbers.",
+      "Put what you want to buy on a cooldown timer. If you still want it when the timer ends, it's a considered purchase. If not, see how much money you didn't spend. Free, private and ad-free.",
     images: ["/og-image.png"],
   },
 };
 
 const FEATURES = [
+  {
+    icon: <IconHeart width={20} height={20} />,
+    title: "Impulse cooldown (free)",
+    body: "Add what you want to buy and let it wait. 30 days by default, or any duration per item. A percentage shows how far through the wait you are.",
+  },
   {
     icon: <IconBox width={20} height={20} />,
     title: "One home for everything you own",
@@ -66,31 +71,26 @@ const FEATURES = [
     body: "Not sure about something? Park it in purgatory. A progress ring fills over 30 days so \"maybe later\" turns into a real decision.",
   },
   {
-    icon: <IconRobot width={20} height={20} />,
-    title: "AI Advisor: Data-driven recommendations",
-    body: "Analyzes idle time, usage frequency, seasonal timing, depreciation, categorical distribution, and duplicates to suggest what to sell, donate, or keep.",
-  },
-  {
     icon: <IconChart width={20} height={20} />,
     title: "See where the value sits",
     body: "A dashboard of what you own, quarter-by-quarter growth, value by category and a clear split of kept, parked and let-go items.",
   },
   {
     icon: <IconRecycle width={20} height={20} />,
-    title: "Track what you let go of",
-    body: "Record sales, donations and disposals. See lifetime proceeds and a running count of how much you've decluttered.",
+    title: "Money not spent",
+    body: "Every time you skip something you were tempted by, its price is added to a running total of what stayed in your pocket.",
   },
   {
-    icon: <IconHeart width={20} height={20} />,
-    title: "Wishlist with 30-day cooldown",
-    body: "Track items you don't yet own with a 30-day cooldown tracker. If you still want it after the cooldown, it's a considered purchase.",
+    icon: <IconRecycle width={20} height={20} />,
+    title: "Track what you let go of",
+    body: "Record sales, donations and disposals. See lifetime proceeds and a running count of how much you've decluttered.",
   },
 ];
 
 const STEPS = [
-  { n: "1", title: "Add what you own", body: "Start with the things you have the most of. Photos and details can come later." },
-  { n: "2", title: "Spot what's idle", body: "Mark how often you use each item. smpl. surfaces the things quietly taking up space." },
-  { n: "3", title: "Decide and let go", body: "Park it, sell it, donate it. Watch your inventory get lighter and your numbers get clearer." },
+  { n: "1", title: "Add what you want", body: "See something you're tempted by? Add it with its price instead of checking out." },
+  { n: "2", title: "Let it cool down", body: "A timer runs for 30 days, or whatever you set. Most cravings fade before it ends." },
+  { n: "3", title: "Buy it or skip it", body: "Still want it? Buy it on purpose. Not anymore? Skip it and watch your money-not-spent total grow." },
 ];
 
 function Check({ children }: { children: React.ReactNode }) {
@@ -152,19 +152,19 @@ export default async function WelcomePage() {
         {/* ---------- Hero with Interactive Preview Sandbox ---------- */}
         <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-12 pt-14 sm:px-6 lg:grid-cols-2 lg:pb-20 lg:pt-20">
           <div className="animate-rise">
-            <p className="eyebrow">Mindful inventory &amp; decluttering</p>
+            <p className="eyebrow">The impulse-buy cooldown</p>
             <h1 className="display mt-3 text-3xl sm:text-5xl lg:text-[52px] leading-[1.1] tracking-[-0.02em]">
-              <span className="block whitespace-nowrap">Know what you own.</span>
-              <span className="block whitespace-nowrap text-accent">Let go of what you don&apos;t.</span>
+              <span className="block">Stop impulse buys.</span>
+              <span className="block text-accent">Wait 30 days.</span>
             </h1>
             <p className="mt-5 max-w-lg text-[16px] sm:text-[17px] leading-relaxed text-muted space-y-1">
-              <span className="block">smpl. is a calm, simple place to keep track of your things.</span>
-              <span className="block">See what&apos;s quietly sitting unused, and decide what to sell, donate, or keep.</span>
-              <span className="block font-medium text-ink">Less clutter, clearer numbers.</span>
+              <span className="block">Put what you want on a cooldown timer instead of in your cart.</span>
+              <span className="block">If you still want it when the timer ends, buy it on purpose. If not, watch the money you didn&apos;t spend add up.</span>
+              <span className="block font-medium text-ink">Free. Private. No ads.</span>
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link href="/auth/register" className="btn-primary px-6 py-3 text-base">
-                Create a free account
+                Start my cooldown list
               </Link>
               <Link href="/auth/login" className="btn-secondary px-6 py-3 text-base">
                 Sign in
@@ -173,15 +173,11 @@ export default async function WelcomePage() {
             {/* Conversion trust badges */}
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted">
               <span className="inline-flex items-center gap-1.5 font-medium text-ink-soft">
-                <span className="font-bold text-accent">✓</span> Free forever tier
+                <span className="font-bold text-accent">✓</span> Free wishlist &amp; cooldown
               </span>
               <span className="hidden text-line-strong sm:inline">•</span>
               <span className="inline-flex items-center gap-1.5 font-medium text-ink-soft">
                 <span className="font-bold text-accent">✓</span> No credit card required
-              </span>
-              <span className="hidden text-line-strong sm:inline">•</span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-ink-soft">
-                <span className="font-bold text-accent">✓</span> 14-day Pro trial included
               </span>
               <span className="hidden text-line-strong sm:inline">•</span>
               <span className="inline-flex items-center gap-1.5 font-medium text-ink-soft">
@@ -193,7 +189,7 @@ export default async function WelcomePage() {
               </span>
             </div>
           </div>
-          <InteractivePreviewWidget />
+          <GuestCooldown />
         </section>
 
         {/* ---------- Reality Check / Impact Metric Bar ---------- */}
@@ -201,36 +197,20 @@ export default async function WelcomePage() {
           <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
             <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
               <div className="text-center md:text-left">
-                <div className="display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                  $2,400<span className="text-accent">+</span>
-                </div>
-                <p className="mt-1 text-[13px] text-muted">
-                  Average idle household value sitting in closets &amp; drawers
-                </p>
+                <div className="display text-2xl font-bold tracking-tight text-ink sm:text-3xl">30 days</div>
+                <p className="mt-1 text-[13px] text-muted">Default cooling-off period, or set your own per item</p>
               </div>
               <div className="text-center md:text-left">
-                <div className="display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                  30 Days
-                </div>
-                <p className="mt-1 text-[13px] text-muted">
-                  Purgatory &amp; Wishlist cooling period to stop impulsive decisions
-                </p>
+                <div className="display text-2xl font-bold tracking-tight text-accent sm:text-3xl">%</div>
+                <p className="mt-1 text-[13px] text-muted">See exactly how far through the wait each item is</p>
               </div>
               <div className="text-center md:text-left">
-                <div className="display text-2xl font-bold tracking-tight text-accent sm:text-3xl">
-                  82%
-                </div>
-                <p className="mt-1 text-[13px] text-muted">
-                  Impulse cravings that vanish before the 30-day timer expires
-                </p>
+                <div className="display text-2xl font-bold tracking-tight text-ink sm:text-3xl">$ saved</div>
+                <p className="mt-1 text-[13px] text-muted">A running total of the money you didn&apos;t spend</p>
               </div>
               <div className="text-center md:text-left">
-                <div className="display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                  $0
-                </div>
-                <p className="mt-1 text-[13px] text-muted">
-                  To start cataloging today — zero lock-in, export your data anytime
-                </p>
+                <div className="display text-2xl font-bold tracking-tight text-ink sm:text-3xl">$0</div>
+                <p className="mt-1 text-[13px] text-muted">To start. No card needed, and you can export your data anytime</p>
               </div>
             </div>
           </div>
@@ -254,12 +234,25 @@ export default async function WelcomePage() {
           </div>
         </section>
 
+        {/* ---------- Beyond the wishlist ---------- */}
+        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="display text-3xl sm:text-4xl">And a calm home for what you already own</h2>
+            <p className="mt-3 text-[16px] text-muted">
+              Keep track of your things, park the uncertain ones in purgatory, and record what you let go of.
+            </p>
+          </div>
+          <div className="mx-auto mt-10 max-w-3xl">
+            <InteractivePreviewWidget />
+          </div>
+        </section>
+
         {/* ---------- Features ---------- */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-16 sm:px-6 lg:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="display text-3xl sm:text-4xl">Everything you need, nothing you don&apos;t</h2>
             <p className="mt-3 text-[16px] text-muted">
-              Built around one idea: owning less, on purpose.
+              Built around one idea: buying less, on purpose.
             </p>
           </div>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -307,7 +300,7 @@ export default async function WelcomePage() {
                   </tr>
                   <tr>
                     <td className="px-4 py-3.5 font-semibold text-ink">Impulse Buy Blocker</td>
-                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">Built-in 30-day Wishlist cooldown with desire decay tracker</td>
+                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">Built-in cooldown timer (30 days by default) with percentage progress</td>
                     <td className="px-4 py-3.5 text-muted">None — static row in a workbook</td>
                     <td className="px-4 py-3.5 text-muted">None — bookmarks bought on whim</td>
                   </tr>
@@ -318,10 +311,10 @@ export default async function WelcomePage() {
                     <td className="px-4 py-3.5 text-muted">No decluttering or decision pipeline</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3.5 font-semibold text-ink">Usage &amp; Salvage Intelligence</td>
-                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">AI Advisor surfaces idle gear, duplicate categories &amp; resale timing</td>
-                    <td className="px-4 py-3.5 text-muted">Manual formulas with no contextual awareness</td>
-                    <td className="px-4 py-3.5 text-muted">No valuation or idle time insights</td>
+                    <td className="px-4 py-3.5 font-semibold text-ink">Money Not Spent</td>
+                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">Running total of purchases you skipped, with the price of each</td>
+                    <td className="px-4 py-3.5 text-muted">Manual formulas you have to remember to update</td>
+                    <td className="px-4 py-3.5 text-muted">No running totals or progress</td>
                   </tr>
                   <tr>
                     <td className="px-4 py-3.5 font-semibold text-ink">Data Ownership</td>
@@ -355,7 +348,7 @@ export default async function WelcomePage() {
         <section id="pricing" className="scroll-mt-16 border-y border-line bg-shell">
           <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:py-24">
             <h2 className="display text-center text-3xl sm:text-4xl">Simple pricing</h2>
-            <p className="mt-3 text-center text-[16px] text-muted">Start free. Upgrade when you want more.</p>
+            <p className="mt-3 text-center text-[16px] text-muted">Start free. Upgrade only if you want more.</p>
             <div className="mt-10 grid gap-5 md:grid-cols-2 items-stretch">
               <div className="card flex flex-col justify-between p-7">
                 <div>
@@ -366,6 +359,8 @@ export default async function WelcomePage() {
                     <Check>Unlimited tracked items</Check>
                     <Check>Dashboard &amp; analytics</Check>
                     <Check>Purgatory &amp; offload tracking</Check>
+                    <Check>Wishlist with impulse cooldown &amp; custom durations</Check>
+                    <Check>Money-not-spent counter</Check>
                     <Check>Limited custom categories</Check>
                     <Check>Self-hosting capabilities (Coming soon!)</Check>
                   </ul>
@@ -389,8 +384,6 @@ export default async function WelcomePage() {
                   <p className="text-[13px] text-muted">or $34.99 / year • includes 14-day free trial</p>
                   <ul className="mt-5 space-y-2.5">
                     <Check>Everything in Free</Check>
-                    <Check>AI Advisor: Data-driven offload recommendations</Check>
-                    <Check>Wishlist: Track items you don&apos;t yet own, with a 30-day cooldown tracker</Check>
                     <Check>Unlimited custom categories &amp; subcategories</Check>
                     <Check>Complete CSV &amp; JSON data exporting</Check>
                     <Check>API Access (Coming Soon!)</Check>
@@ -401,98 +394,6 @@ export default async function WelcomePage() {
                   <Link href="/auth/register" className="btn-primary w-full">
                     Free Trial
                   </Link>
-                </div>
-              </div>
-            </div>
-
-            {/* Pro Value Equation / ROI banner */}
-            <div className="mt-10 rounded-2xl border border-accent/30 bg-accent-soft/25 p-6 sm:p-8 lg:p-10">
-              {/* Header */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-accent-fg">
-                    <IconSparkles width={14} height={14} />
-                  </span>
-                  <span className="text-xs font-bold uppercase tracking-wider text-accent">
-                    The Pro Value Equation
-                  </span>
-                </div>
-                <span className="text-xs font-medium text-muted">
-                  Why investing in intentional living pays for itself
-                </span>
-              </div>
-
-              <h3 className="display mt-3 text-2xl font-bold sm:text-3xl text-ink">
-                How smpl. Pro pays for itself in week one
-              </h3>
-              <p className="mt-1.5 max-w-2xl text-sm text-muted">
-                Most subscriptions cost you money each month. smpl. is designed to directly prevent regretful spending and unlock cash sitting in your drawers.
-              </p>
-
-              {/* 3 Balanced Cards Grid */}
-              <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 items-stretch">
-                {/* Card 1: Impulse Shopping */}
-                <div className="flex flex-col justify-between rounded-xl border border-line/70 bg-card p-5 shadow-sm">
-                  <div>
-                    <span className="inline-block rounded-md bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                      +$150/mo saved
-                    </span>
-                    <h4 className="mt-3 text-base font-semibold text-ink">
-                      Impulse Buy Shield
-                    </h4>
-                    <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-muted">
-                      The 30-day Wishlist cooldown stops impulse purchases before checkout. Preventing just one regretful buy covers an entire year of Pro.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-line/50 text-[11px] font-medium text-ink-soft">
-                    ⏳ 30-day desire cooldown tracker
-                  </div>
-                </div>
-
-                {/* Card 2: Recovered Gear */}
-                <div className="flex flex-col justify-between rounded-xl border border-line/70 bg-card p-5 shadow-sm">
-                  <div>
-                    <span className="inline-block rounded-md bg-sky-100 dark:bg-sky-950/60 px-2 py-0.5 text-xs font-bold text-sky-800 dark:text-sky-300">
-                      +$300+ recovered
-                    </span>
-                    <h4 className="mt-3 text-base font-semibold text-ink">
-                      Forgotten Gear Liquidation
-                    </h4>
-                    <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-muted">
-                      AI Advisor surfaces idle electronics, tools, and clothing quietly gathering dust, giving you the momentum to sell, donate, or let go.
-                    </p>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-line/50 text-[11px] font-medium text-ink-soft">
-                    🧠 Multi-factor declutter heuristics
-                  </div>
-                </div>
-
-                {/* Card 3: Zero-Risk Trial */}
-                <div className="flex flex-col justify-between rounded-xl border border-accent/50 bg-card p-5 shadow-sm ring-1 ring-accent/20 sm:col-span-2 lg:col-span-1">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-                        Zero-Risk Guarantee
-                      </span>
-                      <span className="inline-block rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">
-                        No Risk
-                      </span>
-                    </div>
-                    <div className="mt-2.5 display text-2xl font-bold text-accent">
-                      14-Day Free Trial
-                    </div>
-                    <p className="mt-1.5 text-xs sm:text-[13px] leading-relaxed text-muted">
-                      Cancel anytime in 1 click. If you downgrade, <strong className="font-semibold text-ink">100% of your wishlist and category data remains safely preserved</strong>.
-                    </p>
-                  </div>
-                  <div className="mt-5">
-                    <Link
-                      href="/auth/register"
-                      className="btn-primary w-full text-center text-xs sm:text-sm font-semibold py-2.5"
-                    >
-                      Start 14-day free trial →
-                    </Link>
-                  </div>
                 </div>
               </div>
             </div>
@@ -509,9 +410,9 @@ export default async function WelcomePage() {
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand text-brand-fg">
             <IconArchive width={22} height={22} />
           </span>
-          <h2 className="display mt-5 text-3xl sm:text-4xl">Ready to live a little lighter?</h2>
+          <h2 className="display mt-5 text-3xl sm:text-4xl">Ready to stop buying things you don&apos;t want?</h2>
           <p className="mt-3 text-[16px] text-muted">
-            It takes a minute to start. Your inventory stays yours alone.
+            It takes a minute to start. Your list stays yours alone.
           </p>
           <div className="mt-8 flex flex-col items-center gap-6">
             <Link href="/auth/register" className="btn-primary px-7 py-3 text-base">

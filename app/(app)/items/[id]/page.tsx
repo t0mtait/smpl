@@ -1,11 +1,10 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getItem, listDisposals, listItems } from "@/lib/db";
-import { scoreItem, findDuplicateItemIds } from "@/lib/scoring";
 import { formatDate, formatMoney, formatQuarter, formatCategory, FREQUENCY_LABELS, getItemStatusInfo, STATUS_LABELS } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
 import { ActiveSectionSync } from "@/components/NavigationContext";
-import { ScoreRing, StatusTag, CategoryTag } from "@/components/ui";
+import { StatusTag, CategoryTag } from "@/components/ui";
 import { IconArrowLeft, IconPencil } from "@/components/icons";
 import ItemActions from "./ItemActions";
 import { DuplicateButton } from "./DuplicateButton";
@@ -65,9 +64,6 @@ export default async function ItemPage({
       : "items";
 
   const disposals = listDisposals(user.id).filter((d) => d.itemId === item.id);
-  // Duplicate detection needs the whole owned set, not just this item.
-  const owned = listItems(user.id).filter((i) => i.status === "owned");
-  const scored = scoreItem(item, findDuplicateItemIds(owned));
   const statusInfo = getItemStatusInfo(item);
 
   const facts: { label: string; value: React.ReactNode }[] = [
@@ -95,43 +91,7 @@ export default async function ItemPage({
         {backLabel}
       </Link>
 
-      <div className="grid gap-6 lg:grid-cols-[300px_1fr] lg:gap-8">
-        {/* ---------------- Left rail ---------------- */}
-        <div className="space-y-4">
-          {item.status === "owned" ? (
-            <div className="card p-5">
-              <div className="flex items-start gap-4">
-                <ScoreRing score={scored.score} size={64} stroke={6} />
-                <div className="min-w-0 flex-1">
-                  <p className="eyebrow">Declutter score</p>
-                  <p className="mt-1 text-[13px] leading-snug text-muted">
-                    {scored.score >= 40
-                      ? "The app thinks this is dead weight."
-                      : scored.score > 0
-                        ? "Something is slightly off about this."
-                        : "In use and worth keeping."}
-                  </p>
-                </div>
-              </div>
-              {scored.reasons.length > 0 ? (
-                <ul className="mt-4 space-y-2 border-t border-line pt-4">
-                  {scored.reasons.map((r, i) => (
-                    <li
-                      key={`${r.label}-${i}`}
-                      className="flex items-start justify-between gap-3 text-[13px]"
-                    >
-                      <span className="text-ink-soft">{r.label}</span>
-                      {r.weight > 0 ? (
-                        <span className="tabular shrink-0 font-medium text-clay">+{r.weight}</span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-
+      <div className="grid gap-6 lg:gap-8">
         {/* ---------------- Main ---------------- */}
         <div className="space-y-6">
           <header className="animate-rise">

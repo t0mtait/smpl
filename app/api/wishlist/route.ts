@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createWishlistItem, listWishlist, parseWishlistPriority } from "@/lib/db";
+import { createWishlistItem, getAvoidedTotals, listWishlist, parseWishlistPriority } from "@/lib/db";
 import type { WishlistInput } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 
@@ -15,24 +15,12 @@ function money(v: unknown): number | null {
 export async function GET() {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  if (user.plan !== "premium") {
-    const savedCount = listWishlist(user.id).length;
-    return NextResponse.json({
-      items: [],
-      savedCount,
-      error: "Wishlist is only available on the Pro plan."
-    }, { status: 403 });
-  }
-  return NextResponse.json({ items: listWishlist(user.id) });
+  return NextResponse.json({ items: listWishlist(user.id), avoided: getAvoidedTotals(user.id) });
 }
 
 export async function POST(req: Request) {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  if (user.plan !== "premium") {
-    return NextResponse.json({ error: "Wishlist is only available on the Pro plan." }, { status: 403 });
-  }
-
   const body = await req.json().catch(() => ({}));
   const name = typeof body.name === "string" ? body.name.trim() : "";
   if (!name) {

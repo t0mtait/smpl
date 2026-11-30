@@ -131,3 +131,15 @@ CREATE TABLE IF NOT EXISTS user_categories (
 
 CREATE INDEX IF NOT EXISTS idx_user_categories_user ON user_categories(user_id);
 
+
+-- Wishlist items the user decided NOT to buy. The price is kept so the app
+-- can show "money not spent" even after the wishlist row is gone.
+CREATE TABLE IF NOT EXISTS wishlist_avoided (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_id   INTEGER NOT NULL REFERENCES users(id),
+  name       TEXT    NOT NULL,
+  price      REAL,
+  created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_wishlist_avoided_owner ON wishlist_avoided(owner_id);
