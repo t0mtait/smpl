@@ -28,12 +28,14 @@ export default function OffloadedClient({
   disposalDates = {},
   currentQuarterLabel = "",
   initialQuarterFilter = "all",
+  ownedCount = 0,
 }: {
   initialItems: Item[];
   saleAmounts: Record<number, number>;
   disposalDates?: Record<number, string>;
   currentQuarterLabel?: string;
   initialQuarterFilter?: "all" | "this_quarter";
+  ownedCount?: number;
 }) {
   const currencySymbol = getCurrencySymbol();
   const router = useRouter();
@@ -943,6 +945,7 @@ export default function OffloadedClient({
         isOpen={showShareModal}
         onClose={() => setShowShareModal(false)}
         stats={{
+          ownedCount,
           totalOffloaded: items.length,
           totalRecovered: soldTotal,
           soldCount: soldItems.length,

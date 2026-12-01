@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { ShareSnapshot, formatShareMoney, formatShareNumber } from "@/lib/share-types";
-import { renderShareImage } from "@/lib/share-image";
+import { ShareWinContent } from "./ShareWinModal";
 
 /**
- * The owner's own share panel: their numbers plus the tools to post them.
+ * The owner's own share panel: their declutter win report plus the tools
+ * to post or link it.
  *
  * The share link is fetched from /api/share, which mints the account's
  * random token on first use. Nothing is shown until the link exists, so
@@ -21,7 +22,6 @@ export function ShareCard({
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [imageCopied, setImageCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function makeLink() {
@@ -36,39 +36,6 @@ export function ShareCard({
       setError("Could not create a share link");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function downloadImage() {
-    setError(null);
-    try {
-      const blob = await renderShareImage(snapshot);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "smpl-declutter-report.png";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    } catch {
-      setError("Could not create the image");
-    }
-  }
-
-  async function copyImage() {
-    setError(null);
-    try {
-      const blob = await renderShareImage(snapshot);
-      if (!navigator.clipboard || !window.ClipboardItem) {
-        await downloadImage();
-        return;
-      }
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      setImageCopied(true);
-      setTimeout(() => setImageCopied(false), 2000);
-    } catch {
-      setError("Could not copy the image. Try Download image instead.");
     }
   }
 
@@ -89,7 +56,7 @@ export function ShareCard({
       try {
         await navigator.share({
           title: "smpl.",
-          text: `I have let go of ${formatShareNumber(snapshot.itemsOffloaded)} of the ${formatShareNumber(snapshot.itemsTracked)} things I track, and got ${formatShareMoney(snapshot.lifetimeRecovered)} back.`,
+          text: `I own ${formatShareNumber(snapshot.itemsOwned)} items, have let go of ${formatShareNumber(snapshot.itemsOffloaded)} things, and got ${formatShareMoney(snapshot.lifetimeRecovered)} back.`,
           url: link,
         });
         return;
@@ -101,73 +68,41 @@ export function ShareCard({
   }
 
   return (
-    <div className="card border-line bg-paper p-6 shadow-sm sm:p-8">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="display text-2xl text-ink">Your declutter report</h1>
-          <p className="mt-1 text-sm text-muted">
-            {displayName} — share these numbers, or keep them to yourself.
-          </p>
-        </div>
+    <div className="card border-line bg-paper p-6 shadow-sm sm:p-8 space-y-6">
+      <div>
+        <h1 className="display text-2xl text-ink">Share your declutter win</h1>
+        <p className="mt-1 text-sm text-muted">
+          {displayName} — share these numbers, or keep them to yourself.
+        </p>
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div>
-          <p className="text-xs uppercase tracking-widest text-muted">Tracked</p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight text-ink">
-            {formatShareNumber(snapshot.itemsTracked)}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-widest text-muted">Offloaded</p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight text-accent">
-            {formatShareNumber(snapshot.itemsOffloaded)}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-widest text-muted">Recovered</p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight text-ink">
-            {formatShareMoney(snapshot.lifetimeRecovered)}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs uppercase tracking-widest text-muted">In purgatory</p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight text-ink">
-            {formatShareNumber(snapshot.inPurgatory)}
-          </p>
-        </div>
-      </div>
+      <ShareWinContent
+        stats={{
+          ownedCount: snapshot.itemsOwned,
+          totalOffloaded: snapshot.itemsOffloaded,
+          totalRecovered: snapshot.lifetimeRecovered,
+          soldCount: snapshot.itemsSold,
+          donatedCount: snapshot.itemsDonated,
+          userName: displayName,
+        }}
+      />
 
-      <div className="mt-8 border-t border-line-soft pt-6">
-        <p className="text-sm text-muted">
+      <div className="border-t border-line-soft pt-5">
+        <p className="text-sm text-muted mb-3">
           Your image and share card show only these totals — never item names, prices or
           photos.
         </p>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={downloadImage} className="btn-primary">
-            Download image
-          </button>
-          <button type="button" onClick={copyImage} className="btn-secondary">
-            {imageCopied ? "Copied!" : "Copy image"}
-          </button>
-        </div>
-        <p className="mt-2 text-xs text-muted">
-          A PNG of these totals to post anywhere. No link needed.
-        </p>
-
-        <div className="mt-6 border-t border-line-soft pt-5" />
         {!link ? (
           <button
             type="button"
             onClick={makeLink}
             disabled={busy}
-            className="btn-primary mt-4 w-full sm:w-auto disabled:opacity-60"
+            className="btn-secondary w-full sm:w-auto disabled:opacity-60"
           >
             {busy ? "Creating…" : "Or create a share link"}
           </button>
         ) : (
-          <div className="mt-4 space-y-3">
+          <div className="space-y-3">
             <div className="flex items-center gap-2 rounded-xl border border-line bg-wash/60 px-3 py-2">
               <span className="min-w-0 flex-1 truncate text-sm text-ink">{link}</span>
             </div>

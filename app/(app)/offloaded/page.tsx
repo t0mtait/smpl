@@ -15,6 +15,7 @@ export default async function OffloadedPage({
   const offloadedItems = allItems.filter((i) =>
     ["sold", "donated", "disposed", "closed"].includes(i.status)
   );
+  const ownedCount = allItems.filter((i) => i.status === "owned").length;
 
   // Sale proceeds live on the disposal record, not on the item's
   // currentValue — the same source the dashboard totals use.
@@ -39,6 +40,7 @@ export default async function OffloadedPage({
       disposalDates={disposalDates}
       currentQuarterLabel={currentQuarter()}
       initialQuarterFilter={initialQuarterFilter}
+      ownedCount={ownedCount}
     />
   );
 }

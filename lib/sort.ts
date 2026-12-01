@@ -109,11 +109,11 @@ export const SORT_COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] 
   { key: "name", label: "Item" },
   { key: "brand", label: "Brand" },
   { key: "category", label: "Category" },
-  { key: "subcategory", label: "Subcategory" },
   { key: "quality", label: "Quality" },
   { key: "status", label: "Usage" },
   { key: "value", label: "Value", numeric: true },
   { key: "acquired", label: "Acquired", numeric: true },
+  { key: "offloaded", label: "Est. EOL", numeric: true },
 ];
 
 /** The sort the table starts in. */

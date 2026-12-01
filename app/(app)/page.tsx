@@ -40,8 +40,8 @@ export default async function DashboardPage() {
   const statusSlices = [
     { label: "Kept", value: keptCount, stroke: "stroke-accent", dot: "bg-accent" },
     { label: "In purgatory", value: purgatoryItems.length, stroke: "stroke-clay", dot: "bg-clay" },
-    { label: "Offloaded for return", value: stats.soldItems, stroke: "stroke-ink", dot: "bg-ink" },
-    { label: "Offloaded for no return", value: noReturnCount, stroke: "stroke-muted", dot: "bg-muted" },
+    { label: "Offloaded (Return)", value: stats.soldItems, stroke: "stroke-ink", dot: "bg-ink" },
+    { label: "Offloaded (No Return)", value: noReturnCount, stroke: "stroke-muted", dot: "bg-muted" },
   ];
 
   return (
@@ -196,29 +196,38 @@ export default async function DashboardPage() {
                   </span>
                 </div>
               </div>
-              <Link href="/items?sort=category" className="px-4 py-2 group hover:bg-wash/40 rounded-lg transition-colors flex flex-col justify-center h-full" title="View inventory sorted by category">
-                <div className="flex items-center justify-between text-muted">
+              <div className="px-4 py-2 rounded-lg flex flex-col justify-center h-full">
+                <Link
+                  href="/items?sort=category"
+                  className="group flex items-center justify-between text-muted hover:text-ink transition-colors"
+                  title="View inventory sorted by category"
+                >
                   <span className="text-[11px] font-semibold uppercase tracking-wider">Top categories</span>
                   <span className="text-muted group-hover:text-ink"><IconTag width={15} height={15} /></span>
-                </div>
+                </Link>
                 {top3Categories.length === 0 ? (
                   <div className="mt-3 text-xs text-muted">No items tracked yet</div>
                 ) : (
-                  <div className="mt-2 space-y-1">
+                  <div className="mt-2 space-y-0.5">
                     {top3Categories.map((cat, idx) => (
-                      <div key={cat.category} className="flex items-center justify-between text-xs">
-                        <span className="truncate text-ink font-medium flex items-center gap-1.5 min-w-0">
+                      <Link
+                        key={cat.category}
+                        href={`/items?category=${encodeURIComponent(cat.category)}`}
+                        className="group/cat flex items-center justify-between text-xs -mx-1.5 px-1.5 py-0.5 rounded-md hover:bg-wash/70 dark:hover:bg-shell/70 transition-colors"
+                        title={`Filter inventory by ${formatCategory(cat.category)}`}
+                      >
+                        <span className="truncate text-ink font-medium flex items-center gap-1.5 min-w-0 group-hover/cat:text-accent transition-colors">
                           <span className="text-muted text-[10px] tabular font-semibold shrink-0">{idx + 1}.</span>
                           <span className="truncate">{formatCategory(cat.category)}</span>
                         </span>
                         <span className="tabular font-semibold text-muted ml-2 shrink-0">
                           {cat.count} {cat.count === 1 ? "item" : "items"}
                         </span>
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 )}
-              </Link>
+              </div>
             </div>
           </div>
         </div>

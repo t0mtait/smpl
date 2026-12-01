@@ -10,6 +10,7 @@
  */
 export interface ShareSnapshot {
   itemsTracked: number;
+  itemsOwned: number;
   itemsOffloaded: number;
   itemsSold: number;
   itemsDonated: number;

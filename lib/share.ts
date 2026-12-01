@@ -20,6 +20,7 @@ export function buildShareSnapshot(userId: number): ShareSnapshot {
   const s = getStats(userId);
   return {
     itemsTracked: s.totalItems,
+    itemsOwned: s.ownedItems,
     itemsOffloaded:
       s.soldItems + s.donatedItems + s.disposedItems + s.closedItems,
     itemsSold: s.soldItems,

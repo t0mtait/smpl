@@ -92,7 +92,6 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
   const [name, setName] = useState(initialUser.name || "");
   const [email, setEmail] = useState(initialUser.email || "");
   const [currency, setCurrency] = useState(initialUser.currency || "USD");
-  const [emailReminders, setEmailReminders] = useState(initialUser.emailReminders !== false);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -413,14 +412,12 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
       name: string;
       email: string;
       currency?: string;
-      emailReminders?: boolean;
       currentPassword?: string;
       newPassword?: string;
     } = {
       name,
       email,
       currency,
-      emailReminders,
     };
 
     if (newPassword || currentPassword) {
@@ -573,21 +570,6 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                   </select>
                 </div>
               </div>
-
-              <label className="flex items-start gap-2.5 rounded-lg border border-line bg-wash/50 px-3 py-2.5 text-xs cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={emailReminders}
-                  onChange={(e) => setEmailReminders(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-line text-accent focus:ring-accent"
-                />
-                <span>
-                  <span className="font-semibold text-ink">Cooldown-end email reminders</span>
-                  <span className="block text-muted">
-                    Email me when a wishlist item finishes its cooldown (&ldquo;30 days passed — still want it?&rdquo;).
-                  </span>
-                </span>
-              </label>
 
               {/* Bottom line: Current Password & New Password */}
               <div className="grid gap-3 sm:grid-cols-2">
@@ -1124,11 +1106,19 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                   </li>
                   <li className="flex items-center gap-1.5">
                     <IconSparkles width={14} height={14} className="text-accent shrink-0" />
-                    <span>API Access (Coming Soon!)</span>
+                    <span>Multi-photo &amp; receipt attachments (<em className="italic">Coming Soon!</em>)</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <IconCloud width={14} height={14} className="text-accent shrink-0" />
-                    <span>Self-hosting capabilities (Coming Soon!)</span>
+                    <span>Automated scheduled backups (<em className="italic">Coming Soon!</em>)</span>
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <IconSparkles width={14} height={14} className="text-accent shrink-0" />
+                    <span>API Access (<em className="italic">Coming Soon!</em>)</span>
+                  </li>
+                  <li className="flex items-center gap-1.5">
+                    <IconCloud width={14} height={14} className="text-accent shrink-0" />
+                    <span>Self-hosting capabilities (<em className="italic">Coming Soon!</em>)</span>
                   </li>
                 </ul>
               </div>
@@ -1195,7 +1185,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
               Self-Hosting:
             </span>
             <span>
-              Self-hosting capabilities and homelab deployment options are coming soon. Your data remains 100% exportable and private.
+              Self-hosting capabilities and homelab deployment options are <em className="italic">coming soon</em>. Your data remains 100% exportable and private.
             </span>
           </div>
         </div>

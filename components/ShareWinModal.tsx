@@ -1,33 +1,42 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatMoney, getCurrencySymbol } from "@/lib/format";
-import { IconBox, IconCash, IconCheck, IconCopy, IconExport, IconHeart, IconSparkles, IconX } from "./icons";
+import { formatMoney } from "@/lib/format";
+import { IconCheck, IconCopy, IconExport, IconSparkles, IconX } from "./icons";
+
+export interface ShareWinStats {
+  totalOffloaded: number;
+  totalRecovered: number;
+  soldCount: number;
+  donatedCount: number;
+  ownedCount?: number;
+  disposedCount?: number;
+  userName?: string;
+}
 
 interface ShareWinModalProps {
   isOpen: boolean;
   onClose: () => void;
-  stats: {
-    totalOffloaded: number;
-    totalRecovered: number;
-    soldCount: number;
-    donatedCount: number;
-    disposedCount?: number;
-    userName?: string;
-  };
+  stats: ShareWinStats;
 }
 
-export function ShareWinModal({ isOpen, onClose, stats }: ShareWinModalProps) {
+export function ShareWinContent({
+  stats,
+  active = true,
+}: {
+  stats: ShareWinStats;
+  active?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [copiedImage, setCopiedImage] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
-  const currencySymbol = getCurrencySymbol();
 
   const formattedRecovered = formatMoney(stats.totalRecovered);
+  const ownedCount = stats.ownedCount ?? 0;
 
   // Render high-res social image (1200x630) to canvas
   useEffect(() => {
-    if (!isOpen || !canvasRef.current) return;
+    if (!active || !canvasRef.current) return;
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -73,20 +82,16 @@ export function ShareWinModal({ isOpen, onClose, stats }: ShareWinModalProps) {
     ctx.font = "400 24px Inter, system-ui, sans-serif";
     ctx.fillText("Know what you own. Let go of what you don't.", 80, 245);
 
-    // Stat Cards
+    // Stat Cards (4 across: 80 + 4*242 + 3*24 = 1120)
     const cardY = 300;
     const cardH = 190;
-    const cardW = 320;
-    const gap = 30;
+    const cardW = 242;
+    const gap = 24;
 
-    // Card 1: Total Offloaded
-    drawStatCard(ctx, 80, cardY, cardW, cardH, "ITEMS FREED", `${stats.totalOffloaded}`, "items cleared out", "#1E1D1A");
-
-    // Card 2: Cash Recovered
-    drawStatCard(ctx, 80 + cardW + gap, cardY, cardW, cardH, "CASH RECOVERED", formattedRecovered, "from intentional sales", "#226B48");
-
-    // Card 3: Donated / Good Homes
-    drawStatCard(ctx, 80 + (cardW + gap) * 2, cardY, cardW, cardH, "PASSED FORWARD", `${stats.donatedCount}`, "donated to others", "#8F5E24");
+    drawStatCard(ctx, 80, cardY, cardW, cardH, "ITEMS OWNED", `${ownedCount}`, "total items owned", "#1E1D1A");
+    drawStatCard(ctx, 80 + cardW + gap, cardY, cardW, cardH, "ITEMS FREED", `${stats.totalOffloaded}`, "items cleared out", "#1E1D1A");
+    drawStatCard(ctx, 80 + (cardW + gap) * 2, cardY, cardW, cardH, "CASH RECOVERED", formattedRecovered, "from intentional sales", "#226B48");
+    drawStatCard(ctx, 80 + (cardW + gap) * 3, cardY, cardW, cardH, "PASSED FORWARD", `${stats.donatedCount}`, "donated to others", "#8F5E24");
 
     // Footer Bar
     ctx.fillStyle = "#E7E2D6";
@@ -99,9 +104,10 @@ export function ShareWinModal({ isOpen, onClose, stats }: ShareWinModalProps) {
     ctx.fillStyle = "#1E1D1A";
     ctx.font = "600 18px Inter, system-ui, sans-serif";
     ctx.fillText("gosmpl.app", w - 210, 565);
-  }, [isOpen, stats, formattedRecovered]);
+  }, [active, stats, formattedRecovered, ownedCount]);
 
   const shareText = `Just reviewed my declutter progress with smpl. (https://gosmpl.app):\n` +
+    `🏠 ${ownedCount} total items owned\n` +
     `📦 ${stats.totalOffloaded} items cleared out\n` +
     `💰 ${formattedRecovered} recovered in sales\n` +
     `🌱 ${stats.donatedCount} items donated to new homes\n` +
@@ -144,6 +150,100 @@ export function ShareWinModal({ isOpen, onClose, stats }: ShareWinModalProps) {
     setTimeout(() => setCopiedText(false), 2500);
   };
 
+  return (
+    <div className="space-y-5">
+      {/* Visual Card Preview */}
+      <div className="relative rounded-xl border border-line-soft bg-paper dark:bg-card p-5 shadow-sm space-y-4">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-semibold tracking-wider text-muted uppercase bg-wash px-2.5 py-1 rounded-full">
+            Declutter Report
+          </span>
+          <span className="font-serif italic font-bold text-lg text-ink">smpl.</span>
+        </div>
+
+        <div>
+          <h3 className="font-serif italic font-bold text-2xl sm:text-3xl text-ink">
+            Possessions offloaded.
+          </h3>
+          <p className="text-xs text-muted mt-0.5">Know what you own. Let go of what you don&apos;t.</p>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
+          <div className="rounded-lg bg-wash/60 p-3 text-center border border-line-soft/60">
+            <span className="text-[10px] uppercase font-semibold text-muted block">Owned</span>
+            <span className="text-xl sm:text-2xl font-bold text-ink block mt-0.5">
+              {ownedCount}
+            </span>
+            <span className="text-[10px] text-muted">total items owned</span>
+          </div>
+          <div className="rounded-lg bg-wash/60 p-3 text-center border border-line-soft/60">
+            <span className="text-[10px] uppercase font-semibold text-muted block">Freed</span>
+            <span className="text-xl sm:text-2xl font-bold text-ink block mt-0.5">
+              {stats.totalOffloaded}
+            </span>
+            <span className="text-[10px] text-muted">items</span>
+          </div>
+          <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 p-3 text-center border border-emerald-200/50 dark:border-emerald-900/50">
+            <span className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-300 block">Recovered</span>
+            <span className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400 block mt-0.5">
+              {formattedRecovered}
+            </span>
+            <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80">in cash</span>
+          </div>
+          <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 p-3 text-center border border-amber-200/50 dark:border-amber-900/50">
+            <span className="text-[10px] uppercase font-semibold text-amber-800 dark:text-amber-300 block">Donated</span>
+            <span className="text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-400 block mt-0.5">
+              {stats.donatedCount}
+            </span>
+            <span className="text-[10px] text-amber-700/80 dark:text-amber-400/80">to others</span>
+          </div>
+        </div>
+
+        <div className="pt-2 flex items-center justify-between text-[11px] text-muted border-t border-line-soft/60">
+          <span>gosmpl.app</span>
+          <span>Mindful inventory &amp; decluttering</span>
+        </div>
+      </div>
+
+      {/* Hidden Canvas used for high-res PNG generation */}
+      <canvas ref={canvasRef} className="hidden" />
+
+      {/* Action Buttons */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
+        <button
+          type="button"
+          onClick={handleCopyText}
+          className="btn-secondary text-xs sm:text-sm flex items-center justify-center gap-1.5"
+        >
+          {copiedText ? <IconCheck width={15} height={15} className="text-accent" /> : <IconCopy width={15} height={15} />}
+          {copiedText ? "Copied text snippet!" : "Copy text snippet"}
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownloadImage}
+            className="btn-secondary text-xs sm:text-sm flex-1 sm:flex-initial flex items-center justify-center gap-1.5"
+            title="Download image"
+          >
+            <IconExport width={15} height={15} />
+            Save PNG
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyImage}
+            className="btn-primary text-xs sm:text-sm flex-1 sm:flex-initial flex items-center justify-center gap-1.5"
+          >
+            {copiedImage ? <IconCheck width={15} height={15} /> : <IconSparkles width={15} height={15} />}
+            {copiedImage ? "Image copied!" : "Copy graphic"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ShareWinModal({ isOpen, onClose, stats }: ShareWinModalProps) {
   if (!isOpen) return null;
 
   return (
@@ -181,86 +281,7 @@ export function ShareWinModal({ isOpen, onClose, stats }: ShareWinModalProps) {
           </button>
         </div>
 
-        {/* Visual Card Preview */}
-        <div className="relative rounded-xl border border-line-soft bg-paper dark:bg-card p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold tracking-wider text-muted uppercase bg-wash px-2.5 py-1 rounded-full">
-              Declutter Report
-            </span>
-            <span className="font-serif italic font-bold text-lg text-ink">smpl.</span>
-          </div>
-
-          <div>
-            <h3 className="font-serif italic font-bold text-2xl sm:text-3xl text-ink">
-              Possessions offloaded.
-            </h3>
-            <p className="text-xs text-muted mt-0.5">Know what you own. Let go of what you don&apos;t.</p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2.5 pt-2">
-            <div className="rounded-lg bg-wash/60 p-3 text-center border border-line-soft/60">
-              <span className="text-[10px] uppercase font-semibold text-muted block">Freed</span>
-              <span className="text-xl sm:text-2xl font-bold text-ink block mt-0.5">
-                {stats.totalOffloaded}
-              </span>
-              <span className="text-[10px] text-muted">items</span>
-            </div>
-            <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 p-3 text-center border border-emerald-200/50 dark:border-emerald-900/50">
-              <span className="text-[10px] uppercase font-semibold text-emerald-800 dark:text-emerald-300 block">Recovered</span>
-              <span className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400 block mt-0.5">
-                {formattedRecovered}
-              </span>
-              <span className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80">in cash</span>
-            </div>
-            <div className="rounded-lg bg-amber-50 dark:bg-amber-950/30 p-3 text-center border border-amber-200/50 dark:border-amber-900/50">
-              <span className="text-[10px] uppercase font-semibold text-amber-800 dark:text-amber-300 block">Donated</span>
-              <span className="text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-400 block mt-0.5">
-                {stats.donatedCount}
-              </span>
-              <span className="text-[10px] text-amber-700/80 dark:text-amber-400/80">to others</span>
-            </div>
-          </div>
-
-          <div className="pt-2 flex items-center justify-between text-[11px] text-muted border-t border-line-soft/60">
-            <span>gosmpl.app</span>
-            <span>Mindful inventory & decluttering</span>
-          </div>
-        </div>
-
-        {/* Hidden Canvas used for high-res PNG generation */}
-        <canvas ref={canvasRef} className="hidden" />
-
-        {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={handleCopyText}
-            className="btn-secondary text-xs sm:text-sm flex items-center justify-center gap-1.5"
-          >
-            {copiedText ? <IconCheck width={15} height={15} className="text-accent" /> : <IconCopy width={15} height={15} />}
-            {copiedText ? "Copied text snippet!" : "Copy text snippet"}
-          </button>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleDownloadImage}
-              className="btn-secondary text-xs sm:text-sm flex-1 sm:flex-initial flex items-center justify-center gap-1.5"
-              title="Download image"
-            >
-              <IconExport width={15} height={15} />
-              Save PNG
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyImage}
-              className="btn-primary text-xs sm:text-sm flex-1 sm:flex-initial flex items-center justify-center gap-1.5"
-            >
-              {copiedImage ? <IconCheck width={15} height={15} /> : <IconSparkles width={15} height={15} />}
-              {copiedImage ? "Image copied!" : "Copy graphic"}
-            </button>
-          </div>
-        </div>
+        <ShareWinContent stats={stats} active={isOpen} />
       </div>
     </div>
   );

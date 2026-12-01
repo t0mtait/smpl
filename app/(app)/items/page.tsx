@@ -509,27 +509,26 @@ function InventoryInner() {
                 ))}
               </select>
             </div>
-            <div className="sm:w-36">
-              <label className="label hidden sm:block" htmlFor="subcategory">
-                Subcategory
-              </label>
-              <select
-                id="subcategory"
-                className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
-                disabled={category === "all"}
-                value={subcategory}
-                onChange={(e) => setSubcategory(e.target.value)}
-              >
-                <option value="all">
-                  {category === "all" ? "—" : "All"}
-                </option>
-                {subcategories.map((sub) => (
-                  <option key={sub} value={sub}>
-                    {sub}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {category !== "all" && (
+              <div className="sm:w-36">
+                <label className="label hidden sm:block" htmlFor="subcategory">
+                  Subcategory
+                </label>
+                <select
+                  id="subcategory"
+                  className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
+                  value={subcategory}
+                  onChange={(e) => setSubcategory(e.target.value)}
+                >
+                  <option value="all">All</option>
+                  {subcategories.map((sub) => (
+                    <option key={sub} value={sub}>
+                      {sub}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="sm:w-36">
               <label className="label hidden sm:block" htmlFor="acquired-filter">
                 Acquired
@@ -555,11 +554,11 @@ function InventoryInner() {
               title="Import from CSV, Excel, or Notion"
             >
               <IconExport width={16} height={16} className="rotate-180" />
-              Import CSV
+              Import
             </button>
             <Link href="/items/new" className="btn-primary">
               <IconPlus width={16} height={16} />
-              Add item
+              Add
             </Link>
           </div>
         </div>
@@ -766,65 +765,63 @@ function InventoryInner() {
                         )}
                       </td>
 
-                      {/* Category: hidden on mobile */}
+                      {/* Category & Subcategory: consolidated, hidden on mobile */}
                       <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle">
-                        {editingCell?.itemId === item.id && editingCell?.field === "category" ? (
-                          <select
-                            autoFocus
-                            defaultValue={item.category}
-                            onChange={(e) => saveInline(item.id, { category: e.target.value })}
-                            onBlur={() => setEditingCell(null)}
-                            className="input py-0.5 px-2 text-xs h-7"
-                          >
-                            {(userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES).map((c) => (
-                              <option key={c} value={c}>
-                                {formatCategory(c)}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingCell({ itemId: item.id, field: "category" });
-                            }}
-                            className="inline-block cursor-pointer hover:opacity-80 transition-opacity"
-                            title="Click to edit category"
-                          >
-                            <CategoryTag category={item.category} />
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Subcategory: hidden on mobile */}
-                      <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle text-[13px] text-ink-soft">
-                        {editingCell?.itemId === item.id && editingCell?.field === "subcategory" ? (
-                          <select
-                            autoFocus
-                            defaultValue={item.subcategory || ""}
-                            onChange={(e) => saveInline(item.id, { subcategory: e.target.value })}
-                            onBlur={() => setEditingCell(null)}
-                            className="input py-0.5 px-2 text-xs h-7 max-w-[140px]"
-                          >
-                            <option value="">None</option>
-                            {subOptions(item.category, item.subcategory).map((s) => (
-                              <option key={s} value={s}>
-                                {s}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingCell({ itemId: item.id, field: "subcategory" });
-                            }}
-                            className="inline-block py-1 px-1.5 -mx-1.5 rounded hover:bg-wash cursor-pointer transition-colors"
-                            title="Click to edit subcategory"
-                          >
-                            {item.subcategory || <span className="text-muted/60">—</span>}
-                          </span>
-                        )}
+                        <div className="flex flex-col items-start gap-0.5">
+                          {editingCell?.itemId === item.id && editingCell?.field === "category" ? (
+                            <select
+                              autoFocus
+                              defaultValue={item.category}
+                              onChange={(e) => saveInline(item.id, { category: e.target.value })}
+                              onBlur={() => setEditingCell(null)}
+                              className="input py-0.5 px-2 text-xs h-7"
+                            >
+                              {(userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES).map((c) => (
+                                <option key={c} value={c}>
+                                  {formatCategory(c)}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingCell({ itemId: item.id, field: "category" });
+                              }}
+                              className="inline-block cursor-pointer hover:opacity-80 transition-opacity"
+                              title="Click to edit category"
+                            >
+                              <CategoryTag category={item.category} />
+                            </span>
+                          )}
+                          {editingCell?.itemId === item.id && editingCell?.field === "subcategory" ? (
+                            <select
+                              autoFocus
+                              defaultValue={item.subcategory || ""}
+                              onChange={(e) => saveInline(item.id, { subcategory: e.target.value })}
+                              onBlur={() => setEditingCell(null)}
+                              className="input py-0.5 px-2 text-xs h-7 max-w-[140px]"
+                            >
+                              <option value="">None</option>
+                              {subOptions(item.category, item.subcategory).map((s) => (
+                                <option key={s} value={s}>
+                                  {s}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingCell({ itemId: item.id, field: "subcategory" });
+                              }}
+                              className="inline-block px-1 -mx-1 rounded hover:bg-wash cursor-pointer transition-colors text-[11px] text-muted"
+                              title="Click to edit subcategory"
+                            >
+                              {item.subcategory || <span className="text-muted/50">+ sub</span>}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* Quality: shown on mobile (icon only on mobile, reduced col width) */}
@@ -974,6 +971,53 @@ function InventoryInner() {
                                 )}`}
                               >
                                 {formatQuarter(item.purchaseDate)}
+                              </span>
+                            ) : (
+                              <span className="text-muted">—</span>
+                            )}
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Est. EOL: hidden on mobile */}
+                      <td className="hidden sm:table-cell tabular px-4 py-2 sm:py-2.5 align-middle text-right text-[13px]">
+                        {editingCell?.itemId === item.id && editingCell?.field === "offloaded" ? (
+                          <input
+                            type="text"
+                            placeholder="YYYY-MM-DD or Q1 2027"
+                            autoFocus
+                            defaultValue={item.offloadedDate || ""}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                saveInline(item.id, {
+                                  offloadedDate: e.currentTarget.value.trim() || null,
+                                });
+                              }
+                              if (e.key === "Escape") setEditingCell(null);
+                            }}
+                            onBlur={(e) =>
+                              saveInline(item.id, {
+                                offloadedDate: e.currentTarget.value.trim() || null,
+                              })
+                            }
+                            className="input py-0.5 px-2 text-xs h-7 tabular text-right max-w-[120px]"
+                          />
+                        ) : (
+                          <span
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingCell({ itemId: item.id, field: "offloaded" });
+                            }}
+                            className="inline-block py-1 px-1.5 -mx-1.5 rounded hover:bg-wash cursor-pointer transition-colors"
+                            title="Click to edit Est. EOL"
+                          >
+                            {item.offloadedDate ? (
+                              <span
+                                className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium tabular ${getYearStyle(
+                                  item.offloadedDate
+                                )}`}
+                              >
+                                {formatQuarter(item.offloadedDate)}
                               </span>
                             ) : (
                               <span className="text-muted">—</span>
