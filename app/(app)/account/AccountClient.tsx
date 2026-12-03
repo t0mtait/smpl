@@ -469,7 +469,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
   const isPro = user.plan === "premium";
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">Account</p>
@@ -690,7 +690,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
       </section>
 
       {/* Categories & Membership Side by Side */}
-      <div className="grid gap-6 lg:grid-cols-2 items-stretch">
+      <div className="grid gap-4 lg:grid-cols-2 items-stretch">
         {/* Categories & Subcategories Customization */}
       <section className="card p-4 sm:p-5 flex flex-col h-full">
         <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -1185,7 +1185,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
               Self-Hosting:
             </span>
             <span>
-              Self-hosting capabilities and homelab deployment options are <em className="italic">coming soon</em>. Your data remains 100% exportable and private.
+              Self-hosting capabilities and homelab deployment options are <em className="italic">coming soon</em>.
             </span>
           </div>
         </div>

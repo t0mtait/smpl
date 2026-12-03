@@ -65,54 +65,86 @@ export default async function DashboardPage() {
                 </Link>
               )}
             </div>
-            <h1 className="display mt-0.5 text-2xl leading-[1.12] tracking-[-0.02em] sm:text-4xl truncate">
+            <h1 className="display mt-0.5 pb-1 text-2xl leading-[1.2] tracking-[-0.02em] sm:text-4xl">
               {possessiveName} stuff, at a glance.
             </h1>
           </div>
         </div>
 
         {/* Compact single-tile summary aligned right */}
-        <div className="card px-2 py-2 sm:px-3 sm:py-2.5 shadow-sm shrink-0">
+        <div className="card p-1.5 sm:p-2 shadow-sm shrink-0">
           <div className="grid grid-cols-4 divide-x divide-line text-center">
-            <Link href="/items" className="px-2 sm:px-3.5 py-0.5 block hover:opacity-80 transition-opacity">
-              <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-muted">Owned</div>
-              <div className="mt-1 text-base sm:text-xl font-bold tabular text-ink leading-none">{stats.ownedItems}</div>
+            <Link
+              href="/items"
+              className="group px-2 sm:px-3 py-1 block rounded-l-lg hover:bg-wash/70 transition-colors"
+              title="View all owned items"
+            >
+              <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-muted group-hover:text-ink transition-colors">
+                Owned
+              </div>
+              <div className="mt-1 text-base sm:text-xl font-bold tabular text-ink leading-none group-hover:text-accent transition-colors">
+                {stats.ownedItems}
+              </div>
               <div className="mt-1 text-[10px] sm:text-[11px] tabular font-medium text-accent">
                 {formatMoney(stats.totalValueOwned, user.currency)}
               </div>
             </Link>
-            <Link href="/purgatory" className="px-2 sm:px-3.5 py-0.5 block hover:opacity-80 transition-opacity">
-              <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-muted">Purgatory</div>
-              <div className="mt-1 text-base sm:text-xl font-bold tabular text-clay leading-none">{purgatoryItems.length}</div>
+            <Link
+              href="/purgatory"
+              className="group px-2 sm:px-3 py-1 block hover:bg-wash/70 transition-colors"
+              title="View items in purgatory"
+            >
+              <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-muted group-hover:text-clay transition-colors">
+                Purgatory
+              </div>
+              <div className="mt-1 text-base sm:text-xl font-bold tabular text-clay leading-none">
+                {purgatoryItems.length}
+              </div>
               <div className="mt-1 text-[10px] sm:text-[11px] tabular text-muted">
                 {purgatoryValue > 0 ? formatMoney(purgatoryValue, user.currency) : "—"}
               </div>
             </Link>
-            <Link href="/offloaded" className="px-2 sm:px-3.5 py-0.5 block hover:opacity-80 transition-opacity">
-              <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-muted">Decluttered</div>
-              <div className="mt-1 text-base sm:text-xl font-bold tabular text-ink leading-none">{goneCount}</div>
+            <Link
+              href="/offloaded"
+              className="group px-2 sm:px-3 py-1 block hover:bg-wash/70 transition-colors"
+              title="View decluttered items"
+            >
+              <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-muted group-hover:text-ink transition-colors">
+                Decluttered
+              </div>
+              <div className="mt-1 text-base sm:text-xl font-bold tabular text-ink leading-none group-hover:text-accent transition-colors">
+                {goneCount}
+              </div>
               <div className="mt-1 text-[10px] sm:text-[11px] tabular font-medium text-accent">
                 {formatMoney(stats.lifetimeSalesEarnings, user.currency)}
               </div>
             </Link>
-            <div className="px-2 sm:px-3.5 py-0.5 block">
+            <div className="px-2 sm:px-3 py-1 block rounded-r-lg">
               <div className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-muted">
                 Net ({stats.currentQuarter})
               </div>
               <Link
                 href="/items?acquired=this_quarter"
-                className={`mt-1 block text-base sm:text-xl font-bold tabular leading-none hover:opacity-80 transition-opacity ${
+                className={`mt-1 inline-block rounded px-1.5 text-base sm:text-xl font-bold tabular leading-none hover:bg-wash/80 transition-colors ${
                   stats.currentQuarterNet > 0 ? "text-clay" : stats.currentQuarterNet < 0 ? "text-accent" : "text-ink"
                 }`}
-                title="View items acquired this quarter"
+                title={`Filter inventory by acquired in ${stats.currentQuarter}`}
               >
                 {stats.currentQuarterNet > 0 ? `+${stats.currentQuarterNet}` : stats.currentQuarterNet}
               </Link>
-              <div className="mt-1 text-[10px] sm:text-[11px] tabular text-muted flex items-center justify-center gap-1.5">
-                <Link href="/items?acquired=this_quarter" className="text-clay hover:underline" title={`View ${stats.currentQuarterAcquired} acquired this quarter`}>
+              <div className="mt-1 text-[10px] sm:text-[11px] tabular text-muted flex items-center justify-center gap-1">
+                <Link
+                  href="/items?acquired=this_quarter"
+                  className="rounded px-1 text-clay hover:bg-clay-soft/60 hover:underline transition-colors"
+                  title={`View ${stats.currentQuarterAcquired} acquired in ${stats.currentQuarter}`}
+                >
                   ↑{stats.currentQuarterAcquired}
                 </Link>
-                <Link href="/offloaded?quarter=this_quarter" className="text-accent hover:underline" title={`View ${stats.currentQuarterOffloaded} offloaded this quarter`}>
+                <Link
+                  href="/offloaded?quarter=this_quarter"
+                  className="rounded px-1 text-accent hover:bg-accent-soft/60 hover:underline transition-colors"
+                  title={`View ${stats.currentQuarterOffloaded} offloaded in ${stats.currentQuarter}`}
+                >
                   ↓{stats.currentQuarterOffloaded}
                 </Link>
               </div>

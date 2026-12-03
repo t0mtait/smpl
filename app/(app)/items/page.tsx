@@ -569,22 +569,24 @@ function InventoryInner() {
       </header>
 
       {acquired !== "all" && (
-        <div className="flex items-center justify-between text-xs text-muted bg-wash/60 px-3.5 py-2 rounded-xl border border-line-soft">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-accent-soft/45 px-4 py-2.5 rounded-xl border border-accent/40">
           <div className="flex items-center gap-2">
-            <span className="inline-block h-2 w-2 rounded-full bg-accent" />
-            <span>
-              Showing inventory acquired in:{" "}
+            <span className="inline-flex items-center rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-fg">
+              Active filter
+            </span>
+            <span className="text-ink-soft">
+              Showing items acquired in{" "}
               <strong className="text-ink font-semibold">
-                {acquired === "this_quarter" ? `This quarter (${currentQuarter()})` : acquired}
+                {acquired === "this_quarter" ? `this quarter (${currentQuarter()})` : acquired}
               </strong>
             </span>
           </div>
           <button
             type="button"
             onClick={() => setAcquired("all")}
-            className="text-accent hover:underline font-semibold ml-2"
+            className="text-accent hover:underline font-semibold"
           >
-            Clear filter
+            Clear filter ×
           </button>
         </div>
       )}

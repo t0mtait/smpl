@@ -116,13 +116,13 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                     setHoveredCat(null);
                     setHoveredSub(null);
                   }}
-                  className={`inline-flex items-center justify-between gap-2 sm:w-56 shrink-0 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
+                  className={`inline-flex items-center justify-between gap-3 sm:min-w-[240px] shrink-0 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
                     isCatHovered
                       ? "border-accent/60 bg-accent-soft/25"
                       : "border-line bg-card hover:border-line-strong"
                   }`}
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => toggleCategory(cat.category)}
@@ -134,7 +134,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                     </button>
                     <Link
                       href={`/items?category=${encodeURIComponent(cat.category)}`}
-                      className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium truncate ${getCategoryStyle(
+                      className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${getCategoryStyle(
                         cat.category
                       )}`}
                       title={`View ${formatCategory(cat.category)} items`}

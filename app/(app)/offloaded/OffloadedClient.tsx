@@ -383,6 +383,27 @@ export default function OffloadedClient({
         </div>
       </header>
 
+      {quarterFilter === "this_quarter" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-accent-soft/45 px-4 py-2.5 rounded-xl border border-accent/40">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-fg">
+              Active filter
+            </span>
+            <span className="text-ink-soft">
+              Showing items offloaded in{" "}
+              <strong className="text-ink font-semibold">this quarter ({currentQuarterLabel})</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setQuarterFilter("all")}
+            className="text-accent hover:underline font-semibold"
+          >
+            Clear filter ×
+          </button>
+        </div>
+      )}
+
       {/* Items table */}
       {filtered.length === 0 ? (
         <div className="card">
