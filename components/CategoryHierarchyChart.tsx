@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { formatCategory, formatMoney, getCategoryStyle } from "@/lib/format";
+import { useRouter } from "next/navigation";
+import { formatCategory, formatMoney } from "@/lib/format";
 import type { CategoryHierarchy } from "@/lib/stats";
 
 interface CategoryHierarchyChartProps {
@@ -10,205 +10,526 @@ interface CategoryHierarchyChartProps {
   currency: string;
 }
 
+type MetricMode = "count" | "value";
+
+// Warm editorial palette for category & subcategory flows (works in light & dark mode)
+const FLOW_COLORS = [
+  "#5a7d5c", // moss / accent
+  "#b86b4b", // clay / terracotta
+  "#4f759b", // slate blue
+  "#c28e3a", // ochre / amber
+  "#7b6b9e", // muted plum
+  "#4c8b87", // sage teal
+  "#a65b6e", // dusty rose
+  "#6e7a58", // olive
+];
+
+function getColor(idx: number): string {
+  return FLOW_COLORS[idx % FLOW_COLORS.length];
+}
+
+function sankeyRibbon(
+  x0: number,
+  y0Top: number,
+  y0Bot: number,
+  x1: number,
+  y1Top: number,
+  y1Bot: number
+): string {
+  const cx = (x0 + x1) / 2;
+  return [
+    `M ${x0.toFixed(1)} ${y0Top.toFixed(1)}`,
+    `C ${cx.toFixed(1)} ${y0Top.toFixed(1)}, ${cx.toFixed(1)} ${y1Top.toFixed(1)}, ${x1.toFixed(1)} ${y1Top.toFixed(1)}`,
+    `L ${x1.toFixed(1)} ${y1Bot.toFixed(1)}`,
+    `C ${cx.toFixed(1)} ${y1Bot.toFixed(1)}, ${cx.toFixed(1)} ${y0Bot.toFixed(1)}, ${x0.toFixed(1)} ${y0Bot.toFixed(1)}`,
+    "Z",
+  ].join(" ");
+}
+
 /**
- * Compact 3-level hierarchical view:
- * All items -> Categories -> Subcategories, with item count and value ($) on every node.
+ * 3-level Sankey distribution chart:
+ * All Items -> Categories -> Subcategories, with proportional node/ribbon sizes,
+ * Count vs Value ($) scaling toggle, and item count + value ($) on nodes.
  */
 export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarchyChartProps) {
+  const router = useRouter();
   const { totalCount, totalValue, categories } = hierarchy;
 
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [mode, setMode] = useState<MetricMode>("count");
   const [hoveredCat, setHoveredCat] = useState<string | null>(null);
   const [hoveredSub, setHoveredSub] = useState<string | null>(null);
 
   if (totalCount === 0 || categories.length === 0) {
     return (
-      <div className="flex h-20 items-center justify-center text-sm text-muted">
+      <div className="flex h-28 items-center justify-center text-sm text-muted">
         No items tracked yet.
       </div>
     );
   }
 
-  const allCollapsed = collapsed.size === categories.length;
-  const toggleCategory = (cat: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(cat)) next.delete(cat);
-      else next.add(cat);
-      return next;
-    });
-  };
+  // Metric accessor: if user selects "value" but totalValue is 0, fall back gracefully to count weights
+  const useValueWeights = mode === "value" && totalValue > 0;
+  const totalMetric = useValueWeights ? totalValue : totalCount;
 
-  const toggleAll = () => {
-    if (allCollapsed) {
-      setCollapsed(new Set());
-    } else {
-      setCollapsed(new Set(categories.map((c) => c.category)));
-    }
-  };
+  const getCatMetric = (c: { count: number; value: number }) =>
+    useValueWeights ? c.value : c.count;
+  const getSubMetric = (s: { count: number; value: number }) =>
+    useValueWeights ? s.value : s.count;
+
+  // Sort categories & subcategories by active metric descending
+  const sortedCats = [...categories]
+    .map((c) => ({
+      ...c,
+      subcategories: [...c.subcategories].sort(
+        (a, b) => getSubMetric(b) - getSubMetric(a) || b.count - a.count
+      ),
+    }))
+    .sort((a, b) => getCatMetric(b) - getCatMetric(a) || b.count - a.count);
+
+  const totalSubs = sortedCats.reduce((sum, c) => sum + c.subcategories.length, 0);
+
+  // SVG dimensions
+  const W = 920;
+  const padY = 12;
+  const H = Math.max(250, Math.min(380, totalSubs * 24 + sortedCats.length * 10 + padY * 2));
+  const barW = 14;
+  const x0 = 14; // Root bar x
+  const x1 = 440; // Category bar x
+  const x2 = W - 14 - barW; // Subcategory bar x
+
+  const catGap = sortedCats.length > 1 ? Math.min(10, Math.max(4, Math.floor(60 / sortedCats.length))) : 0;
+  const subGap = 3;
+
+  // Compute Category bar positions (Column 1)
+  const availCatH = H - padY * 2 - catGap * Math.max(0, sortedCats.length - 1);
+  const catMinH = 6;
+  const rawCatHeights = sortedCats.map((c) =>
+    totalMetric > 0 ? (getCatMetric(c) / totalMetric) * availCatH : availCatH / sortedCats.length
+  );
+  // Enforce minimum height for visibility and normalize to fit availCatH
+  const clampedCatHeights = rawCatHeights.map((h) => Math.max(catMinH, h));
+  const clampedCatSum = clampedCatHeights.reduce((s, h) => s + h, 0);
+  const catScale = clampedCatSum > 0 ? availCatH / clampedCatSum : 1;
+
+  // Compute Subcategory bar positions (Column 2)
+  const totalSubGaps =
+    catGap * Math.max(0, sortedCats.length - 1) +
+    sortedCats.reduce((s, c) => s + subGap * Math.max(0, c.subcategories.length - 1), 0);
+  const availSubH = H - padY * 2 - totalSubGaps;
+  const subMinH = 4;
+  const rawSubHeights = sortedCats.flatMap((c) =>
+    c.subcategories.map((s) =>
+      totalMetric > 0 ? (getSubMetric(s) / totalMetric) * availSubH : availSubH / Math.max(1, totalSubs)
+    )
+  );
+  const clampedSubHeights = rawSubHeights.map((h) => Math.max(subMinH, h));
+  const clampedSubSum = clampedSubHeights.reduce((s, h) => s + h, 0);
+  const subScale = clampedSubSum > 0 ? availSubH / clampedSubSum : 1;
+
+  // Root bar spans full height from top of first category to bottom of last category
+  const rootYTop = padY;
+  const rootYBot = H - padY;
+  const rootH = rootYBot - rootYTop;
+
+  // Build layout nodes & ribbons
+  interface SubLayout {
+    key: string;
+    subcategory: string;
+    label: string;
+    count: number;
+    value: number;
+    pct: number;
+    yTop: number;
+    yBot: number;
+    catYTop: number;
+    catYBot: number;
+    color: string;
+    href: string;
+  }
+
+  interface CatLayout {
+    category: string;
+    label: string;
+    count: number;
+    value: number;
+    pct: number;
+    yTop: number;
+    yBot: number;
+    rootYTop: number;
+    rootYBot: number;
+    color: string;
+    href: string;
+    subs: SubLayout[];
+  }
+
+  const catLayouts: CatLayout[] = [];
+  let curRootY = rootYTop;
+  let curCatY = padY;
+  let curSubY = padY;
+  let subFlatIdx = 0;
+
+  sortedCats.forEach((cat, catIdx) => {
+    const color = getColor(catIdx);
+    const cHeight = clampedCatHeights[catIdx] * catScale;
+    const catYTop = curCatY;
+    const catYBot = curCatY + cHeight;
+    curCatY = catYBot + catGap;
+
+    const rootShareH =
+      totalMetric > 0 ? (getCatMetric(cat) / totalMetric) * rootH : rootH / sortedCats.length;
+    const rTop = curRootY;
+    const rBot = curRootY + rootShareH;
+    curRootY = rBot;
+
+    const catMetric = getCatMetric(cat);
+    const catPct = totalMetric > 0 ? Math.round((catMetric / totalMetric) * 100) : 0;
+
+    let curCatLeftY = catYTop;
+    const subs: SubLayout[] = cat.subcategories.map((sub, sIdx) => {
+      const sHeight = clampedSubHeights[subFlatIdx++] * subScale;
+      const sTop = curSubY;
+      const sBot = curSubY + sHeight;
+      curSubY = sBot + (sIdx < cat.subcategories.length - 1 ? subGap : 0);
+
+      const subShareInCat =
+        catMetric > 0
+          ? (getSubMetric(sub) / catMetric) * cHeight
+          : cHeight / Math.max(1, cat.subcategories.length);
+      const cSubTop = curCatLeftY;
+      const cSubBot = curCatLeftY + subShareInCat;
+      curCatLeftY = cSubBot;
+
+      const subPct = totalMetric > 0 ? Math.round((getSubMetric(sub) / totalMetric) * 100) : 0;
+      const subLabel = sub.subcategory || "No subcategory";
+      const href = sub.subcategory
+        ? `/items?category=${encodeURIComponent(cat.category)}&subcategory=${encodeURIComponent(
+            sub.subcategory
+          )}`
+        : `/items?category=${encodeURIComponent(cat.category)}`;
+
+      return {
+        key: `${cat.category}::${sub.subcategory}`,
+        subcategory: sub.subcategory,
+        label: subLabel,
+        count: sub.count,
+        value: sub.value,
+        pct: subPct,
+        yTop: sTop,
+        yBot: sBot,
+        catYTop: cSubTop,
+        catYBot: cSubBot,
+        color,
+        href,
+      };
+    });
+
+    curSubY += catGap;
+
+    catLayouts.push({
+      category: cat.category,
+      label: formatCategory(cat.category),
+      count: cat.count,
+      value: cat.value,
+      pct: catPct,
+      yTop: catYTop,
+      yBot: catYBot,
+      rootYTop: rTop,
+      rootYBot: rBot,
+      color,
+      href: `/items?category=${encodeURIComponent(cat.category)}`,
+      subs,
+    });
+  });
+
+  // Active inspection info for the top summary bar
+  const activeSubObj = hoveredSub
+    ? catLayouts.flatMap((c) => c.subs.map((s) => ({ cat: c, sub: s }))).find((x) => x.sub.key === hoveredSub)
+    : null;
+  const activeCatObj = !activeSubObj && hoveredCat
+    ? catLayouts.find((c) => c.category === hoveredCat) ?? null
+    : null;
 
   return (
-    <div className="space-y-2.5">
-      {/* Compact top bar: Root node + summary + expand/collapse */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href="/items"
-          className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
-            hoveredCat !== null
-              ? "border-accent/50 bg-accent-soft/20"
-              : "border-line-strong bg-paper hover:border-accent/60 hover:bg-wash/60"
-          }`}
-        >
-          <span className="font-semibold text-ink">All items</span>
-          <span className="text-line-strong">·</span>
-          <span className="tabular font-medium text-ink-soft">{totalCount}</span>
-          <span className="tabular font-semibold text-accent">
-            {formatMoney(totalValue, currency)}
-          </span>
-        </Link>
+    <div className="space-y-2">
+      {/* Top control & inspection bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="min-h-[20px] flex items-center gap-2 text-muted">
+          {activeSubObj ? (
+            <span className="flex flex-wrap items-center gap-1.5 text-ink">
+              <span
+                className="inline-block h-2 w-2 rounded-full shrink-0"
+                style={{ backgroundColor: activeSubObj.cat.color }}
+              />
+              <span className="font-semibold">{activeSubObj.cat.label}</span>
+              <span className="text-muted">›</span>
+              <span className="font-semibold">{activeSubObj.sub.label}:</span>
+              <span className="tabular font-medium">
+                {activeSubObj.sub.count} {activeSubObj.sub.count === 1 ? "item" : "items"}
+              </span>
+              <span className="text-muted">·</span>
+              <span className="tabular font-semibold text-accent">
+                {formatMoney(activeSubObj.sub.value, currency)}
+              </span>
+              <span className="tabular text-muted">({activeSubObj.sub.pct}%)</span>
+            </span>
+          ) : activeCatObj ? (
+            <span className="flex flex-wrap items-center gap-1.5 text-ink">
+              <span
+                className="inline-block h-2 w-2 rounded-full shrink-0"
+                style={{ backgroundColor: activeCatObj.color }}
+              />
+              <span className="font-semibold">{activeCatObj.label}:</span>
+              <span className="tabular font-medium">
+                {activeCatObj.count} {activeCatObj.count === 1 ? "item" : "items"}
+              </span>
+              <span className="text-muted">·</span>
+              <span className="tabular font-semibold text-accent">
+                {formatMoney(activeCatObj.value, currency)}
+              </span>
+              <span className="tabular text-muted">({activeCatObj.pct}%)</span>
+            </span>
+          ) : (
+            <span className="text-[11px] text-muted">
+              Hover to inspect distribution · Click any node or flow to filter
+            </span>
+          )}
+        </div>
 
-        <div className="flex items-center gap-2.5 text-[11px] text-muted">
-          <span>
-            {categories.length} {categories.length === 1 ? "cat" : "cats"} ·{" "}
-            {categories.reduce((sum, c) => sum + c.subcategories.length, 0)} sub
-          </span>
+        {/* Scale toggle: Count vs Value ($) */}
+        <div
+          className="inline-flex rounded-lg border border-line bg-paper p-0.5 text-[11px]"
+          role="group"
+          aria-label="Distribution scale"
+        >
           <button
             type="button"
-            onClick={toggleAll}
-            className="rounded border border-line bg-paper px-2 py-0.5 text-[11px] font-medium text-ink-soft hover:bg-wash hover:text-ink transition-colors"
+            onClick={() => setMode("count")}
+            className={`rounded-md px-2.5 py-0.5 font-medium transition-colors ${
+              mode === "count"
+                ? "bg-card text-ink shadow-sm"
+                : "text-muted hover:text-ink"
+            }`}
           >
-            {allCollapsed ? "Expand all" : "Collapse all"}
+            By count
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("value")}
+            className={`rounded-md px-2.5 py-0.5 font-medium transition-colors ${
+              mode === "value"
+                ? "bg-card text-ink shadow-sm"
+                : "text-muted hover:text-ink"
+            }`}
+          >
+            By value ($)
           </button>
         </div>
       </div>
 
-      {/* Hierarchical tree: Root spine -> Category rows -> Wrapping subcategory nodes */}
-      <div className="ml-3 flex flex-col">
-        {categories.map((cat, catIdx) => {
-          const isFirstCat = catIdx === 0;
-          const isLastCat = catIdx === categories.length - 1;
-          const isExpanded = !collapsed.has(cat.category);
-          const isCatHovered = hoveredCat === cat.category;
-
-          return (
-            <div key={cat.category} className="flex items-stretch">
-              {/* Vertical tree spine + horizontal branch */}
-              <div className="relative w-4 shrink-0">
-                {!isFirstCat && (
-                  <div className="absolute left-0 top-0 bottom-1/2 border-l border-line-strong" />
+      {/* Responsive Sankey SVG */}
+      <div className="w-full overflow-x-auto">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full min-w-[640px] h-auto select-none"
+          role="img"
+          aria-label="Hierarchical category and subcategory distribution Sankey chart"
+          onMouseLeave={() => {
+            setHoveredCat(null);
+            setHoveredSub(null);
+          }}
+        >
+          {/* Level 0 -> Level 1 Ribbons (All items -> Categories) */}
+          {catLayouts.map((cat) => {
+            const isCatActive = hoveredCat === cat.category;
+            const isDimmed = hoveredCat !== null && !isCatActive;
+            return (
+              <path
+                key={`root-ribbon-${cat.category}`}
+                d={sankeyRibbon(
+                  x0 + barW,
+                  cat.rootYTop,
+                  cat.rootYBot,
+                  x1,
+                  cat.yTop,
+                  cat.yBot
                 )}
-                {!isLastCat && (
-                  <div className="absolute left-0 top-1/2 bottom-0 border-l border-line-strong" />
-                )}
-                <div
-                  className={`absolute left-0 right-0 top-1/2 border-t transition-colors ${
-                    isCatHovered ? "border-accent" : "border-line-strong"
-                  }`}
-                />
-              </div>
+                fill={cat.color}
+                fillOpacity={isCatActive ? 0.42 : isDimmed ? 0.1 : 0.24}
+                stroke={cat.color}
+                strokeOpacity={isCatActive ? 0.6 : 0.25}
+                strokeWidth="0.75"
+                className="cursor-pointer transition-all duration-150"
+                onMouseEnter={() => {
+                  setHoveredCat(cat.category);
+                  setHoveredSub(null);
+                }}
+                onClick={() => router.push(cat.href)}
+              />
+            );
+          })}
 
-              {/* Category node + horizontal branch to compact subcategory pills */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 py-1 flex-1 min-w-0">
-                {/* Category Node */}
-                <div
-                  onMouseEnter={() => setHoveredCat(cat.category)}
-                  onMouseLeave={() => {
-                    setHoveredCat(null);
-                    setHoveredSub(null);
+          {/* Level 1 -> Level 2 Ribbons (Categories -> Subcategories) */}
+          {catLayouts.map((cat) =>
+            cat.subs.map((sub) => {
+              const isSubActive = hoveredSub === sub.key;
+              const isCatOnlyActive = hoveredSub === null && hoveredCat === cat.category;
+              const isActive = isSubActive || isCatOnlyActive;
+              const isDimmed = (hoveredCat !== null || hoveredSub !== null) && !isActive;
+              return (
+                <path
+                  key={`sub-ribbon-${sub.key}`}
+                  d={sankeyRibbon(
+                    x1 + barW,
+                    sub.catYTop,
+                    sub.catYBot,
+                    x2,
+                    sub.yTop,
+                    sub.yBot
+                  )}
+                  fill={sub.color}
+                  fillOpacity={isActive ? 0.52 : isDimmed ? 0.1 : 0.32}
+                  stroke={sub.color}
+                  strokeOpacity={isActive ? 0.75 : 0.3}
+                  strokeWidth="0.75"
+                  className="cursor-pointer transition-all duration-150"
+                  onMouseEnter={() => {
+                    setHoveredCat(cat.category);
+                    setHoveredSub(sub.key);
                   }}
-                  className={`inline-flex items-center justify-between gap-3 sm:min-w-[240px] shrink-0 rounded-lg border px-2.5 py-1 text-xs transition-colors ${
-                    isCatHovered
-                      ? "border-accent/60 bg-accent-soft/25"
-                      : "border-line bg-card hover:border-line-strong"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => toggleCategory(cat.category)}
-                      className="shrink-0 rounded px-1 text-[11px] font-medium text-muted hover:bg-wash hover:text-ink"
-                      aria-expanded={isExpanded}
-                      title={isExpanded ? "Collapse subcategories" : "Expand subcategories"}
-                    >
-                      {isExpanded ? "−" : "+"}
-                    </button>
-                    <Link
-                      href={`/items?category=${encodeURIComponent(cat.category)}`}
-                      className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${getCategoryStyle(
-                        cat.category
-                      )}`}
-                      title={`View ${formatCategory(cat.category)} items`}
-                    >
-                      {formatCategory(cat.category)}
-                    </Link>
-                  </div>
-                  <div className="shrink-0 tabular flex items-center gap-1.5">
-                    <span className="text-ink-soft font-medium">{cat.count}</span>
-                    <span className="font-semibold text-accent">
-                      {formatMoney(cat.value, currency)}
-                    </span>
-                  </div>
-                </div>
+                  onClick={() => router.push(sub.href)}
+                />
+              );
+            })
+          )}
 
-                {/* Subcategory Nodes */}
-                {isExpanded && cat.subcategories.length > 0 && (
-                  <div className="flex items-center flex-1 min-w-0">
-                    <div
-                      className={`hidden sm:block h-px w-3 shrink-0 transition-colors ${
-                        isCatHovered ? "bg-accent" : "bg-line-strong"
-                      }`}
-                    />
-                    <div className="ml-3 sm:ml-0 border-l sm:border-l-0 border-line pl-2.5 sm:pl-0 flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
-                      {cat.subcategories.map((sub) => {
-                        const subKey = `${cat.category}::${sub.subcategory}`;
-                        const isSubHovered = hoveredSub === subKey;
-                        const subLabel = sub.subcategory || "No subcategory";
-                        const href = sub.subcategory
-                          ? `/items?category=${encodeURIComponent(
-                              cat.category
-                            )}&subcategory=${encodeURIComponent(sub.subcategory)}`
-                          : `/items?category=${encodeURIComponent(cat.category)}`;
+          {/* Column 0: Root Node Bar ("All items") */}
+          <g
+            className="cursor-pointer"
+            onClick={() => router.push("/items")}
+            onMouseEnter={() => {
+              setHoveredCat(null);
+              setHoveredSub(null);
+            }}
+          >
+            <rect
+              x={x0}
+              y={rootYTop}
+              width={barW}
+              height={rootH}
+              rx={3}
+              className="fill-ink/80 stroke-line-strong"
+              strokeWidth="1"
+            />
+            <text
+              x={x0 + barW + 10}
+              y={rootYTop + rootH / 2}
+              dominantBaseline="middle"
+              className="fill-ink text-[12px] font-semibold pointer-events-none"
+            >
+              All items · {totalCount} · {formatMoney(totalValue, currency)}
+            </text>
+          </g>
 
-                        return (
-                          <Link
-                            key={subKey}
-                            href={href}
-                            onMouseEnter={() => {
-                              setHoveredCat(cat.category);
-                              setHoveredSub(subKey);
-                            }}
-                            onMouseLeave={() => {
-                              setHoveredCat(null);
-                              setHoveredSub(null);
-                            }}
-                            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] transition-colors ${
-                              isSubHovered
-                                ? "border-accent/60 bg-accent-soft/25"
-                                : "border-line-soft bg-paper/60 hover:border-line-strong hover:bg-wash/60"
-                            }`}
-                            title={`View ${formatCategory(cat.category)} › ${subLabel}`}
-                          >
-                            <span
-                              className={`truncate max-w-[140px] ${
-                                sub.subcategory ? "font-medium text-ink" : "text-muted italic"
-                              }`}
-                            >
-                              {subLabel}
-                            </span>
-                            <span className="tabular text-muted">{sub.count}</span>
-                            <span className="tabular font-semibold text-ink">
-                              {formatMoney(sub.value, currency)}
-                            </span>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </div>
+          {/* Column 1: Category Node Bars & Labels */}
+          {catLayouts.map((cat) => {
+            const h = cat.yBot - cat.yTop;
+            const midY = cat.yTop + h / 2;
+            const isActive = hoveredCat === cat.category;
+            const isDimmed = hoveredCat !== null && !isActive;
+
+            return (
+              <g
+                key={`cat-node-${cat.category}`}
+                className="cursor-pointer"
+                onMouseEnter={() => {
+                  setHoveredCat(cat.category);
+                  setHoveredSub(null);
+                }}
+                onClick={() => router.push(cat.href)}
+              >
+                <rect
+                  x={x1}
+                  y={cat.yTop}
+                  width={barW}
+                  height={h}
+                  rx={2}
+                  fill={cat.color}
+                  fillOpacity={isDimmed ? 0.35 : 0.9}
+                  className="stroke-card transition-opacity duration-150"
+                  strokeWidth="1"
+                />
+                {h >= 12 && (
+                  <text
+                    x={x1 - 8}
+                    y={midY}
+                    textAnchor="end"
+                    dominantBaseline="middle"
+                    className={`text-[11px] pointer-events-none transition-opacity duration-150 ${
+                      isActive ? "fill-ink font-semibold" : "fill-ink font-medium"
+                    }`}
+                    opacity={isDimmed ? 0.45 : 1}
+                  >
+                    {cat.label} · {cat.count} · {formatMoney(cat.value, currency)} ({cat.pct}%)
+                  </text>
                 )}
-              </div>
-            </div>
-          );
-        })}
+              </g>
+            );
+          })}
+
+          {/* Column 2: Subcategory Node Bars & Labels */}
+          {catLayouts.map((cat) =>
+            cat.subs.map((sub) => {
+              const h = sub.yBot - sub.yTop;
+              const midY = sub.yTop + h / 2;
+              const isSubActive = hoveredSub === sub.key;
+              const isCatOnlyActive = hoveredSub === null && hoveredCat === cat.category;
+              const isActive = isSubActive || isCatOnlyActive;
+              const isDimmed = (hoveredCat !== null || hoveredSub !== null) && !isActive;
+
+              return (
+                <g
+                  key={`sub-node-${sub.key}`}
+                  className="cursor-pointer"
+                  onMouseEnter={() => {
+                    setHoveredCat(cat.category);
+                    setHoveredSub(sub.key);
+                  }}
+                  onClick={() => router.push(sub.href)}
+                >
+                  <rect
+                    x={x2}
+                    y={sub.yTop}
+                    width={barW}
+                    height={h}
+                    rx={2}
+                    fill={sub.color}
+                    fillOpacity={isDimmed ? 0.35 : 0.9}
+                    className="stroke-card transition-opacity duration-150"
+                    strokeWidth="1"
+                  />
+                  {h >= 11 && (
+                    <text
+                      x={x2 - 8}
+                      y={midY}
+                      textAnchor="end"
+                      dominantBaseline="middle"
+                      className={`text-[10.5px] pointer-events-none transition-opacity duration-150 ${
+                        isActive
+                          ? "fill-ink font-semibold"
+                          : sub.subcategory
+                          ? "fill-ink font-medium"
+                          : "fill-muted italic"
+                      }`}
+                      opacity={isDimmed ? 0.4 : 1}
+                    >
+                      {sub.label} · {sub.count} · {formatMoney(sub.value, currency)} ({sub.pct}%)
+                    </text>
+                  )}
+                </g>
+              );
+            })
+          )}
+        </svg>
       </div>
     </div>
   );
