@@ -4,23 +4,23 @@ import { NavLinks } from "@/components/NavLinks";
 import { BottomNav } from "@/components/BottomNav";
 import { NavigationProvider } from "@/components/NavigationContext";
 import { SignOutButton } from "@/components/SignOutButton";
-import { SignOutIconButton } from "@/components/SignOutIconButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { UserAvatar } from "@/components/UserAvatar";
 import { CurrencySync } from "@/components/CurrencySync";
 import { CommandPalette } from "@/components/CommandPalette";
-import { CommandPaletteTrigger, CommandPaletteIconButton } from "@/components/CommandPaletteTrigger";
+import { CommandPaletteTrigger } from "@/components/CommandPaletteTrigger";
+import { TopNavbar } from "@/components/TopNavbar";
 import {
   IconArchive,
   IconBox,
   IconFlame,
   IconHeart,
   IconHouse,
-  IconPlus,
   IconPencil,
   IconSparkles,
 } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
+import { getStats } from "@/lib/stats";
+import { listItems } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -43,8 +43,28 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Server-side gate: no account, no app. Every page in this group is
   // account-scoped, so this is the single choke point.
   const user = await requireUser();
-  const accountName = user.name?.trim() || user.email;
-  const isPro = user.plan === "premium";
+  const accountName = user.name?.trim() || user.email.split("@")[0] || "User";
+  const possessiveName = `${accountName}'${accountName.toLowerCase().endsWith("s") ? "" : "s"}`;
+  const stats = getStats(user.id);
+  const allItems = listItems(user.id);
+  const purgatoryItems = allItems.filter((i) => i.status === "purgatory");
+  const purgatoryValue = purgatoryItems.reduce((sum, item) => sum + (item.currentValue ?? 0), 0);
+  const declutteredCount =
+    stats.soldItems + stats.donatedItems + stats.disposedItems + stats.closedItems;
+
+  const navMetrics = {
+    ownedItems: stats.ownedItems,
+    totalValueOwned: stats.totalValueOwned,
+    purgatoryCount: purgatoryItems.length,
+    purgatoryValue,
+    declutteredCount,
+    lifetimeSalesEarnings: stats.lifetimeSalesEarnings,
+    currentQuarter: stats.currentQuarter,
+    currentQuarterNet: stats.currentQuarterNet,
+    currentQuarterAcquired: stats.currentQuarterAcquired,
+    currentQuarterOffloaded: stats.currentQuarterOffloaded,
+    currency: user.currency || "USD",
+  };
 
   return (
     <NavigationProvider>
@@ -114,66 +134,27 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </a>
         </div>
 
-        <div className="border-t border-line p-3">
-          <Link
-            href="/account"
-            className="group mb-2 flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-paper"
-            title="Account options"
-          >
-            <UserAvatar name={accountName} email={user.email} avatarPath={user.avatarPath} size={36} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate text-[13px] font-semibold text-ink group-hover:text-accent">
-                  {accountName}
-                </span>
-                {user.plan === "premium" ? (
-                  <span className="rounded bg-accent-soft px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider text-accent">
-                    PRO
-                  </span>
-                ) : (
-                  <span className="rounded bg-wash px-1.5 py-0.2 text-[9px] font-medium uppercase tracking-wider text-muted">
-                    FREE
-                  </span>
-                )}
-              </div>
-              <div className="truncate text-[11px] text-muted">{user.email}</div>
-            </div>
-          </Link>
+        <div className="border-t border-line p-3 space-y-1">
           <ThemeToggle />
           <SignOutButton />
         </div>
       </aside>
 
-      {/* ---------------- Mobile top bar ---------------- */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-shell/90 px-4 py-2.5 backdrop-blur lg:hidden">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="display flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-[17px] leading-none text-brand-fg">
-            S
-          </span>
-          <span className="display text-[17px] leading-none tracking-[-0.01em]">smpl.</span>
-        </Link>
-        <div className="flex items-center gap-2">
-          <CommandPaletteIconButton />
-          <Link
-            href="/account"
-            className="flex items-center gap-2 rounded-lg py-1 px-1.5 transition-colors hover:bg-paper"
-            title="Account options"
-          >
-            <span className="max-w-[8rem] truncate text-[13px] font-medium text-ink">{accountName}</span>
-            {user.plan === "premium" && (
-              <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent">
-                PRO
-              </span>
-            )}
-            <UserAvatar name={accountName} email={user.email} avatarPath={user.avatarPath} size={28} />
-          </Link>
-        </div>
-      </header>
+      {/* ---------------- Right Column: Top Navbar + Main ---------------- */}
+      <div className="min-w-0 flex-1 flex flex-col">
+        <TopNavbar
+          possessiveName={possessiveName}
+          accountName={accountName}
+          email={user.email}
+          avatarPath={user.avatarPath}
+          plan={user.plan}
+          metrics={navMetrics}
+        />
 
-      {/* ---------------- Main ---------------- */}
-      <main className="min-w-0 flex-1">
-        <div className="mx-auto max-w-[1400px] px-4 py-8 pb-24 sm:px-6 lg:px-10 lg:py-12">{children}</div>
-      </main>
+        <main className="min-w-0 flex-1">
+          <div className="mx-auto max-w-[1400px] px-4 py-4 pb-20 sm:px-6 lg:px-8 lg:py-5">{children}</div>
+        </main>
+      </div>
 
       {/* ---------------- Mobile bottom nav ---------------- */}
       <BottomNav />

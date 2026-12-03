@@ -90,8 +90,8 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
 
   // SVG dimensions
   const W = 920;
-  const padY = 12;
-  const H = Math.max(250, Math.min(380, totalSubs * 24 + sortedCats.length * 10 + padY * 2));
+  const padY = 10;
+  const H = Math.max(220, Math.min(315, totalSubs * 21 + sortedCats.length * 8 + padY * 2));
   const barW = 14;
   const x0 = 14; // Root bar x
   const x1 = 440; // Category bar x
