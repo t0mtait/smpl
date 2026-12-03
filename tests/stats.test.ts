@@ -1,4 +1,4 @@
-import { computeStats } from "../lib/stats.ts";
+import { buildCategoryHierarchy, computeStats } from "../lib/stats.ts";
 import type { Item, Disposal } from "../lib/db.ts";
 
 let passed = 0;
@@ -133,6 +133,52 @@ const now = new Date(2026, 10, 23);
   eq("topCategory #3 count is 1", stats.topCategories[2].count, 1);
   eq("books count remains 1 (sold/donated excluded)", stats.topCategories.find((c) => c.category === "books")?.count, 1);
   eq("home count remains 1 (purgatory excluded)", stats.topCategories.find((c) => c.category === "home")?.count, 1);
+}
+
+/* --------------------------------------------------- Category hierarchy --------------------------------------------------- */
+{
+  const empty = buildCategoryHierarchy([]);
+  eq("empty hierarchy totalCount is 0", empty.totalCount, 0);
+  eq("empty hierarchy totalValue is 0", empty.totalValue, 0);
+  eq("empty hierarchy categories is empty", empty.categories.length, 0);
+
+  const items: Item[] = [
+    makeItem({ id: 1, category: "electronics", subcategory: "cameras", currentValue: 500, status: "owned" }),
+    makeItem({ id: 2, category: "electronics", subcategory: "cameras", currentValue: 300, status: "purgatory" }),
+    makeItem({ id: 3, category: "electronics", subcategory: "audio", currentValue: 200, status: "sold" }),
+    makeItem({ id: 4, category: "electronics", subcategory: "", currentValue: null, status: "owned" }),
+    makeItem({ id: 5, category: "clothing", subcategory: "outerwear", currentValue: 150, status: "owned" }),
+    makeItem({ id: 6, category: "", subcategory: "", currentValue: 25, status: "donated" }),
+  ];
+
+  const hierarchy = buildCategoryHierarchy(items);
+  eq("hierarchy totalCount includes all items", hierarchy.totalCount, 6);
+  eq("hierarchy totalValue sums all currentValues", hierarchy.totalValue, 1175);
+  eq("hierarchy has 3 categories", hierarchy.categories.length, 3);
+
+  // Sorted by value descending: electronics ($1000) -> clothing ($150) -> uncategorized ($25)
+  const [elec, cloth, uncat] = hierarchy.categories;
+  eq("first category is electronics", elec.category, "electronics");
+  eq("electronics count is 4", elec.count, 4);
+  eq("electronics value is 1000", elec.value, 1000);
+  eq("electronics has 3 subcategories", elec.subcategories.length, 3);
+  eq("electronics top subcategory is cameras", elec.subcategories[0].subcategory, "cameras");
+  eq("cameras count is 2", elec.subcategories[0].count, 2);
+  eq("cameras value is 800", elec.subcategories[0].value, 800);
+  eq("electronics second subcategory is audio", elec.subcategories[1].subcategory, "audio");
+  eq("audio count is 1", elec.subcategories[1].count, 1);
+  eq("audio value is 200", elec.subcategories[1].value, 200);
+  eq("electronics third subcategory is empty", elec.subcategories[2].subcategory, "");
+  eq("empty subcategory count is 1", elec.subcategories[2].count, 1);
+  eq("empty subcategory value is 0", elec.subcategories[2].value, 0);
+
+  eq("second category is clothing", cloth.category, "clothing");
+  eq("clothing count is 1", cloth.count, 1);
+  eq("clothing value is 150", cloth.value, 150);
+
+  eq("third category is uncategorized", uncat.category, "uncategorized");
+  eq("uncategorized count is 1", uncat.count, 1);
+  eq("uncategorized value is 25", uncat.value, 25);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -39,7 +39,7 @@ function InventoryInner() {
   const initialStatus = params.get("status");
   const [status, setStatus] = useState(initialStatus === "owned" ? "all" : (initialStatus ?? "all"));
   const [category, setCategory] = useState(params.get("category") ?? "all");
-  const [subcategory, setSubcategory] = useState("all");
+  const [subcategory, setSubcategory] = useState(params.get("subcategory") ?? "all");
   const [acquired, setAcquired] = useState(params.get("acquired") ?? "all");
 
   const [page, setPage] = useState(1);
@@ -56,6 +56,10 @@ function InventoryInner() {
     const cat = params.get("category");
     if (cat !== null) {
       setCategory(cat);
+    }
+    const sub = params.get("subcategory");
+    if (sub !== null) {
+      setSubcategory(sub);
     }
     const sKey = params.get("sort") as SortKey | null;
     const sDir = params.get("direction") as SortDirection | null;

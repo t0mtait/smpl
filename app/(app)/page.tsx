@@ -1,12 +1,10 @@
 import Link from "next/link";
-import { getStats } from "@/lib/stats";
+import { buildCategoryHierarchy, getStats } from "@/lib/stats";
 import { listItems } from "@/lib/db";
-import { formatCategory, formatMoney } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
-import {
-  BarRow,
-  QuarterlyChangeChart,
-} from "@/components/ui";
+import { QuarterlyChangeChart } from "@/components/ui";
+import { CategoryHierarchyChart } from "@/components/CategoryHierarchyChart";
 import { StatusDonut } from "@/components/StatusDonut";
 import { UserAvatar } from "@/components/UserAvatar";
 import {
@@ -14,9 +12,7 @@ import {
   IconBox,
   IconChart,
   IconFlame,
-  IconRecycle,
   IconSparkles,
-  IconTag,
 } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -29,9 +25,8 @@ export default async function DashboardPage() {
   const allItems = listItems(user.id);
   const purgatoryItems = allItems.filter((i) => i.status === "purgatory");
   const purgatoryValue = purgatoryItems.reduce((sum, item) => sum + (item.currentValue ?? 0), 0);
-  const top3Categories = stats.topCategories.slice(0, 3);
+  const categoryHierarchy = buildCategoryHierarchy(allItems);
 
-  const maxCatValue = Math.max(1, ...stats.byCategory.map((c) => c.value));
   const goneCount =
     stats.soldItems + stats.donatedItems + stats.disposedItems + stats.closedItems;
 
@@ -118,12 +113,14 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {/* Desktop / Tablet: Consolidated top tile (double width) + Net items tile below (double width) */}
-        <div className="hidden sm:flex sm:flex-col sm:gap-4 sm:h-full">
-          {/* Consolidated tile for owned, purgatory, and offloaded */}
-          <div className="card p-5 sm:p-6 shadow-sm flex-1 flex flex-col justify-between">
-            <div className="grid grid-cols-3 divide-x divide-line h-full items-center">
-              <Link href="/items" className="px-4 py-2 group hover:bg-wash/40 rounded-lg transition-colors flex flex-col justify-center h-full">
+        {/* Desktop / Tablet: Consolidated single tile for owned, purgatory, decluttered, and net items */}
+        <div className="hidden sm:flex sm:h-full">
+          <div className="card p-5 sm:p-6 shadow-sm w-full flex flex-col justify-center">
+            <div className="grid grid-cols-2 h-full">
+              <Link
+                href="/items"
+                className="p-4 group hover:bg-wash/40 rounded-tl-lg transition-colors flex flex-col justify-center border-r border-b border-line"
+              >
                 <div className="flex items-center justify-between text-muted">
                   <span className="text-[11px] font-semibold uppercase tracking-wider">Items owned</span>
                   <span className="text-muted group-hover:text-ink"><IconBox width={15} height={15} /></span>
@@ -135,7 +132,11 @@ export default async function DashboardPage() {
                   </span>
                 </div>
               </Link>
-              <Link href="/purgatory" className="px-4 py-2 group hover:bg-wash/40 rounded-lg transition-colors flex flex-col justify-center h-full">
+
+              <Link
+                href="/purgatory"
+                className="p-4 group hover:bg-wash/40 rounded-tr-lg transition-colors flex flex-col justify-center border-b border-line"
+              >
                 <div className="flex items-center justify-between text-muted">
                   <span className="text-[11px] font-semibold uppercase tracking-wider">In purgatory</span>
                   <span className="text-clay"><IconFlame width={15} height={15} /></span>
@@ -149,7 +150,11 @@ export default async function DashboardPage() {
                   )}
                 </div>
               </Link>
-              <Link href="/offloaded" className="px-4 py-2 group hover:bg-wash/40 rounded-lg transition-colors flex flex-col justify-center h-full">
+
+              <Link
+                href="/offloaded"
+                className="p-4 group hover:bg-wash/40 rounded-bl-lg transition-colors flex flex-col justify-center border-r border-line"
+              >
                 <div className="flex items-center justify-between text-muted">
                   <span className="text-[11px] font-semibold uppercase tracking-wider">Decluttered</span>
                   <span className="text-accent"><IconArchive width={15} height={15} /></span>
@@ -161,18 +166,17 @@ export default async function DashboardPage() {
                   </span>
                 </div>
               </Link>
-            </div>
-          </div>
 
-          {/* Net items & Top categories tile below it, double its width as well */}
-          <div className="card p-5 sm:p-6 shadow-sm flex-1 flex flex-col justify-between">
-            <div className="grid grid-cols-2 divide-x divide-line h-full items-center">
-              <div className="px-4 py-2 rounded-lg flex flex-col justify-center h-full">
-                <Link href="/items?acquired=this_quarter" className="group flex items-center justify-between text-muted hover:text-ink transition-colors" title="View items acquired this quarter">
+              <div className="p-4 rounded-br-lg flex flex-col justify-center">
+                <Link
+                  href="/items?acquired=this_quarter"
+                  className="group flex items-center justify-between text-muted hover:text-ink transition-colors"
+                  title="View items acquired this quarter"
+                >
                   <span className="text-[11px] font-semibold uppercase tracking-wider">Net items ({stats.currentQuarter})</span>
                   <span className="text-muted group-hover:text-ink"><IconChart width={15} height={15} /></span>
                 </Link>
-                <div className="mt-3 flex items-baseline gap-2.5">
+                <div className="mt-3 flex items-baseline gap-2.5 flex-wrap">
                   <span className={`tabular text-3xl sm:text-4xl font-semibold leading-none ${
                     stats.currentQuarterNet > 0 ? "text-clay" : stats.currentQuarterNet < 0 ? "text-accent" : "text-ink"
                   }`}>
@@ -196,38 +200,6 @@ export default async function DashboardPage() {
                   </span>
                 </div>
               </div>
-              <div className="px-4 py-2 rounded-lg flex flex-col justify-center h-full">
-                <Link
-                  href="/items?sort=category"
-                  className="group flex items-center justify-between text-muted hover:text-ink transition-colors"
-                  title="View inventory sorted by category"
-                >
-                  <span className="text-[11px] font-semibold uppercase tracking-wider">Top categories</span>
-                  <span className="text-muted group-hover:text-ink"><IconTag width={15} height={15} /></span>
-                </Link>
-                {top3Categories.length === 0 ? (
-                  <div className="mt-3 text-xs text-muted">No items tracked yet</div>
-                ) : (
-                  <div className="mt-2 space-y-0.5">
-                    {top3Categories.map((cat, idx) => (
-                      <Link
-                        key={cat.category}
-                        href={`/items?category=${encodeURIComponent(cat.category)}`}
-                        className="group/cat flex items-center justify-between text-xs -mx-1.5 px-1.5 py-0.5 rounded-md hover:bg-wash/70 dark:hover:bg-shell/70 transition-colors"
-                        title={`Filter inventory by ${formatCategory(cat.category)}`}
-                      >
-                        <span className="truncate text-ink font-medium flex items-center gap-1.5 min-w-0 group-hover/cat:text-accent transition-colors">
-                          <span className="text-muted text-[10px] tabular font-semibold shrink-0">{idx + 1}.</span>
-                          <span className="truncate">{formatCategory(cat.category)}</span>
-                        </span>
-                        <span className="tabular font-semibold text-muted ml-2 shrink-0">
-                          {cat.count} {cat.count === 1 ? "item" : "items"}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         </div>
@@ -243,56 +215,35 @@ export default async function DashboardPage() {
         </section>
       </div>
 
-      {/* ---------------- Quarterly Change & Category breakdown ---------------- */}
-      <div className="grid gap-4 sm:gap-5 lg:grid-cols-5">
-        <section className="card flex flex-col justify-between p-4 sm:p-6 lg:col-span-3">
-          <div>
-            <div className="mb-1 flex items-baseline justify-between gap-3">
-              <h2 className="display text-xl">Quarterly growth</h2>
-            </div>
-          </div>
-          <div className="mt-auto pt-2">
-            <QuarterlyChangeChart data={stats.quarterlyChange} />
-          </div>
-        </section>
-
-        <section className="card p-6 lg:col-span-2">
+      {/* ---------------- Quarterly Change ---------------- */}
+      <section className="card flex flex-col justify-between p-4 sm:p-6">
+        <div>
           <div className="mb-1 flex items-baseline justify-between gap-3">
-            <h2 className="display text-xl">Where the value sits</h2>
-            <Link
-              href="/items?sort=value&direction=desc"
-              className="text-xs text-muted hover:text-accent font-medium transition-colors"
-              title="View all items sorted by value"
-            >
-              View all →
-            </Link>
+            <h2 className="display text-xl">Quarterly growth</h2>
           </div>
-          <p className="mb-3 text-[13px] text-muted">Click any category to filter inventory</p>
-          {stats.byCategory.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted">Nothing tracked yet.</p>
-          ) : (
-            <div className="space-y-1">
-              {stats.byCategory.slice(0, 6).map((cat, i) => (
-                <Link
-                  key={cat.category}
-                  href={`/items?category=${encodeURIComponent(cat.category)}`}
-                  className="group block -mx-2 px-2 py-1.5 rounded-lg hover:bg-wash/70 dark:hover:bg-shell/70 transition-all cursor-pointer"
-                  title={`View ${formatCategory(cat.category)} items in inventory`}
-                >
-                  <BarRow
-                    label={formatCategory(cat.category)}
-                    value={cat.value}
-                    valueDisplay={formatMoney(cat.value, user.currency)}
-                    max={maxCatValue}
-                    suffix={` · ${cat.count}`}
-                    tone={i === 0 ? "clay" : "moss"}
-                  />
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+        </div>
+        <div className="mt-auto pt-2">
+          <QuarterlyChangeChart data={stats.quarterlyChange} />
+        </div>
+      </section>
+
+      {/* ---------------- Categorical Hierarchy ---------------- */}
+      <section className="card p-4 sm:p-6">
+        <div className="mb-1 flex items-baseline justify-between gap-3">
+          <h2 className="display text-xl">Items by category</h2>
+          <Link
+            href="/items?sort=category"
+            className="text-xs text-muted hover:text-accent font-medium transition-colors"
+            title="View all items sorted by category"
+          >
+            View all →
+          </Link>
+        </div>
+        <p className="mb-4 text-[13px] text-muted">
+          Hierarchical view of all items split by category and subcategory.
+        </p>
+        <CategoryHierarchyChart hierarchy={categoryHierarchy} currency={user.currency} />
+      </section>
 
 
     </div>

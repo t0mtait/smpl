@@ -263,3 +263,95 @@ export function computeStats(items: Item[], disposals: Disposal[], now: Date = n
 export function getStats(ownerId: number): Stats {
   return computeStats(listItems(ownerId), listDisposals(ownerId));
 }
+
+export interface SubcategoryHierarchyNode {
+  subcategory: string;
+  count: number;
+  value: number;
+}
+
+export interface CategoryHierarchyNode {
+  category: string;
+  count: number;
+  value: number;
+  subcategories: SubcategoryHierarchyNode[];
+}
+
+export interface CategoryHierarchy {
+  totalCount: number;
+  totalValue: number;
+  categories: CategoryHierarchyNode[];
+}
+
+/**
+ * Group all items into a 3-level hierarchy: All Items -> Category -> Subcategory,
+ * tracking item count and total estimated value ($) at every node.
+ */
+export function buildCategoryHierarchy(items: Item[]): CategoryHierarchy {
+  let totalCount = 0;
+  let totalValue = 0;
+
+  const catMap = new Map<
+    string,
+    {
+      count: number;
+      value: number;
+      subs: Map<string, { count: number; value: number }>;
+    }
+  >();
+
+  for (const item of items) {
+    const catKey = item.category?.trim() || "uncategorized";
+    const subKey = item.subcategory?.trim() || "";
+    const val = item.currentValue ?? 0;
+
+    totalCount += 1;
+    totalValue += val;
+
+    let catEntry = catMap.get(catKey);
+    if (!catEntry) {
+      catEntry = { count: 0, value: 0, subs: new Map() };
+      catMap.set(catKey, catEntry);
+    }
+    catEntry.count += 1;
+    catEntry.value += val;
+
+    const subEntry = catEntry.subs.get(subKey) ?? { count: 0, value: 0 };
+    subEntry.count += 1;
+    subEntry.value += val;
+    catEntry.subs.set(subKey, subEntry);
+  }
+
+  const categories: CategoryHierarchyNode[] = [...catMap.entries()]
+    .map(([category, data]) => {
+      const subcategories: SubcategoryHierarchyNode[] = [...data.subs.entries()]
+        .map(([subcategory, subData]) => ({
+          subcategory,
+          count: subData.count,
+          value: subData.value,
+        }))
+        .sort((a, b) => {
+          // Keep empty/unspecified subcategory after named ones unless it's larger by value/count?
+          // Sorting by value desc, then count desc, then name asc keeps the most significant nodes first.
+          if (b.value !== a.value) return b.value - a.value;
+          if (b.count !== a.count) return b.count - a.count;
+          if (a.subcategory === "" && b.subcategory !== "") return 1;
+          if (b.subcategory === "" && a.subcategory !== "") return -1;
+          return a.subcategory.localeCompare(b.subcategory);
+        });
+
+      return {
+        category,
+        count: data.count,
+        value: data.value,
+        subcategories,
+      };
+    })
+    .sort((a, b) => b.value - a.value || b.count - a.count || a.category.localeCompare(b.category));
+
+  return {
+    totalCount,
+    totalValue,
+    categories,
+  };
+}
