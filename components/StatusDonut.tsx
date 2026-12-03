@@ -28,7 +28,7 @@ export function StatusDonut({ slices }: { slices: DonutSlice[] }) {
       <div className="relative flex shrink-0 items-center justify-center">
         <svg
           viewBox="0 0 100 100"
-          className="h-36 w-36 sm:h-40 sm:w-40 -rotate-90 transition-transform duration-200"
+          className="h-28 w-28 sm:h-32 sm:w-32 -rotate-90 transition-transform duration-200"
           role="img"
           aria-label="Items by status"
           onMouseLeave={() => setHoveredIdx(null)}

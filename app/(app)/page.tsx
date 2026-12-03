@@ -155,35 +155,30 @@ export default async function DashboardPage() {
 
       {/* ---------------- Status breakdown & Quarterly growth ---------------- */}
       <div className="grid gap-4 lg:grid-cols-12">
-        <section className="card flex flex-col justify-between p-4 sm:p-5 lg:col-span-4">
-          <div className="mb-2 flex items-baseline justify-between gap-2">
+        <section className="card flex flex-col justify-between p-3.5 sm:p-4 lg:col-span-4">
+          <div className="mb-1 flex items-baseline justify-between gap-2">
             <h2 className="display text-lg">Where your items stand</h2>
             <span className="text-[11px] text-muted">Hover or click</span>
           </div>
-          <div className="my-auto py-1">
+          <div className="my-auto">
             <StatusDonut slices={statusSlices} />
           </div>
         </section>
 
-        <section className="card flex flex-col justify-between p-4 sm:p-5 lg:col-span-8">
+        <section className="card flex flex-col justify-between p-3.5 sm:p-4 lg:col-span-8">
           <div className="mb-1 flex items-baseline justify-between gap-3">
             <h2 className="display text-lg">Quarterly growth</h2>
           </div>
-          <div className="mt-auto pt-1">
+          <div className="mt-auto">
             <QuarterlyChangeChart data={stats.quarterlyChange} />
           </div>
         </section>
       </div>
 
       {/* ---------------- Categorical Hierarchy ---------------- */}
-      <section className="card p-4 sm:p-5">
-        <div className="mb-2 flex items-baseline justify-between gap-3">
-          <div>
-            <h2 className="display text-lg">Items by category</h2>
-            <p className="text-xs text-muted">
-              All items split by category and subcategory.
-            </p>
-          </div>
+      <section className="card p-3.5 sm:p-4">
+        <div className="mb-1.5 flex items-baseline justify-between gap-3">
+          <h2 className="display text-lg">Items by category</h2>
           <Link
             href="/items?sort=category"
             className="text-xs text-muted hover:text-accent font-medium transition-colors shrink-0"
