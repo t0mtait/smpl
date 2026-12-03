@@ -470,13 +470,6 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
 
   return (
     <div className="space-y-4">
-      <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Account</p>
-          <h1 className="display mt-2 text-4xl leading-[1.1] sm:text-5xl">Account options</h1>
-        </div>
-      </header>
-
       {/* Account Settings Card */}
       <section className="card p-4 sm:p-5">
         <form onSubmit={handleSaveAccount} className="space-y-3.5">

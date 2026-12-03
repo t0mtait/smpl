@@ -244,10 +244,19 @@ export default function WishlistClient({
     });
   }, [items]);
 
+  const bookmarkletRef = useRef<HTMLAnchorElement | null>(null);
+
   const bookmarkletHref = useMemo(() => {
     const code = `(function(){var t=document.title.trim().slice(0,120);var m=document.querySelector('meta[property="product:price:amount"],meta[property="og:price:amount"],[itemprop="price"]');var p=m?(m.getAttribute('content')||m.textContent||'').replace(/[^0-9.]/g,''):'';var u=location.href;window.open('${origin}/wishlist?add=1&name='+encodeURIComponent(t)+'&price='+encodeURIComponent(p)+'&url='+encodeURIComponent(u),'_blank');})();`;
     return `javascript:${encodeURIComponent(code)}`;
   }, [origin]);
+
+  useEffect(() => {
+    if (showBookmarklet && bookmarkletRef.current) {
+      // Set href directly on the DOM node so React 19 doesn't block javascript: URLs.
+      bookmarkletRef.current.setAttribute("href", bookmarkletHref);
+    }
+  }, [showBookmarklet, bookmarkletHref]);
 
   const categories = useMemo(() => {
     const set = new Set((items ?? []).map((i) => i.category || "misc"));
@@ -542,35 +551,26 @@ export default function WishlistClient({
   };
 
   return (
-    <div className="space-y-8">
-      {/* ---------------- Header ---------------- */}
-      <header className="animate-rise flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent-soft text-accent">
-              <IconHeart width={15} height={15} />
+    <div className="space-y-5">
+      {/* ---------------- Summary + Controls ---------------- */}
+      <header className="animate-rise flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="text-sm text-muted font-medium">
+            {items !== null ? items.length : initialSavedCount}{" "}
+            {(items !== null ? items.length : initialSavedCount) === 1 ? "item" : "items"} ·{" "}
+            <span className="tabular font-semibold text-ink">
+              {formatMoney(
+                items !== null
+                  ? items.reduce((sum, i) => sum + (i.price ?? 0), 0)
+                  : initialSumCost
+              )}
             </span>
-            <p className="eyebrow">Intentional Living</p>
-          </div>
-          <div className="mt-2 flex flex-wrap items-baseline gap-2.5">
-            <h1 className="display text-4xl leading-[1.1] sm:text-5xl">Wishlist</h1>
-            <span className="text-sm sm:text-base text-muted font-medium">
-              · {items !== null ? items.length : initialSavedCount}{" "}
-              {(items !== null ? items.length : initialSavedCount) === 1 ? "item" : "items"} ·{" "}
-              <span className="tabular font-semibold text-ink">
-                {formatMoney(
-                  items !== null
-                    ? items.reduce((sum, i) => sum + (i.price ?? 0), 0)
-                    : initialSumCost
-                )}
-              </span>
-            </span>
-          </div>
+          </span>
           {avoided.count > 0 && (
-            <p className="mt-2 text-sm text-accent font-medium">
-              💸 You&apos;ve kept <span className="tabular font-bold">{formatMoney(avoided.total)}</span> in your pocket by skipping{" "}
-              {avoided.count} {avoided.count === 1 ? "purchase" : "purchases"}.
-            </p>
+            <span className="text-xs sm:text-sm text-accent font-medium">
+              💸 <span className="tabular font-bold">{formatMoney(avoided.total)}</span> kept by skipping{" "}
+              {avoided.count} {avoided.count === 1 ? "purchase" : "purchases"}
+            </span>
           )}
         </div>
 
@@ -753,7 +753,7 @@ export default function WishlistClient({
         {showBookmarklet && (
           <div className="mt-2 w-full border-t border-line pt-2.5 flex flex-wrap items-center gap-3">
             <a
-              href={bookmarkletHref}
+              ref={bookmarkletRef}
               onClick={(e) => e.preventDefault()}
               title="Drag this button to your bookmarks bar"
               className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 font-semibold text-brand-fg shadow-sm cursor-grab"

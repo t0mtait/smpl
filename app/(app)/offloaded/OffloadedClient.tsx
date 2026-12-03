@@ -9,7 +9,6 @@ import { CATEGORIES, formatCategory, formatMoney, formatQuarter, getCurrencySymb
 import { shouldAutoSelectInput } from "@/lib/device";
 import { CategoryTag, Pagination, StatusTag } from "@/components/ui";
 import {
-  IconArchive,
   IconBox,
   IconCash,
   IconRecycle,
@@ -279,20 +278,10 @@ export default function OffloadedClient({
   };
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-5">
       <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-wash text-ink-soft">
-              <IconArchive width={15} height={15} />
-            </span>
-            <p className="eyebrow">Offloaded</p>
-          </div>
-          <h1 className="display mt-2 text-4xl leading-[1.1] sm:text-5xl">Past possessions</h1>
-        </div>
-
-        {/* Search & filters beside header */}
-        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end xl:w-auto xl:flex-1 xl:justify-end">
+        {/* Search & filters */}
+        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end xl:justify-between">
           <div className="min-w-[180px] flex-1 xl:max-w-[260px]">
             <label className="label hidden sm:block" htmlFor="offload-q">
               Search

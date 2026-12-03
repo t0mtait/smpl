@@ -429,19 +429,10 @@ function InventoryInner() {
   };
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-5">
       <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-wash text-ink-soft">
-              <IconBox width={15} height={15} />
-            </span>
-            <p className="eyebrow">Inventory</p>
-          </div>
-          <h1 className="display mt-2 text-4xl leading-[1.1] sm:text-5xl">Everything you own</h1>
-        </div>
         {/* Controls: Search, filters & Add Item */}
-        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end xl:w-auto xl:flex-1 xl:justify-end">
+        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end xl:justify-between">
           {/* Mobile search row: Add item & Import to the left of search bar on mobile */}
           <div className="flex items-center gap-1.5 flex-1 min-w-[200px] xl:max-w-[340px]">
             <Link

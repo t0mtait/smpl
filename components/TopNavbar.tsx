@@ -4,6 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CommandPaletteIconButton } from "@/components/CommandPaletteTrigger";
+import {
+  IconArchive,
+  IconBox,
+  IconFlame,
+  IconHeart,
+  IconHouse,
+  IconSparkles,
+  IconTag,
+} from "@/components/icons";
 import { formatMoney } from "@/lib/format";
 
 export interface TopNavbarMetrics {
@@ -29,18 +38,69 @@ interface TopNavbarProps {
   metrics: TopNavbarMetrics;
 }
 
-function resolveViewTitle(pathname: string, possessiveName: string): string {
-  if (pathname === "/") return `${possessiveName} stuff, at a glance.`;
-  if (pathname === "/items") return "Everything you own";
-  if (pathname === "/items/new") return "Add an item";
-  if (pathname.startsWith("/items/") && pathname.endsWith("/edit")) return "Edit item";
-  if (pathname.startsWith("/items/")) return "Item details";
-  if (pathname === "/purgatory") return "Staged for offloading";
-  if (pathname === "/offloaded") return "Past possessions";
-  if (pathname === "/wishlist") return "Wishlist";
-  if (pathname === "/share") return "Share";
-  if (pathname === "/account") return "Account options";
-  return "smpl.";
+function resolveViewMeta(pathname: string, possessiveName: string) {
+  if (pathname === "/") {
+    return {
+      title: `${possessiveName} stuff, at a glance.`,
+      icon: <IconHouse width={16} height={16} />,
+      badgeClass: "bg-wash text-ink-soft",
+    };
+  }
+  if (pathname === "/items" || pathname.startsWith("/items/")) {
+    const title =
+      pathname === "/items"
+        ? "Everything you own"
+        : pathname === "/items/new"
+        ? "Add an item"
+        : pathname.endsWith("/edit")
+        ? "Edit item"
+        : "Item details";
+    return {
+      title,
+      icon: <IconBox width={16} height={16} />,
+      badgeClass: "bg-wash text-ink-soft",
+    };
+  }
+  if (pathname === "/purgatory") {
+    return {
+      title: "Staged for offloading",
+      icon: <IconFlame width={16} height={16} />,
+      badgeClass: "bg-clay-soft text-clay",
+    };
+  }
+  if (pathname === "/offloaded") {
+    return {
+      title: "Past possessions",
+      icon: <IconArchive width={16} height={16} />,
+      badgeClass: "bg-wash text-ink-soft",
+    };
+  }
+  if (pathname === "/wishlist") {
+    return {
+      title: "Wishlist",
+      icon: <IconHeart width={16} height={16} />,
+      badgeClass: "bg-accent-soft text-accent",
+    };
+  }
+  if (pathname === "/share") {
+    return {
+      title: "Share",
+      icon: <IconSparkles width={16} height={16} />,
+      badgeClass: "bg-accent-soft text-accent",
+    };
+  }
+  if (pathname === "/account") {
+    return {
+      title: "Account options",
+      icon: <IconTag width={16} height={16} />,
+      badgeClass: "bg-wash text-ink-soft",
+    };
+  }
+  return {
+    title: "smpl.",
+    icon: null,
+    badgeClass: "bg-wash text-ink-soft",
+  };
 }
 
 export function TopNavbar({
@@ -52,18 +112,25 @@ export function TopNavbar({
   metrics,
 }: TopNavbarProps) {
   const pathname = usePathname();
-  const title = resolveViewTitle(pathname, possessiveName);
+  const { title, icon, badgeClass } = resolveViewMeta(pathname, possessiveName);
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-shell/90 backdrop-blur">
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
-        {/* Left: Mobile brand mark + View title */}
-        <div className="flex items-center gap-3 min-w-0">
+        {/* Left: Mobile brand mark + View icon & title */}
+        <div className="flex items-center gap-2.5 min-w-0">
           <Link href="/" className="flex items-center gap-2 shrink-0 lg:hidden">
             <span className="display flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-[17px] leading-none text-brand-fg">
               S
             </span>
           </Link>
+          {icon && (
+            <span
+              className={`hidden sm:flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${badgeClass}`}
+            >
+              {icon}
+            </span>
+          )}
           <h1 className="display truncate pb-0.5 text-lg leading-[1.2] tracking-[-0.02em] sm:text-xl lg:text-2xl text-ink">
             {title}
           </h1>

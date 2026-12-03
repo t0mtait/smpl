@@ -507,20 +507,10 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   const totalValue = items.reduce((sum, item) => sum + (item.currentValue ?? 0), 0);
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-5">
       <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-clay-soft text-clay">
-              <IconFlame width={15} height={15} />
-            </span>
-            <p className="eyebrow">Purgatory</p>
-          </div>
-          <h1 className="display mt-2 text-4xl leading-[1.1] sm:text-5xl">Staged for offloading</h1>
-        </div>
-
-        {/* Search & filters beside header */}
-        <div className="flex w-full flex-row items-center gap-2 sm:flex-wrap sm:items-end xl:w-auto xl:flex-1 xl:justify-end">
+        {/* Search & filters */}
+        <div className="flex w-full flex-row items-center gap-2 sm:flex-wrap sm:items-end xl:justify-between">
           <div className="min-w-0 flex-1 xl:max-w-[260px]">
             <label className="label hidden sm:block" htmlFor="purgatory-q">
               Search
