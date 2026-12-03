@@ -33,8 +33,8 @@ export function QuarterlyChangeChart({
   }
 
   const w = 640;
-  const h = 180;
-  const pad = { top: 22, right: 24, bottom: 28, left: 52 };
+  const h = 130;
+  const pad = { top: 14, right: 18, bottom: 22, left: 46 };
   const innerW = w - pad.left - pad.right;
   const innerH = h - pad.top - pad.bottom;
 
@@ -99,7 +99,7 @@ export function QuarterlyChangeChart({
   return (
     <div className="relative w-full overflow-hidden" onMouseLeave={() => setHoveredIdx(null)}>
       {/* Top Bar: Either Legend or Hovered Quarter Summary */}
-      <div className="mb-2.5 flex min-h-[22px] flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="mb-1.5 flex min-h-[20px] flex-wrap items-center justify-between gap-2 text-xs">
         {active ? (
           <div className="flex items-center gap-2">
             <span className="font-semibold text-ink">{active.quarter}:</span>
