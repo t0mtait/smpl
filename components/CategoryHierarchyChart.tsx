@@ -88,14 +88,14 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
 
   const totalSubs = sortedCats.reduce((sum, c) => sum + c.subcategories.length, 0);
 
-  // SVG dimensions
-  const W = 920;
+  // SVG dimensions sized to fill the dashboard tile
+  const W = 640;
   const padY = 10;
-  const H = Math.max(220, Math.min(315, totalSubs * 21 + sortedCats.length * 8 + padY * 2));
+  const H = Math.max(480, Math.min(680, totalSubs * 26 + sortedCats.length * 14 + padY * 2));
   const barW = 14;
-  const x0 = 14; // Root bar x
-  const x1 = 440; // Category bar x
-  const x2 = W - 14 - barW; // Subcategory bar x
+  const x0 = 10; // Root bar x
+  const x1 = 315; // Category bar x
+  const x2 = W - 10 - barW; // Subcategory bar x
 
   const catGap = sortedCats.length > 1 ? Math.min(10, Math.max(4, Math.floor(60 / sortedCats.length))) : 0;
   const subGap = 3;
@@ -250,7 +250,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
     : null;
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-1 flex-col gap-2 h-full">
       {/* Top control & inspection bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="min-h-[20px] flex items-center gap-2 text-muted">
@@ -327,10 +327,10 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
       </div>
 
       {/* Responsive Sankey SVG */}
-      <div className="w-full overflow-x-auto">
+      <div className="flex-1 min-h-0 w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full min-w-[640px] h-auto select-none"
+          className="w-full h-full min-w-[480px] select-none"
           role="img"
           aria-label="Hierarchical category and subcategory distribution Sankey chart"
           onMouseLeave={() => {

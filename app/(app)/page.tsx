@@ -37,7 +37,7 @@ export default async function DashboardPage() {
             View all →
           </Link>
         </div>
-        <div className="flex-1 flex flex-col justify-center">
+        <div className="flex-1 flex flex-col min-h-0">
           <CategoryHierarchyChart hierarchy={categoryHierarchy} currency={user.currency} />
         </div>
       </section>
