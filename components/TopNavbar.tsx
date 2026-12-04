@@ -238,10 +238,10 @@ export function TopNavbar({
             <CommandPaletteIconButton />
           </div>
 
-          {/* User PFP & Username */}
+          {/* User PFP & Username (mobile/tablet only; desktop shows in sidebar) */}
           <Link
             href="/account"
-            className="group flex items-center gap-2 rounded-xl py-1 px-1.5 transition-colors hover:bg-paper"
+            className="lg:hidden group flex items-center gap-2 rounded-xl py-1 px-1.5 transition-colors hover:bg-paper"
             title="Account options"
           >
             <UserAvatar name={accountName} email={email} avatarPath={avatarPath} size={32} />

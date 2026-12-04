@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function SignOutButton() {
+export function SignOutButton({ className }: { className?: string } = {}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -23,9 +23,12 @@ export function SignOutButton() {
       type="button"
       onClick={signOut}
       disabled={busy}
-      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink disabled:opacity-50"
+      className={
+        className ??
+        "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink disabled:opacity-50"
+      }
     >
-      <span className="text-muted">
+      <span className={className ? undefined : "text-muted"}>
         <svg
           width="17"
           height="17"

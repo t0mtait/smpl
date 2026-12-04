@@ -14,6 +14,7 @@ import {
   IconRecycle,
   IconSearch,
   IconSparkles,
+  IconTag,
   IconTrash,
   IconUndo,
 } from "@/components/icons";
@@ -48,6 +49,14 @@ export default function OffloadedClient({
   const [deletingItem, setDeletingItem] = useState<Item | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+
+  // Multi-select bulk actions
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
+  const [bulkCategory, setBulkCategory] = useState<string>("misc");
 
   // Inline cell editing state
   const [editingCell, setEditingCell] = useState<{ itemId: number; field: string } | null>(null);
@@ -254,6 +263,73 @@ export default function OffloadedClient({
   const safePage = Math.min(page, totalPages);
   const paginated = filtered.slice((safePage - 1) * 10, safePage * 10);
 
+  const toggleSelectOne = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllPage = () => {
+    const pageIds = paginated.map((i) => i.id);
+    const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        pageIds.forEach((id) => next.delete(id));
+      } else {
+        pageIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  const executeBulkAction = async (
+    action: "restore" | "delete" | "category",
+    extra: Record<string, unknown> = {}
+  ) => {
+    if (selectedIds.size === 0) return;
+    setBulkBusy(true);
+    setBulkError(null);
+    try {
+      const ids = Array.from(selectedIds);
+      const res = await fetch("/api/items/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, itemIds: ids, ...extra }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Bulk action failed");
+      }
+
+      if (action === "restore" || action === "delete") {
+        setItems((prev) => prev.filter((i) => !selectedIds.has(i.id)));
+      } else if (action === "category" && typeof extra.category === "string") {
+        setItems((prev) =>
+          prev.map((i) =>
+            selectedIds.has(i.id) ? { ...i, category: extra.category as string, subcategory: "" } : i
+          )
+        );
+      }
+
+      clearSelection();
+      setConfirmBulkDelete(false);
+      setShowBulkCategoryModal(false);
+      if (action === "restore") {
+        router.refresh();
+      }
+    } catch (err: unknown) {
+      setBulkError(err instanceof Error ? err.message : "Bulk action failed");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const soldItems = useMemo(
     () => items.filter((i) => i.status === "sold" && (saleAmounts[i.id] ?? 0) > 0),
     [items]
@@ -416,6 +492,21 @@ export default function OffloadedClient({
             <table className="w-full min-w-full sm:min-w-[960px] border-collapse text-left">
               <thead>
                 <tr className="h-11 border-b border-line text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                  <th
+                    scope="col"
+                    className="w-10 px-3 sm:px-4 py-2.5 align-middle text-center"
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label="Select all items on this page"
+                      checked={
+                        paginated.length > 0 &&
+                        paginated.every((i) => selectedIds.has(i.id))
+                      }
+                      onChange={toggleSelectAllPage}
+                      className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer"
+                    />
+                  </th>
                   <th scope="col" className="px-3 sm:px-4 py-2.5 align-middle">Item</th>
                   <th scope="col" className="hidden sm:table-cell px-4 py-2.5 align-middle">Brand</th>
                   <th scope="col" className="px-3 sm:px-4 py-2.5 align-middle">Category</th>
@@ -439,6 +530,18 @@ export default function OffloadedClient({
                       }}
                       className="h-[52px] sm:h-[54px] border-b border-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
                     >
+                      <td
+                        className="w-10 px-3 sm:px-4 py-2 sm:py-2.5 align-middle text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${item.name}`}
+                          checked={selectedIds.has(item.id)}
+                          onChange={() => toggleSelectOne(item.id)}
+                          className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer"
+                        />
+                      </td>
                       <th scope="row" className="px-3 sm:px-4 py-2 sm:py-2.5 align-middle text-left font-normal">
                         <button
                           type="button"
@@ -963,6 +1066,140 @@ export default function OffloadedClient({
           disposedCount: items.filter((i) => i.status === "disposed").length,
         }}
       />
+
+      {bulkError && (
+        <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">
+          {bulkError}
+        </div>
+      )}
+
+      {/* ---------------- Floating Bulk Action Bar ---------------- */}
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 sm:gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-2xl backdrop-blur-md animate-rise max-w-[95vw] overflow-x-auto ring-1 ring-black/5 dark:ring-white/10">
+          <div className="flex items-center gap-2 border-r border-line pr-3">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-brand-fg">
+              {selectedIds.size}
+            </span>
+            <span className="text-xs font-semibold text-ink whitespace-nowrap">
+              {selectedIds.size === 1 ? "item" : "items"} selected
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => executeBulkAction("restore")}
+              disabled={bulkBusy}
+              className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+              title="Restore selected items to inventory"
+            >
+              <IconUndo width={14} height={14} className="shrink-0" />
+              <span>Restore</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowBulkCategoryModal(true)}
+              disabled={bulkBusy}
+              className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+              title="Change category for selected items"
+            >
+              <IconTag width={14} height={14} className="shrink-0" />
+              <span>Category</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setConfirmBulkDelete(true)}
+              disabled={bulkBusy}
+              className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+              title="Delete selected items permanently"
+            >
+              <IconTrash width={14} height={14} className="shrink-0" />
+              <span>Delete</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="text-xs text-muted hover:text-ink px-2 py-1 ml-1 whitespace-nowrap transition-colors"
+              title="Deselect all"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirmBulkDelete}
+        title={`Delete ${selectedIds.size} item${selectedIds.size === 1 ? "" : "s"} permanently?`}
+        message={
+          <>
+            Are you sure you want to permanently delete <strong>{selectedIds.size}</strong> selected item
+            {selectedIds.size === 1 ? "" : "s"}? Their photos and histories will be permanently removed.
+          </>
+        }
+        confirmLabel="Delete selected"
+        busy={bulkBusy}
+        onConfirm={() => executeBulkAction("delete")}
+        onCancel={() => setConfirmBulkDelete(false)}
+      />
+
+      {showBulkCategoryModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => setShowBulkCategoryModal(false)}
+        >
+          <div
+            className="card w-full max-w-sm border border-line bg-card p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="display text-lg">Change Category</h3>
+            <p className="mt-1 text-xs text-muted">
+              Select a new category for the {selectedIds.size} selected item{selectedIds.size === 1 ? "" : "s"}.
+            </p>
+
+            <div className="mt-4">
+              <label className="label" htmlFor="bulk-cat-select">
+                New Category
+              </label>
+              <select
+                id="bulk-cat-select"
+                value={bulkCategory}
+                onChange={(e) => setBulkCategory(e.target.value)}
+                className="input text-sm"
+              >
+                {(userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES).map((c) => (
+                  <option key={c} value={c}>
+                    {formatCategory(c)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowBulkCategoryModal(false)}
+                className="btn border border-line text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => executeBulkAction("category", { category: bulkCategory })}
+                className="btn-primary text-xs"
+              >
+                {bulkBusy ? "Updating…" : "Apply Category"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

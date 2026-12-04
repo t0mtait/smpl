@@ -14,7 +14,7 @@ import {
   getItemStatusInfo,
   getYearStyle,
 } from "@/lib/format";
-import { CategoryTag, Pagination, QualityIcon, StatusTag } from "@/components/ui";
+import { CategoryTag, Pagination, QualityIcon } from "@/components/ui";
 import { IconBox, IconCopy, IconExport, IconFlame, IconPlus, IconSearch, IconSparkles, IconTag, IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ImportModal } from "@/components/ImportModal";
@@ -468,27 +468,23 @@ function InventoryInner() {
           {/* Filters: Usage, Category, Subcategory, Acquired */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:flex sm:items-end sm:gap-2.5">
             <div className="sm:w-32">
-              <label className="label hidden sm:block" htmlFor="status">
-                Usage
-              </label>
               <select
                 id="status"
+                aria-label="Usage"
                 className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
               >
-                <option value="all">All</option>
+                <option value="all">All usage</option>
                 <option value="heavy_use">Heavy</option>
                 <option value="occasional_use">Occasional</option>
                 <option value="rare_use">Rare</option>
               </select>
             </div>
             <div className="sm:w-36">
-              <label className="label hidden sm:block" htmlFor="category">
-                Category
-              </label>
               <select
                 id="category"
+                aria-label="Category"
                 className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
                 value={category}
                 onChange={(e) => {
@@ -496,7 +492,7 @@ function InventoryInner() {
                   setSubcategory("all");
                 }}
               >
-                <option value="all">All</option>
+                <option value="all">All categories</option>
                 {categories.map((c) => (
                   <option key={c} value={c}>
                     {formatCategory(c)}
@@ -506,16 +502,14 @@ function InventoryInner() {
             </div>
             {category !== "all" && (
               <div className="sm:w-36">
-                <label className="label hidden sm:block" htmlFor="subcategory">
-                  Subcategory
-                </label>
                 <select
                   id="subcategory"
+                  aria-label="Subcategory"
                   className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
                   value={subcategory}
                   onChange={(e) => setSubcategory(e.target.value)}
                 >
-                  <option value="all">All</option>
+                  <option value="all">All subcategories</option>
                   {subcategories.map((sub) => (
                     <option key={sub} value={sub}>
                       {sub}
@@ -525,16 +519,14 @@ function InventoryInner() {
               </div>
             )}
             <div className="sm:w-36">
-              <label className="label hidden sm:block" htmlFor="acquired-filter">
-                Acquired
-              </label>
               <select
                 id="acquired-filter"
+                aria-label="Acquired"
                 className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
                 value={acquired}
                 onChange={(e) => setAcquired(e.target.value)}
               >
-                <option value="all">All time</option>
+                <option value="all">All-time</option>
                 <option value="this_quarter">This quarter</option>
               </select>
             </div>
@@ -631,7 +623,7 @@ function InventoryInner() {
                 heading to sort by that column.
               </caption>
               <thead>
-                <tr className="h-11 border-b border-line text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                   <th
                     scope="col"
                     className="w-10 px-3 sm:px-4 py-2.5 align-middle text-center"
@@ -697,7 +689,7 @@ function InventoryInner() {
                           openEditModal(item);
                         }
                       }}
-                      className="h-[52px] sm:h-[54px] border-b border-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
+                      className="h-[52px] sm:h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
                     >
                       {/* Selection Checkbox */}
                       <td
@@ -764,7 +756,7 @@ function InventoryInner() {
 
                       {/* Category & Subcategory: consolidated, hidden on mobile */}
                       <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle">
-                        <div className="flex flex-col items-start gap-0.5">
+                        <div className="flex flex-col items-start gap-1">
                           {editingCell?.itemId === item.id && editingCell?.field === "category" ? (
                             <select
                               autoFocus
@@ -807,16 +799,21 @@ function InventoryInner() {
                               ))}
                             </select>
                           ) : (
-                            <span
+                            <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setEditingCell({ itemId: item.id, field: "subcategory" });
                               }}
-                              className="inline-block px-1 -mx-1 rounded hover:bg-wash cursor-pointer transition-colors text-[11px] text-muted"
+                              className={
+                                item.subcategory
+                                  ? "inline-flex items-center rounded-md border border-line bg-wash px-2 py-0.5 text-[11px] font-medium text-ink-soft hover:border-line-strong hover:text-ink cursor-pointer transition-colors"
+                                  : "inline-flex items-center rounded-md border border-dashed border-line px-2 py-0.5 text-[10px] font-medium text-muted/70 hover:border-line-strong hover:text-ink cursor-pointer transition-colors"
+                              }
                               title="Click to edit subcategory"
                             >
-                              {item.subcategory || <span className="text-muted/50">+ sub</span>}
-                            </span>
+                              {item.subcategory || "+ sub"}
+                            </button>
                           )}
                         </div>
                       </td>
@@ -846,15 +843,12 @@ function InventoryInner() {
                             title={item.quality ? `Quality: ${item.quality}` : "Click to edit quality"}
                           >
                             <QualityIcon quality={item.quality} />
-                            {item.quality ? (
-                              <span className="hidden sm:inline capitalize text-xs text-muted">({item.quality})</span>
-                            ) : null}
                           </span>
                         )}
                       </td>
 
                       {/* Usage: shown on mobile */}
-                      <td className="px-2.5 sm:px-4 py-2 sm:py-2.5 align-middle">
+                      <td className="px-2.5 sm:px-4 py-2 sm:py-2.5 align-middle text-center">
                         {editingCell?.itemId === item.id && editingCell?.field === "status" ? (
                           <select
                             autoFocus
@@ -876,16 +870,26 @@ function InventoryInner() {
                             <option value="rare">Rare</option>
                           </select>
                         ) : (
-                          <span
+                          <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               setEditingCell({ itemId: item.id, field: "status" });
                             }}
-                            className="inline-block cursor-pointer hover:opacity-80 transition-opacity"
-                            title="Click to edit usage"
+                            className="inline-flex items-center justify-center p-1.5 rounded-full hover:bg-wash cursor-pointer transition-colors"
+                            title={`${statusInfo.label} — Click to edit usage`}
+                            aria-label={statusInfo.label}
                           >
-                            <StatusTag status={statusInfo} />
-                          </span>
+                            <span
+                              className={`h-3 w-3 rounded-full ${
+                                statusInfo.key === "heavy_use"
+                                  ? "bg-emerald-500"
+                                  : statusInfo.key === "rare_use"
+                                  ? "bg-red-500"
+                                  : "bg-amber-400"
+                              }`}
+                            />
+                          </button>
                         )}
                       </td>
 
@@ -1034,7 +1038,7 @@ function InventoryInner() {
                             }}
                             title="Duplicate item"
                             disabled={duplicateBusy}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-wash hover:text-ink disabled:opacity-50"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-blue-700 dark:text-sky-400 transition-colors hover:bg-blue-50 dark:hover:bg-sky-950/50 disabled:opacity-50"
                           >
                             <IconCopy width={16} height={16} />
                             <span className="sr-only">Duplicate item</span>
@@ -1046,7 +1050,7 @@ function InventoryInner() {
                               moveToPurgatory(item.id);
                             }}
                             title="Move to Purgatory"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-clay-soft hover:text-clay"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-orange-700 dark:text-amber-400 transition-colors hover:bg-orange-50 dark:hover:bg-amber-950/50"
                           >
                             <IconFlame width={16} height={16} />
                             <span className="sr-only">Move to Purgatory</span>
@@ -1058,7 +1062,7 @@ function InventoryInner() {
                               setDeletingItem(item);
                             }}
                             title="Delete item permanently"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-danger-soft hover:text-danger"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-800 dark:text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-950/50"
                           >
                             <IconTrash width={16} height={16} />
                             <span className="sr-only">Delete item permanently</span>

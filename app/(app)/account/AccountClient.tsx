@@ -670,14 +670,17 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
               </button>
             )}
 
-            <button
-              type="submit"
-              className="btn-primary px-4 py-1.5 text-xs"
-              disabled={profileBusy}
-            >
-              <IconCheck width={14} height={14} />
-              {profileBusy ? "Saving…" : "Save changes"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <SignOutButton className="btn-secondary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 text-danger hover:bg-danger-soft hover:border-danger-line transition-colors" />
+              <button
+                type="submit"
+                className="btn-primary px-4 py-1.5 text-xs"
+                disabled={profileBusy}
+              >
+                <IconCheck width={14} height={14} />
+                {profileBusy ? "Saving…" : "Save changes"}
+              </button>
+            </div>
           </div>
         </form>
       </section>

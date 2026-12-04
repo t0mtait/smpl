@@ -111,13 +111,13 @@ export function formatQuarter(value: string | null | undefined): string {
   const trimmed = value.trim();
   if (!trimmed) return "—";
 
-  // Check for already in "QN YYYY"
+  // Check for "QN YYYY"
   const qy = /^Q([1-4])\s*(\d{4})$/i.exec(trimmed);
-  if (qy) return `Q${qy[1]} ${qy[2]}`;
+  if (qy) return `${qy[2]} Q${qy[1]}`;
 
-  // Check for "YYYY QN" or "YYYY-QN"
+  // Check for already in "YYYY QN" or "YYYY-QN"
   const yq = /^(\d{4})[-\s]*Q([1-4])$/i.exec(trimmed);
-  if (yq) return `Q${yq[2]} ${yq[1]}`;
+  if (yq) return `${yq[1]} Q${yq[2]}`;
 
   // Check for ISO date "YYYY-MM-DD" or "YYYY-MM"
   const iso = /^(\d{4})-(\d{2})(?:-\d{2})?/.exec(trimmed);
@@ -126,7 +126,7 @@ export function formatQuarter(value: string | null | undefined): string {
     const month = parseInt(iso[2], 10);
     if (month >= 1 && month <= 12) {
       const q = Math.ceil(month / 3);
-      return `Q${q} ${year}`;
+      return `${year} Q${q}`;
     }
   }
 

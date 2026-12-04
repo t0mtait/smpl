@@ -1,10 +1,10 @@
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { apiUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getDb, offloadItem, restoreItem } from "@/lib/db";
 import { scheduleAutoBackup } from "@/lib/backup";
 import { deleteFile } from "@/lib/storage";
-import { today } from "@/lib/dates";
+import { currentQuarter, today } from "@/lib/dates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -111,6 +111,33 @@ export async function POST(req: Request) {
            updated_at = datetime('now')
        WHERE owner_id = ? AND id IN (${targetPlaceholders})`
     ).run(priority, user.id, ...targetIds);
+
+    scheduleAutoBackup();
+    return NextResponse.json({ ok: true, count: targetIds.length });
+  }
+
+  if (action === "restore") {
+    for (const id of targetIds) {
+      restoreItem(user.id, id);
+    }
+
+    scheduleAutoBackup();
+    return NextResponse.json({ ok: true, count: targetIds.length });
+  }
+
+  if (action === "offload") {
+    const rawAmount =
+      body.amount !== undefined && body.amount !== null && body.amount !== ""
+        ? Number(body.amount)
+        : 0;
+    const amount = Number.isFinite(rawAmount) ? Math.max(0, rawAmount) : 0;
+    const dateStr =
+      typeof body.date === "string" && body.date.trim() ? body.date.trim() : currentQuarter();
+    const notes = typeof body.notes === "string" ? body.notes.trim() : "";
+
+    for (const id of targetIds) {
+      offloadItem(user.id, id, amount, dateStr, notes);
+    }
 
     scheduleAutoBackup();
     return NextResponse.json({ ok: true, count: targetIds.length });

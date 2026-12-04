@@ -3,8 +3,8 @@ import Link from "next/link";
 import { NavLinks } from "@/components/NavLinks";
 import { BottomNav } from "@/components/BottomNav";
 import { NavigationProvider } from "@/components/NavigationContext";
-import { SignOutButton } from "@/components/SignOutButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { UserAvatar } from "@/components/UserAvatar";
 import { CurrencySync } from "@/components/CurrencySync";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CommandPaletteTrigger } from "@/components/CommandPaletteTrigger";
@@ -15,7 +15,6 @@ import {
   IconFlame,
   IconHeart,
   IconHouse,
-  IconPencil,
   IconSparkles,
 } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
@@ -123,20 +122,29 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         )}
 
-        <div className="px-3 pb-2">
-          <a
-            href="mailto:mail@tomjt.com?subject=smpl.%20Feature%20Request"
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-muted transition-colors hover:bg-paper hover:text-ink"
-            title="Send a feature request or feedback"
-          >
-            <IconPencil width={14} height={14} className="shrink-0 text-muted" />
-            <span>Feature Request</span>
-          </a>
-        </div>
-
         <div className="border-t border-line p-3 space-y-1">
           <ThemeToggle />
-          <SignOutButton />
+          <Link
+            href="/account"
+            className="group flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors hover:bg-paper"
+            title="Account options"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <UserAvatar name={accountName} email={user.email} avatarPath={user.avatarPath} size={30} />
+              <span className="truncate text-sm font-medium text-ink group-hover:text-accent transition-colors">
+                {accountName}
+              </span>
+            </div>
+            {user.plan === "premium" ? (
+              <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent">
+                PRO
+              </span>
+            ) : (
+              <span className="shrink-0 rounded bg-wash px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider text-muted">
+                FREE
+              </span>
+            )}
+          </Link>
         </div>
       </aside>
 
