@@ -642,15 +642,22 @@ function InventoryInner() {
                   {SORT_COLUMNS.map((col) => {
                     const active = sort.key === col.key;
                     const isVisibleOnMobile = col.key === "name" || col.key === "quality" || col.key === "status";
-                    const isQuality = col.key === "quality";
+                    const isCompactIconCol = col.key === "quality" || col.key === "status";
+                    const isCategoryCol = col.key === "category";
                     return (
                       <th
                         key={col.key}
                         scope="col"
                         aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
-                        className={`whitespace-nowrap px-3 sm:px-4 py-2.5 align-middle text-[11px] font-semibold uppercase tracking-[0.12em] ${
+                        className={`whitespace-nowrap py-2.5 align-middle text-[11px] font-semibold uppercase tracking-[0.12em] ${
                           !isVisibleOnMobile ? "hidden sm:table-cell" : ""
-                        } ${isQuality ? "w-10 sm:w-auto px-1.5 sm:px-4" : ""} ${col.numeric ? "text-right" : "text-left"}`}
+                        } ${
+                          isCompactIconCol
+                            ? "w-14 sm:w-[70px] px-1.5 sm:px-2 text-center"
+                            : isCategoryCol
+                            ? "min-w-[210px] sm:min-w-[230px] px-3 sm:px-4"
+                            : "px-3 sm:px-4"
+                        } ${!isCompactIconCol ? (col.numeric ? "text-right" : "text-left") : ""}`}
                       >
                         <button
                           type="button"
@@ -754,72 +761,56 @@ function InventoryInner() {
                         )}
                       </td>
 
-                      {/* Category & Subcategory: consolidated, hidden on mobile */}
-                      <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle">
-                        <div className="flex flex-col items-start gap-1">
-                          {editingCell?.itemId === item.id && editingCell?.field === "category" ? (
-                            <select
-                              autoFocus
-                              defaultValue={item.category}
-                              onChange={(e) => saveInline(item.id, { category: e.target.value })}
-                              onBlur={() => setEditingCell(null)}
-                              className="input py-0.5 px-2 text-xs h-7"
-                            >
-                              {(userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES).map((c) => (
-                                <option key={c} value={c}>
-                                  {formatCategory(c)}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <span
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingCell({ itemId: item.id, field: "category" });
-                              }}
-                              className="inline-block cursor-pointer hover:opacity-80 transition-opacity"
-                              title="Click to edit category"
-                            >
-                              <CategoryTag category={item.category} />
-                            </span>
-                          )}
-                          {editingCell?.itemId === item.id && editingCell?.field === "subcategory" ? (
-                            <select
-                              autoFocus
-                              defaultValue={item.subcategory || ""}
-                              onChange={(e) => saveInline(item.id, { subcategory: e.target.value })}
-                              onBlur={() => setEditingCell(null)}
-                              className="input py-0.5 px-2 text-xs h-7 max-w-[140px]"
-                            >
-                              <option value="">None</option>
-                              {subOptions(item.category, item.subcategory).map((s) => (
-                                <option key={s} value={s}>
-                                  {s}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditingCell({ itemId: item.id, field: "subcategory" });
-                              }}
-                              className={
-                                item.subcategory
-                                  ? "inline-flex items-center rounded-md border border-line bg-wash px-2 py-0.5 text-[11px] font-medium text-ink-soft hover:border-line-strong hover:text-ink cursor-pointer transition-colors"
-                                  : "inline-flex items-center rounded-md border border-dashed border-line px-2 py-0.5 text-[10px] font-medium text-muted/70 hover:border-line-strong hover:text-ink cursor-pointer transition-colors"
-                              }
-                              title="Click to edit subcategory"
-                            >
-                              {item.subcategory || "+ sub"}
-                            </button>
-                          )}
-                        </div>
+                      {/* Category & Subcategory: single connected tag on one row, hidden on mobile */}
+                      <td className="hidden sm:table-cell min-w-[210px] sm:min-w-[230px] px-4 py-2 sm:py-2.5 align-middle whitespace-nowrap">
+                        {editingCell?.itemId === item.id && editingCell?.field === "category" ? (
+                          <select
+                            autoFocus
+                            defaultValue={item.category}
+                            onChange={(e) => saveInline(item.id, { category: e.target.value })}
+                            onBlur={() => setEditingCell(null)}
+                            className="input py-0.5 px-2 text-xs h-7"
+                          >
+                            {(userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES).map((c) => (
+                              <option key={c} value={c}>
+                                {formatCategory(c)}
+                              </option>
+                            ))}
+                          </select>
+                        ) : editingCell?.itemId === item.id && editingCell?.field === "subcategory" ? (
+                          <select
+                            autoFocus
+                            defaultValue={item.subcategory || ""}
+                            onChange={(e) => saveInline(item.id, { subcategory: e.target.value })}
+                            onBlur={() => setEditingCell(null)}
+                            className="input py-0.5 px-2 text-xs h-7 max-w-[160px]"
+                          >
+                            <option value="">None</option>
+                            {subOptions(item.category, item.subcategory).map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <CategoryTag
+                            category={item.category}
+                            subcategory={item.subcategory}
+                            showSubcategory
+                            onCategoryClick={(e) => {
+                              e.stopPropagation();
+                              setEditingCell({ itemId: item.id, field: "category" });
+                            }}
+                            onSubcategoryClick={(e) => {
+                              e.stopPropagation();
+                              setEditingCell({ itemId: item.id, field: "subcategory" });
+                            }}
+                          />
+                        )}
                       </td>
 
-                      {/* Quality: shown on mobile (icon only on mobile, reduced col width) */}
-                      <td className="px-1.5 sm:px-4 py-2 sm:py-2.5 align-middle text-[13px] text-ink-soft w-10 sm:w-auto">
+                      {/* Quality: shown on mobile, compact icon-only width */}
+                      <td className="w-14 sm:w-[70px] px-1.5 sm:px-2 py-2 sm:py-2.5 align-middle text-center text-[13px] text-ink-soft">
                         {editingCell?.itemId === item.id && editingCell?.field === "quality" ? (
                           <select
                             autoFocus
@@ -847,8 +838,8 @@ function InventoryInner() {
                         )}
                       </td>
 
-                      {/* Usage: shown on mobile */}
-                      <td className="px-2.5 sm:px-4 py-2 sm:py-2.5 align-middle text-center">
+                      {/* Usage: shown on mobile, compact icon-only width */}
+                      <td className="w-14 sm:w-[70px] px-1.5 sm:px-2 py-2 sm:py-2.5 align-middle text-center">
                         {editingCell?.itemId === item.id && editingCell?.field === "status" ? (
                           <select
                             autoFocus

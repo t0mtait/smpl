@@ -56,6 +56,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
   const { totalCount, totalValue, categories } = hierarchy;
 
   const [mode, setMode] = useState<MetricMode>("count");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [hoveredCat, setHoveredCat] = useState<string | null>(null);
   const [hoveredSub, setHoveredSub] = useState<string | null>(null);
 
@@ -242,18 +243,124 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
   });
 
   // Active inspection info for the top summary bar
+  const selectedCatIdx = selectedCategory
+    ? sortedCats.findIndex((c) => c.category === selectedCategory)
+    : -1;
+  const selectedCatData = selectedCatIdx >= 0 ? sortedCats[selectedCatIdx] : null;
+
+  // Build 2-level drilled-down layout when a category is selected
+  let drilledLayout: {
+    category: string;
+    label: string;
+    count: number;
+    value: number;
+    color: string;
+    href: string;
+    subs: SubLayout[];
+  } | null = null;
+
+  if (selectedCatData) {
+    const color = getColor(selectedCatIdx);
+    const catMetric = getCatMetric(selectedCatData);
+    const subsCount = selectedCatData.subcategories.length;
+    const drillGap = subsCount > 1 ? Math.min(12, Math.max(4, Math.floor(80 / subsCount))) : 0;
+    const availDrillH = H - padY * 2 - drillGap * Math.max(0, subsCount - 1);
+    const drillMinH = 10;
+    const rawHeights = selectedCatData.subcategories.map((s) =>
+      catMetric > 0 ? (getSubMetric(s) / catMetric) * availDrillH : availDrillH / Math.max(1, subsCount)
+    );
+    const clamped = rawHeights.map((h) => Math.max(drillMinH, h));
+    const clampedSum = clamped.reduce((s, h) => s + h, 0);
+    const drillScale = clampedSum > 0 ? availDrillH / clampedSum : 1;
+
+    let curLeftY = rootYTop;
+    let curRightY = padY;
+
+    const drilledSubs: SubLayout[] = selectedCatData.subcategories.map((sub, sIdx) => {
+      const sHeight = clamped[sIdx] * drillScale;
+      const sTop = curRightY;
+      const sBot = curRightY + sHeight;
+      curRightY = sBot + (sIdx < subsCount - 1 ? drillGap : 0);
+
+      const leftShareH =
+        catMetric > 0 ? (getSubMetric(sub) / catMetric) * rootH : rootH / Math.max(1, subsCount);
+      const cTop = curLeftY;
+      const cBot = curLeftY + leftShareH;
+      curLeftY = cBot;
+
+      const subPct = catMetric > 0 ? Math.round((getSubMetric(sub) / catMetric) * 100) : 0;
+      const subLabel = sub.subcategory || "No subcategory";
+      const href = sub.subcategory
+        ? `/items?category=${encodeURIComponent(selectedCatData.category)}&subcategory=${encodeURIComponent(
+            sub.subcategory
+          )}`
+        : `/items?category=${encodeURIComponent(selectedCatData.category)}`;
+
+      return {
+        key: `${selectedCatData.category}::${sub.subcategory}`,
+        subcategory: sub.subcategory,
+        label: subLabel,
+        count: sub.count,
+        value: sub.value,
+        pct: subPct,
+        yTop: sTop,
+        yBot: sBot,
+        catYTop: cTop,
+        catYBot: cBot,
+        color,
+        href,
+      };
+    });
+
+    drilledLayout = {
+      category: selectedCatData.category,
+      label: formatCategory(selectedCatData.category),
+      count: selectedCatData.count,
+      value: selectedCatData.value,
+      color,
+      href: `/items?category=${encodeURIComponent(selectedCatData.category)}`,
+      subs: drilledSubs,
+    };
+  }
+
   const activeSubObj = hoveredSub
-    ? catLayouts.flatMap((c) => c.subs.map((s) => ({ cat: c, sub: s }))).find((x) => x.sub.key === hoveredSub)
+    ? (drilledLayout
+        ? drilledLayout.subs.map((s) => ({ cat: drilledLayout!, sub: s }))
+        : catLayouts.flatMap((c) => c.subs.map((s) => ({ cat: c, sub: s })))
+      ).find((x) => x.sub.key === hoveredSub)
     : null;
   const activeCatObj = !activeSubObj && hoveredCat
-    ? catLayouts.find((c) => c.category === hoveredCat) ?? null
+    ? (drilledLayout && drilledLayout.category === hoveredCat
+        ? { ...drilledLayout, pct: 100 }
+        : catLayouts.find((c) => c.category === hoveredCat) ?? null)
     : null;
+
+  const handleDrillCategory = (category: string) => {
+    setSelectedCategory(category);
+    setHoveredCat(null);
+    setHoveredSub(null);
+  };
+
+  const handleResetDrill = () => {
+    setSelectedCategory(null);
+    setHoveredCat(null);
+    setHoveredSub(null);
+  };
 
   return (
     <div className="flex flex-1 flex-col gap-2 h-full">
       {/* Top control & inspection bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="min-h-[20px] flex items-center gap-2 text-muted">
+          {drilledLayout && (
+            <button
+              type="button"
+              onClick={handleResetDrill}
+              className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 text-[11px] font-medium text-ink hover:border-accent hover:text-accent transition-colors shrink-0"
+            >
+              ← All categories
+            </button>
+          )}
           {activeSubObj ? (
             <span className="flex flex-wrap items-center gap-1.5 text-ink">
               <span
@@ -288,9 +395,13 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
               </span>
               <span className="tabular text-muted">({activeCatObj.pct}%)</span>
             </span>
+          ) : drilledLayout ? (
+            <span className="text-[11px] text-muted">
+              Click <span className="font-medium text-ink">{drilledLayout.label}</span> to view all or a subcategory to filter
+            </span>
           ) : (
             <span className="text-[11px] text-muted">
-              Hover to inspect distribution · Click any node or flow to filter
+              Hover to inspect · Click a category to drill down or a subcategory to filter
             </span>
           )}
         </div>
@@ -338,196 +449,318 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
             setHoveredSub(null);
           }}
         >
-          {/* Level 0 -> Level 1 Ribbons (All items -> Categories) */}
-          {catLayouts.map((cat) => {
-            const isCatActive = hoveredCat === cat.category;
-            const isDimmed = hoveredCat !== null && !isCatActive;
-            return (
-              <path
-                key={`root-ribbon-${cat.category}`}
-                d={sankeyRibbon(
-                  x0 + barW,
-                  cat.rootYTop,
-                  cat.rootYBot,
-                  x1,
-                  cat.yTop,
-                  cat.yBot
-                )}
-                fill={cat.color}
-                fillOpacity={isCatActive ? 0.42 : isDimmed ? 0.1 : 0.24}
-                stroke={cat.color}
-                strokeOpacity={isCatActive ? 0.6 : 0.25}
-                strokeWidth="0.75"
-                className="cursor-pointer transition-all duration-150"
-                onMouseEnter={() => {
-                  setHoveredCat(cat.category);
-                  setHoveredSub(null);
-                }}
-                onClick={() => router.push(cat.href)}
-              />
-            );
-          })}
+          {drilledLayout ? (
+            <>
+              {/* Drilled-down view: Selected Category (left) -> Subcategories (right) */}
+              {drilledLayout.subs.map((sub) => {
+                const isSubActive = hoveredSub === sub.key;
+                const isCatActive = hoveredSub === null && hoveredCat === drilledLayout.category;
+                const isActive = isSubActive || isCatActive;
+                const isDimmed = (hoveredCat !== null || hoveredSub !== null) && !isActive;
 
-          {/* Level 1 -> Level 2 Ribbons (Categories -> Subcategories) */}
-          {catLayouts.map((cat) =>
-            cat.subs.map((sub) => {
-              const isSubActive = hoveredSub === sub.key;
-              const isCatOnlyActive = hoveredSub === null && hoveredCat === cat.category;
-              const isActive = isSubActive || isCatOnlyActive;
-              const isDimmed = (hoveredCat !== null || hoveredSub !== null) && !isActive;
-              return (
-                <path
-                  key={`sub-ribbon-${sub.key}`}
-                  d={sankeyRibbon(
-                    x1 + barW,
-                    sub.catYTop,
-                    sub.catYBot,
-                    x2,
-                    sub.yTop,
-                    sub.yBot
-                  )}
-                  fill={sub.color}
-                  fillOpacity={isActive ? 0.52 : isDimmed ? 0.1 : 0.32}
-                  stroke={sub.color}
-                  strokeOpacity={isActive ? 0.75 : 0.3}
-                  strokeWidth="0.75"
-                  className="cursor-pointer transition-all duration-150"
-                  onMouseEnter={() => {
-                    setHoveredCat(cat.category);
-                    setHoveredSub(sub.key);
-                  }}
-                  onClick={() => router.push(sub.href)}
-                />
-              );
-            })
-          )}
+                return (
+                  <path
+                    key={`drill-ribbon-${sub.key}`}
+                    d={sankeyRibbon(
+                      x0 + barW,
+                      sub.catYTop,
+                      sub.catYBot,
+                      x2,
+                      sub.yTop,
+                      sub.yBot
+                    )}
+                    fill={sub.color}
+                    fillOpacity={isActive ? 0.52 : isDimmed ? 0.1 : 0.32}
+                    stroke={sub.color}
+                    strokeOpacity={isActive ? 0.75 : 0.3}
+                    strokeWidth="0.75"
+                    className="cursor-pointer transition-all duration-150"
+                    onMouseEnter={() => {
+                      setHoveredCat(drilledLayout.category);
+                      setHoveredSub(sub.key);
+                    }}
+                    onClick={() => router.push(sub.href)}
+                  />
+                );
+              })}
 
-          {/* Column 0: Root Node Bar ("All items") */}
-          <g
-            className="cursor-pointer"
-            onClick={() => router.push("/items")}
-            onMouseEnter={() => {
-              setHoveredCat(null);
-              setHoveredSub(null);
-            }}
-          >
-            <rect
-              x={x0}
-              y={rootYTop}
-              width={barW}
-              height={rootH}
-              rx={3}
-              className="fill-ink/80 stroke-line-strong"
-              strokeWidth="1"
-            />
-            <text
-              x={x0 + barW + 10}
-              y={rootYTop + rootH / 2}
-              dominantBaseline="middle"
-              className="fill-ink text-[12px] font-semibold pointer-events-none"
-            >
-              All items · {totalCount} · {formatMoney(totalValue, currency)}
-            </text>
-          </g>
-
-          {/* Column 1: Category Node Bars & Labels */}
-          {catLayouts.map((cat) => {
-            const h = cat.yBot - cat.yTop;
-            const midY = cat.yTop + h / 2;
-            const isActive = hoveredCat === cat.category;
-            const isDimmed = hoveredCat !== null && !isActive;
-
-            return (
+              {/* Left Node Bar: Selected Category (clicking again redirects to /items?category=...) */}
               <g
-                key={`cat-node-${cat.category}`}
                 className="cursor-pointer"
+                onClick={() => router.push(drilledLayout.href)}
                 onMouseEnter={() => {
-                  setHoveredCat(cat.category);
+                  setHoveredCat(drilledLayout.category);
                   setHoveredSub(null);
                 }}
-                onClick={() => router.push(cat.href)}
               >
                 <rect
-                  x={x1}
-                  y={cat.yTop}
+                  x={x0}
+                  y={rootYTop}
                   width={barW}
-                  height={h}
-                  rx={2}
-                  fill={cat.color}
-                  fillOpacity={isDimmed ? 0.35 : 0.9}
-                  className="stroke-card transition-opacity duration-150"
+                  height={rootH}
+                  rx={3}
+                  fill={drilledLayout.color}
+                  fillOpacity={0.92}
+                  className="stroke-card"
                   strokeWidth="1"
                 />
-                {h >= 12 && (
-                  <text
-                    x={x1 - 8}
-                    y={midY}
-                    textAnchor="end"
-                    dominantBaseline="middle"
-                    className={`text-[11px] pointer-events-none transition-opacity duration-150 ${
-                      isActive ? "fill-ink font-semibold" : "fill-ink font-medium"
-                    }`}
-                    opacity={isDimmed ? 0.45 : 1}
-                  >
-                    {cat.label} · {cat.count} · {formatMoney(cat.value, currency)} ({cat.pct}%)
-                  </text>
-                )}
-              </g>
-            );
-          })}
-
-          {/* Column 2: Subcategory Node Bars & Labels */}
-          {catLayouts.map((cat) =>
-            cat.subs.map((sub) => {
-              const h = sub.yBot - sub.yTop;
-              const midY = sub.yTop + h / 2;
-              const isSubActive = hoveredSub === sub.key;
-              const isCatOnlyActive = hoveredSub === null && hoveredCat === cat.category;
-              const isActive = isSubActive || isCatOnlyActive;
-              const isDimmed = (hoveredCat !== null || hoveredSub !== null) && !isActive;
-
-              return (
-                <g
-                  key={`sub-node-${sub.key}`}
-                  className="cursor-pointer"
-                  onMouseEnter={() => {
-                    setHoveredCat(cat.category);
-                    setHoveredSub(sub.key);
-                  }}
-                  onClick={() => router.push(sub.href)}
+                <text
+                  x={x0 + barW + 10}
+                  y={rootYTop + rootH / 2}
+                  dominantBaseline="middle"
+                  className="fill-ink text-[12px] font-semibold pointer-events-none"
                 >
-                  <rect
-                    x={x2}
-                    y={sub.yTop}
-                    width={barW}
-                    height={h}
-                    rx={2}
-                    fill={sub.color}
-                    fillOpacity={isDimmed ? 0.35 : 0.9}
-                    className="stroke-card transition-opacity duration-150"
-                    strokeWidth="1"
+                  {drilledLayout.label} · {drilledLayout.count} ·{" "}
+                  {formatMoney(drilledLayout.value, currency)}
+                </text>
+              </g>
+
+              {/* Right Node Bars: Subcategories */}
+              {drilledLayout.subs.map((sub) => {
+                const h = sub.yBot - sub.yTop;
+                const midY = sub.yTop + h / 2;
+                const isSubActive = hoveredSub === sub.key;
+                const isCatActive = hoveredSub === null && hoveredCat === drilledLayout.category;
+                const isActive = isSubActive || isCatActive;
+                const isDimmed = (hoveredCat !== null || hoveredSub !== null) && !isActive;
+
+                return (
+                  <g
+                    key={`drill-sub-${sub.key}`}
+                    className="cursor-pointer"
+                    onMouseEnter={() => {
+                      setHoveredCat(drilledLayout.category);
+                      setHoveredSub(sub.key);
+                    }}
+                    onClick={() => router.push(sub.href)}
+                  >
+                    <rect
+                      x={x2}
+                      y={sub.yTop}
+                      width={barW}
+                      height={h}
+                      rx={2}
+                      fill={sub.color}
+                      fillOpacity={isDimmed ? 0.35 : 0.9}
+                      className="stroke-card transition-opacity duration-150"
+                      strokeWidth="1"
+                    />
+                    {h >= 11 && (
+                      <text
+                        x={x2 - 8}
+                        y={midY}
+                        textAnchor="end"
+                        dominantBaseline="middle"
+                        className={`text-[11px] pointer-events-none transition-opacity duration-150 ${
+                          isActive
+                            ? "fill-ink font-semibold"
+                            : sub.subcategory
+                            ? "fill-ink font-medium"
+                            : "fill-muted italic"
+                        }`}
+                        opacity={isDimmed ? 0.4 : 1}
+                      >
+                        {sub.label} · {sub.count} · {formatMoney(sub.value, currency)} ({sub.pct}%)
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </>
+          ) : (
+            <>
+              {/* Level 0 -> Level 1 Ribbons (All items -> Categories) */}
+              {catLayouts.map((cat) => {
+                const isCatActive = hoveredCat === cat.category;
+                const isDimmed = hoveredCat !== null && !isCatActive;
+                return (
+                  <path
+                    key={`root-ribbon-${cat.category}`}
+                    d={sankeyRibbon(
+                      x0 + barW,
+                      cat.rootYTop,
+                      cat.rootYBot,
+                      x1,
+                      cat.yTop,
+                      cat.yBot
+                    )}
+                    fill={cat.color}
+                    fillOpacity={isCatActive ? 0.42 : isDimmed ? 0.1 : 0.24}
+                    stroke={cat.color}
+                    strokeOpacity={isCatActive ? 0.6 : 0.25}
+                    strokeWidth="0.75"
+                    className="cursor-pointer transition-all duration-150"
+                    onMouseEnter={() => {
+                      setHoveredCat(cat.category);
+                      setHoveredSub(null);
+                    }}
+                    onClick={() => handleDrillCategory(cat.category)}
                   />
-                  {h >= 11 && (
-                    <text
-                      x={x2 - 8}
-                      y={midY}
-                      textAnchor="end"
-                      dominantBaseline="middle"
-                      className={`text-[10.5px] pointer-events-none transition-opacity duration-150 ${
-                        isActive
-                          ? "fill-ink font-semibold"
-                          : sub.subcategory
-                          ? "fill-ink font-medium"
-                          : "fill-muted italic"
-                      }`}
-                      opacity={isDimmed ? 0.4 : 1}
+                );
+              })}
+
+              {/* Level 1 -> Level 2 Ribbons (Categories -> Subcategories) */}
+              {catLayouts.map((cat) =>
+                cat.subs.map((sub) => {
+                  const isSubActive = hoveredSub === sub.key;
+                  const isCatOnlyActive = hoveredSub === null && hoveredCat === cat.category;
+                  const isActive = isSubActive || isCatOnlyActive;
+                  const isDimmed = (hoveredCat !== null || hoveredSub !== null) && !isActive;
+                  return (
+                    <path
+                      key={`sub-ribbon-${sub.key}`}
+                      d={sankeyRibbon(
+                        x1 + barW,
+                        sub.catYTop,
+                        sub.catYBot,
+                        x2,
+                        sub.yTop,
+                        sub.yBot
+                      )}
+                      fill={sub.color}
+                      fillOpacity={isActive ? 0.52 : isDimmed ? 0.1 : 0.32}
+                      stroke={sub.color}
+                      strokeOpacity={isActive ? 0.75 : 0.3}
+                      strokeWidth="0.75"
+                      className="cursor-pointer transition-all duration-150"
+                      onMouseEnter={() => {
+                        setHoveredCat(cat.category);
+                        setHoveredSub(sub.key);
+                      }}
+                      onClick={() => router.push(sub.href)}
+                    />
+                  );
+                })
+              )}
+
+              {/* Column 0: Root Node Bar ("All items") */}
+              <g
+                className="cursor-pointer"
+                onClick={() => router.push("/items")}
+                onMouseEnter={() => {
+                  setHoveredCat(null);
+                  setHoveredSub(null);
+                }}
+              >
+                <rect
+                  x={x0}
+                  y={rootYTop}
+                  width={barW}
+                  height={rootH}
+                  rx={3}
+                  className="fill-ink/80 stroke-line-strong"
+                  strokeWidth="1"
+                />
+                <text
+                  x={x0 + barW + 10}
+                  y={rootYTop + rootH / 2}
+                  dominantBaseline="middle"
+                  className="fill-ink text-[12px] font-semibold pointer-events-none"
+                >
+                  All items · {totalCount} · {formatMoney(totalValue, currency)}
+                </text>
+              </g>
+
+              {/* Column 1: Category Node Bars & Labels */}
+              {catLayouts.map((cat) => {
+                const h = cat.yBot - cat.yTop;
+                const midY = cat.yTop + h / 2;
+                const isActive = hoveredCat === cat.category;
+                const isDimmed = hoveredCat !== null && !isActive;
+
+                return (
+                  <g
+                    key={`cat-node-${cat.category}`}
+                    className="cursor-pointer"
+                    onMouseEnter={() => {
+                      setHoveredCat(cat.category);
+                      setHoveredSub(null);
+                    }}
+                    onClick={() => handleDrillCategory(cat.category)}
+                  >
+                    <rect
+                      x={x1}
+                      y={cat.yTop}
+                      width={barW}
+                      height={h}
+                      rx={2}
+                      fill={cat.color}
+                      fillOpacity={isDimmed ? 0.35 : 0.9}
+                      className="stroke-card transition-opacity duration-150"
+                      strokeWidth="1"
+                    />
+                    {h >= 12 && (
+                      <text
+                        x={x1 - 8}
+                        y={midY}
+                        textAnchor="end"
+                        dominantBaseline="middle"
+                        className={`text-[11px] pointer-events-none transition-opacity duration-150 ${
+                          isActive ? "fill-ink font-semibold" : "fill-ink font-medium"
+                        }`}
+                        opacity={isDimmed ? 0.45 : 1}
+                      >
+                        {cat.label} · {cat.count} · {formatMoney(cat.value, currency)} ({cat.pct}%)
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* Column 2: Subcategory Node Bars & Labels */}
+              {catLayouts.map((cat) =>
+                cat.subs.map((sub) => {
+                  const h = sub.yBot - sub.yTop;
+                  const midY = sub.yTop + h / 2;
+                  const isSubActive = hoveredSub === sub.key;
+                  const isCatOnlyActive = hoveredSub === null && hoveredCat === cat.category;
+                  const isActive = isSubActive || isCatOnlyActive;
+                  const isDimmed = (hoveredCat !== null || hoveredSub !== null) && !isActive;
+
+                  return (
+                    <g
+                      key={`sub-node-${sub.key}`}
+                      className="cursor-pointer"
+                      onMouseEnter={() => {
+                        setHoveredCat(cat.category);
+                        setHoveredSub(sub.key);
+                      }}
+                      onClick={() => router.push(sub.href)}
                     >
-                      {sub.label} · {sub.count} · {formatMoney(sub.value, currency)} ({sub.pct}%)
-                    </text>
-                  )}
-                </g>
-              );
-            })
+                      <rect
+                        x={x2}
+                        y={sub.yTop}
+                        width={barW}
+                        height={h}
+                        rx={2}
+                        fill={sub.color}
+                        fillOpacity={isDimmed ? 0.35 : 0.9}
+                        className="stroke-card transition-opacity duration-150"
+                        strokeWidth="1"
+                      />
+                      {h >= 11 && (
+                        <text
+                          x={x2 - 8}
+                          y={midY}
+                          textAnchor="end"
+                          dominantBaseline="middle"
+                          className={`text-[10.5px] pointer-events-none transition-opacity duration-150 ${
+                            isActive
+                              ? "fill-ink font-semibold"
+                              : sub.subcategory
+                              ? "fill-ink font-medium"
+                              : "fill-muted italic"
+                          }`}
+                          opacity={isDimmed ? 0.4 : 1}
+                        >
+                          {sub.label} · {sub.count} · {formatMoney(sub.value, currency)} ({sub.pct}%)
+                        </text>
+                      )}
+                    </g>
+                  );
+                })
+              )}
+            </>
           )}
         </svg>
       </div>

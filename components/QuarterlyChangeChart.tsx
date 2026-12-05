@@ -26,15 +26,15 @@ export function QuarterlyChangeChart({
 
   if (!data || data.length === 0) {
     return (
-      <div className="flex h-36 items-center justify-center text-sm text-muted">
+      <div className="flex flex-1 min-h-[96px] items-center justify-center text-sm text-muted">
         No quarterly trend data available yet.
       </div>
     );
   }
 
   const w = 640;
-  const h = 115;
-  const pad = { top: 12, right: 18, bottom: 20, left: 46 };
+  const h = 96;
+  const pad = { top: 10, right: 18, bottom: 18, left: 46 };
   const innerW = w - pad.left - pad.right;
   const innerH = h - pad.top - pad.bottom;
 
@@ -97,7 +97,7 @@ export function QuarterlyChangeChart({
   const active = hoveredIdx !== null ? data[hoveredIdx] : null;
 
   return (
-    <div className="relative w-full overflow-hidden" onMouseLeave={() => setHoveredIdx(null)}>
+    <div className="relative flex flex-1 flex-col justify-between w-full min-h-0 overflow-hidden" onMouseLeave={() => setHoveredIdx(null)}>
       {/* Top Bar: Either Hovered Quarter Summary or Legend */}
       <div className="mb-1 flex min-h-[18px] flex-wrap items-center justify-between gap-2 text-xs">
         {active && (
@@ -133,10 +133,10 @@ export function QuarterlyChangeChart({
         </div>
       </div>
 
-      <div className="relative">
+      <div className="relative flex-1 min-h-0 flex items-center">
         <svg
           viewBox={`0 0 ${w} ${h}`}
-          className="w-full cursor-crosshair select-none"
+          className="w-full h-full max-h-[120px] cursor-crosshair select-none"
           role="img"
           aria-label="Quarterly change in inventory value and items count"
           onMouseMove={handleMouseMove}

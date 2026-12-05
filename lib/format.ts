@@ -384,3 +384,24 @@ export function getCategoryStyle(category: string | null | undefined): string {
   }
   return CATEGORY_PALETTE[Math.abs(hash) % CATEGORY_PALETTE.length];
 }
+
+export function getSubcategoryStyle(
+  subcategory: string | null | undefined,
+  category: string | null | undefined
+): string {
+  if (!subcategory || !subcategory.trim()) {
+    return "bg-wash text-muted";
+  }
+  const catStyle = getCategoryStyle(category);
+  const key = subcategory.trim().toLowerCase();
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash << 5) - hash + key.charCodeAt(i);
+    hash |= 0;
+  }
+  let idx = Math.abs(hash) % CATEGORY_PALETTE.length;
+  if (CATEGORY_PALETTE[idx] === catStyle) {
+    idx = (idx + 1) % CATEGORY_PALETTE.length;
+  }
+  return CATEGORY_PALETTE[idx];
+}

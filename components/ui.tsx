@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { formatCategory, getCategoryStyle } from "@/lib/format";
+import { formatCategory, getCategoryStyle, getSubcategoryStyle } from "@/lib/format";
 
 /* ------------------------------------------------------------------
    Priority ring — a circular bar for the 0-100 wishlist priority.
@@ -515,17 +515,64 @@ export function StatusTag({
 
 export function CategoryTag({
   category,
+  subcategory,
+  showSubcategory = false,
+  onCategoryClick,
+  onSubcategoryClick,
   className = "",
 }: {
   category: string | null | undefined;
+  subcategory?: string | null;
+  showSubcategory?: boolean;
+  onCategoryClick?: (e: React.MouseEvent) => void;
+  onSubcategoryClick?: (e: React.MouseEvent) => void;
   className?: string;
 }) {
   const formatted = formatCategory(category);
   const style = getCategoryStyle(category);
+  const hasSub = Boolean(subcategory && subcategory.trim());
+
+  if (!hasSub && !showSubcategory) {
+    return (
+      <span className={`status-tag ${style} ${className}`} title={formatted}>
+        <span className="status-tag-eyelet" aria-hidden="true" />
+        <span>{formatted}</span>
+      </span>
+    );
+  }
+
+  const subText = hasSub ? subcategory!.trim() : "+ sub";
+  const subStyle = hasSub
+    ? getSubcategoryStyle(subcategory, category)
+    : "bg-wash text-muted/80";
+
   return (
-    <span className={`status-tag ${style} ${className}`} title={formatted}>
-      <span className="status-tag-eyelet" aria-hidden="true" />
-      <span>{formatted}</span>
+    <span
+      className={`status-tag !p-0 overflow-hidden ${className}`}
+      title={hasSub ? `${formatted} > ${subText}` : formatted}
+    >
+      <span
+        onClick={onCategoryClick}
+        className={`inline-flex items-center h-full pl-[11px] pr-1.5 ${style} ${
+          onCategoryClick ? "cursor-pointer hover:opacity-85 transition-opacity" : ""
+        }`}
+        title={onCategoryClick ? "Click to edit category" : formatted}
+      >
+        <span className="status-tag-eyelet" aria-hidden="true" />
+        <span>{formatted}</span>
+        <span className="ml-1 opacity-70" aria-hidden="true">
+          &gt;
+        </span>
+      </span>
+      <span
+        onClick={onSubcategoryClick}
+        className={`inline-flex items-center h-full pl-1.5 pr-2 ${subStyle} ${
+          onSubcategoryClick ? "cursor-pointer hover:opacity-85 transition-opacity" : ""
+        } ${!hasSub ? "font-normal italic" : ""}`}
+        title={onSubcategoryClick ? "Click to edit subcategory" : subText}
+      >
+        {subText}
+      </span>
     </span>
   );
 }

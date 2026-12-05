@@ -1,0 +1,205 @@
+"use client";
+
+import { useState } from "react";
+import { formatMoney } from "@/lib/format";
+
+function formatQuarterLabel(q: string): string {
+  const m = /^Q([1-4])\s*(?:20)?(\d{2})$/i.exec(q.trim());
+  if (m) {
+    return `Q${m[1]} '${m[2]}`;
+  }
+  return q;
+}
+
+export function PossessionsOverTimeChart({
+  data,
+  currency,
+}: {
+  data: {
+    quarter: string;
+    itemsCount: number;
+    totalValue: number;
+  }[];
+  currency: string;
+}) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  if (!data || data.length === 0 || data.every((d) => d.itemsCount === 0)) {
+    return (
+      <div className="flex flex-1 min-h-[96px] items-center justify-center text-sm text-muted">
+        No possession history yet.
+      </div>
+    );
+  }
+
+  const w = 640;
+  const h = 96;
+  const pad = { top: 10, right: 18, bottom: 18, left: 46 };
+  const innerW = w - pad.left - pad.right;
+  const innerH = h - pad.top - pad.bottom;
+
+  const maxCount = Math.max(...data.map((d) => d.itemsCount), 1);
+  const yMax = Math.ceil(maxCount / 5) * 5 || maxCount;
+
+  const x = (i: number) =>
+    pad.left + (data.length === 1 ? innerW / 2 : (i / (data.length - 1)) * innerW);
+  const y = (count: number) => pad.top + innerH - (count / yMax) * innerH;
+
+  const line = data
+    .map((d, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)} ${y(d.itemsCount).toFixed(1)}`)
+    .join(" ");
+  const area = `${line} L ${x(data.length - 1).toFixed(1)} ${(pad.top + innerH).toFixed(1)} L ${x(0).toFixed(1)} ${(
+    pad.top + innerH
+  ).toFixed(1)} Z`;
+
+  const ticks = [0, Math.round(yMax * 0.5), yMax];
+
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const svgX = (mouseX / rect.width) * w;
+    if (svgX < pad.left) {
+      setHoveredIdx(0);
+      return;
+    }
+    if (svgX > w - pad.right) {
+      setHoveredIdx(data.length - 1);
+      return;
+    }
+    const fraction = (svgX - pad.left) / innerW;
+    const idx = Math.min(data.length - 1, Math.max(0, Math.round(fraction * (data.length - 1))));
+    setHoveredIdx(idx);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<SVGSVGElement>) => {
+    if (!e.touches[0]) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const touchX = e.touches[0].clientX - rect.left;
+    const svgX = (touchX / rect.width) * w;
+    const fraction = Math.min(1, Math.max(0, (svgX - pad.left) / innerW));
+    const idx = Math.min(data.length - 1, Math.max(0, Math.round(fraction * (data.length - 1))));
+    setHoveredIdx(idx);
+  };
+
+  const active = hoveredIdx !== null ? data[hoveredIdx] : null;
+  const latest = data[data.length - 1];
+
+  return (
+    <div
+      className="relative flex flex-1 flex-col justify-between w-full min-h-0 overflow-hidden"
+      onMouseLeave={() => setHoveredIdx(null)}
+    >
+      {/* Top Bar */}
+      <div className="mb-1 flex min-h-[18px] flex-wrap items-center justify-between gap-2 text-xs">
+        {active ? (
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-ink">{active.quarter}:</span>
+            <span className="tabular font-medium text-accent">
+              {active.itemsCount} {active.itemsCount === 1 ? "item" : "items"}
+            </span>
+            <span className="text-line">•</span>
+            <span className="tabular text-muted">
+              {formatMoney(active.totalValue, currency)} value
+            </span>
+          </div>
+        ) : (
+          <span className="text-[11px] text-muted">
+            Latest: <span className="tabular font-medium text-ink">{latest.itemsCount} items</span> ·{" "}
+            <span className="tabular font-medium text-ink">{formatMoney(latest.totalValue, currency)}</span>
+          </span>
+        )}
+
+        <div className="ml-auto flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent" />
+          <span className="font-medium text-ink-soft">Total owned</span>
+        </div>
+      </div>
+
+      <div className="relative flex-1 min-h-0 flex items-center">
+        <svg
+          viewBox={`0 0 ${w} ${h}`}
+          className="w-full h-full max-h-[120px] cursor-crosshair select-none"
+          role="img"
+          aria-label="Possessions owned over time"
+          onMouseMove={handleMouseMove}
+          onTouchMove={handleTouchMove}
+          onTouchStart={handleTouchMove}
+        >
+          <defs>
+            <linearGradient id="possessionsOverTimeFill" x1="0" y1="0" x2="0" y2="1" className="text-accent">
+              <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+
+          {ticks.map((t, i) => (
+            <g key={i}>
+              <line
+                x1={pad.left}
+                x2={w - pad.right}
+                y1={y(t)}
+                y2={y(t)}
+                className="stroke-line"
+                strokeWidth="1"
+              />
+              <text
+                x={pad.left - 8}
+                y={y(t) + 4}
+                textAnchor="end"
+                fontSize="10"
+                className="tabular fill-chart-ink"
+              >
+                {t}
+              </text>
+            </g>
+          ))}
+
+          {hoveredIdx !== null && (
+            <line
+              x1={x(hoveredIdx)}
+              x2={x(hoveredIdx)}
+              y1={pad.top}
+              y2={h - pad.bottom}
+              className="stroke-ink/40 pointer-events-none"
+              strokeWidth="1.5"
+              strokeDasharray="3 3"
+            />
+          )}
+
+          <path d={area} fill="url(#possessionsOverTimeFill)" />
+          <path
+            d={line}
+            fill="none"
+            className="stroke-accent"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {data.map((d, i) => {
+            const isHovered = hoveredIdx === i;
+            return (
+              <g key={i}>
+                <circle
+                  cx={x(i)}
+                  cy={y(d.itemsCount)}
+                  r={isHovered ? "5.5" : "3.5"}
+                  className={`fill-card stroke-accent transition-all ${isHovered ? "stroke-[3px]" : "stroke-2"}`}
+                />
+                <text
+                  x={x(i)}
+                  y={h - 5}
+                  textAnchor="middle"
+                  fontSize="11"
+                  className={`tabular transition-colors ${isHovered ? "fill-ink font-semibold" : "fill-chart-ink"}`}
+                >
+                  {formatQuarterLabel(d.quarter)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+}

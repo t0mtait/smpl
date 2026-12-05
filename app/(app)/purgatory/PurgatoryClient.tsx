@@ -164,7 +164,7 @@ function DaysRing({ days }: { days: number | null }) {
   if (days === null) return <span>—</span>;
   const d = Math.max(0, days);
   const pct = Math.min(d / PURGATORY_LIMIT_DAYS, 1);
-  const r = 14;
+  const r = 18.5;
   const c = 2 * Math.PI * r;
   const full = d >= PURGATORY_LIMIT_DAYS;
   return (
@@ -172,21 +172,21 @@ function DaysRing({ days }: { days: number | null }) {
       className="inline-flex items-center justify-end"
       title={`${d} ${d === 1 ? "day" : "days"} in purgatory${full ? " — time to decide" : ` · ${PURGATORY_LIMIT_DAYS - d} to go`}`}
     >
-      <span className="relative inline-flex h-8 w-8 items-center justify-center">
-        <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden="true">
-          <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" className="stroke-line" />
+      <span className="relative inline-flex h-10 w-10 items-center justify-center">
+        <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90" aria-hidden="true">
+          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="3" className="stroke-line" />
           <circle
-            cx="18"
-            cy="18"
+            cx="22"
+            cy="22"
             r={r}
             fill="none"
-            strokeWidth="3.5"
+            strokeWidth="3"
             strokeLinecap="round"
             strokeDasharray={`${pct * c} ${c}`}
             className={full ? "stroke-clay" : "stroke-accent"}
           />
         </svg>
-        <span className={`tabular relative text-[11px] font-semibold ${full ? "text-clay" : "text-ink"}`}>
+        <span className={`tabular relative text-xs font-semibold ${full ? "text-clay" : "text-ink"}`}>
           {d}
         </span>
       </span>
@@ -903,10 +903,10 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
                       <DaysRing days={daysSinceDate(item.purgatoryDate)} />
                     </td>
                     <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="inline-flex items-center justify-end gap-1">
                         <button
                           type="button"
-                          className="btn-secondary px-2.5 py-1 text-[12px]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft disabled:opacity-50"
                           onClick={(e) => {
                             e.stopPropagation();
                             restore(item);
@@ -914,24 +914,25 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
                           disabled={busyId === item.id}
                           title="Restore back to inventory"
                         >
-                          <IconUndo width={13} height={13} />
-                          Restore
+                          <IconUndo width={16} height={16} />
+                          <span className="sr-only">Restore back to inventory</span>
                         </button>
                         <button
                           type="button"
-                          className="btn-clay px-2.5 py-1 text-[12px]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-clay transition-colors hover:bg-clay/15 disabled:opacity-50"
                           onClick={(e) => {
                             e.stopPropagation();
                             setOffloadingItem(item);
                           }}
                           disabled={busyId === item.id}
+                          title="Offload item"
                         >
-                          <IconCheck width={13} height={13} />
-                          Offload
+                          <IconCheck width={16} height={16} />
+                          <span className="sr-only">Offload item</span>
                         </button>
                         <button
                           type="button"
-                          className="btn border border-line text-muted hover:border-danger hover:bg-danger-soft hover:text-danger px-2 py-1 text-[12px]"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-800 dark:text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-950/50 disabled:opacity-50"
                           onClick={(e) => {
                             e.stopPropagation();
                             setDeletingItem(item);
@@ -939,7 +940,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
                           disabled={busyId === item.id}
                           title="Delete item permanently"
                         >
-                          <IconTrash width={13} height={13} />
+                          <IconTrash width={16} height={16} />
                           <span className="sr-only">Delete item permanently</span>
                         </button>
                       </div>

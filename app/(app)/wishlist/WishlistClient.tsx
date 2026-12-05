@@ -20,7 +20,7 @@ import {
   IconTrash,
 } from "@/components/icons";
 
-type WishlistSortKey = "name" | "priority" | "category" | "subcategory" | "price" | "url" | "waiting";
+type WishlistSortKey = "name" | "priority" | "category" | "price" | "url" | "waiting";
 type SortDirection = "asc" | "desc";
 
 interface WishlistSortState {
@@ -32,7 +32,6 @@ const WISHLIST_COLUMNS: { key: WishlistSortKey; label: string; numeric?: boolean
   { key: "name", label: "Item" },
   { key: "priority", label: "Priority" },
   { key: "category", label: "Category" },
-  { key: "subcategory", label: "Subcategory" },
   { key: "price", label: "Price", numeric: true },
   { key: "url", label: "Store Link" },
   { key: "waiting", label: "Cooldown", numeric: true },
@@ -55,7 +54,7 @@ function CooldownRing({ days, total }: { days: number; total: number }) {
   const d = Math.max(0, days);
   const pct = Math.min(d / total, 1);
   const pctLabel = Math.round(pct * 100);
-  const r = 14;
+  const r = 18.5;
   const c = 2 * Math.PI * r;
   const ready = d >= total;
 
@@ -64,21 +63,21 @@ function CooldownRing({ days, total }: { days: number; total: number }) {
       className="inline-flex items-center justify-end"
       title={`${d} ${d === 1 ? "day" : "days"} waiting${ready ? " — cooldown passed (ready to purchase)" : ` · ${total - d}d remaining of ${total}d`}`}
     >
-      <span className="relative inline-flex h-8 w-8 items-center justify-center">
-        <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden="true">
-          <circle cx="18" cy="18" r={r} fill="none" strokeWidth="3.5" className="stroke-line" />
+      <span className="relative inline-flex h-10 w-10 items-center justify-center">
+        <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90" aria-hidden="true">
+          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="3" className="stroke-line" />
           <circle
-            cx="18"
-            cy="18"
+            cx="22"
+            cy="22"
             r={r}
             fill="none"
-            strokeWidth="3.5"
+            strokeWidth="3"
             strokeLinecap="round"
             strokeDasharray={`${pct * c} ${c}`}
             className={ready ? "stroke-accent" : "stroke-accent/70"}
           />
         </svg>
-        <span className={`tabular relative text-[10px] font-semibold ${ready ? "text-accent" : "text-ink"}`}>
+        <span className={`tabular relative text-[11px] font-semibold ${ready ? "text-accent" : "text-ink"}`}>
           {pctLabel}%
         </span>
       </span>
@@ -320,9 +319,8 @@ export default function WishlistClient({
         return (a.priority - b.priority) * dir;
       }
       if (sort.key === "category") {
-        return a.category.localeCompare(b.category) * dir;
-      }
-      if (sort.key === "subcategory") {
+        const cmp = a.category.localeCompare(b.category);
+        if (cmp !== 0) return cmp * dir;
         return (a.subcategory || "").localeCompare(b.subcategory || "") * dir;
       }
       if (sort.key === "price") {
@@ -1127,6 +1125,7 @@ export default function WishlistClient({
                       col.key === "name" || col.key === "priority" || col.key === "waiting" || col.key === "url";
                     const isPriority = col.key === "priority";
                     const isUrl = col.key === "url";
+                    const isCategory = col.key === "category";
 
                     return (
                       <th
@@ -1141,9 +1140,9 @@ export default function WishlistClient({
                         }
                         className={`whitespace-nowrap px-3 sm:px-4 py-2.5 align-middle text-[11px] font-semibold uppercase tracking-[0.12em] ${
                           !isVisibleOnMobile ? "hidden sm:table-cell" : ""
-                        } ${isPriority ? "w-11 sm:w-auto px-1 sm:px-4" : ""} ${
+                        } ${isPriority ? "w-14 sm:w-auto px-1.5 sm:px-4" : ""} ${
                           isUrl ? "w-16 sm:w-auto px-1 sm:px-4" : ""
-                        } ${col.numeric ? "text-right" : "text-left"}`}
+                        } ${isCategory ? "min-w-[210px] sm:min-w-[230px]" : ""} ${col.numeric ? "text-right" : "text-left"}`}
                       >
                         <button
                           type="button"
@@ -1230,7 +1229,7 @@ export default function WishlistClient({
                       <td className="px-1 sm:px-4 py-2 sm:py-2.5 align-middle w-11 sm:w-auto">
                         {editingCell?.itemId === item.id && editingCell?.field === "priority" ? (
                           <div className="flex items-center gap-2">
-                            <PriorityRing priority={inlinePriority} size={28} stroke={3} />
+                            <PriorityRing priority={inlinePriority} size={40} stroke={3} />
                             <input
                               type="number"
                               min="0"
@@ -1264,13 +1263,13 @@ export default function WishlistClient({
                             className="inline-flex items-center gap-2 rounded-lg py-1 px-1.5 -mx-1.5 hover:bg-wash transition-colors group cursor-pointer"
                             title="Click to edit priority (0–100)"
                           >
-                            <PriorityRing priority={item.priority} size={28} stroke={3} />
+                            <PriorityRing priority={item.priority} size={40} stroke={3} />
                           </button>
                         )}
                       </td>
 
-                      {/* Category (click to edit field) */}
-                      <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle">
+                      {/* Category & Subcategory: single connected tag on one row, single-click editable */}
+                      <td className="hidden sm:table-cell min-w-[210px] sm:min-w-[230px] px-4 py-2 sm:py-2.5 align-middle whitespace-nowrap">
                         {editingCell?.itemId === item.id && editingCell?.field === "category" ? (
                           <select
                             autoFocus
@@ -1285,31 +1284,15 @@ export default function WishlistClient({
                               </option>
                             ))}
                           </select>
-                        ) : (
-                          <span
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingCell({ itemId: item.id, field: "category" });
-                            }}
-                            className="inline-block cursor-pointer hover:opacity-80 transition-opacity"
-                            title="Click to change category"
-                          >
-                            <CategoryTag category={item.category} />
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Subcategory (click to edit field) */}
-                      <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle text-[13px] text-muted">
-                        {editingCell?.itemId === item.id && editingCell?.field === "subcategory" ? (
+                        ) : editingCell?.itemId === item.id && editingCell?.field === "subcategory" ? (
                           <select
                             autoFocus
                             defaultValue={item.subcategory || ""}
                             onChange={(e) => saveInline(item.id, { subcategory: e.target.value })}
                             onBlur={() => setEditingCell(null)}
-                            className="input py-0.5 px-2 text-xs h-7"
+                            className="input py-0.5 px-2 text-xs h-7 max-w-[160px]"
                           >
-                            <option value="">—</option>
+                            <option value="">None</option>
                             {subOptions(item.category, item.subcategory).map((s) => (
                               <option key={s} value={s}>
                                 {s}
@@ -1317,16 +1300,19 @@ export default function WishlistClient({
                             ))}
                           </select>
                         ) : (
-                          <span
-                            onClick={(e) => {
+                          <CategoryTag
+                            category={item.category}
+                            subcategory={item.subcategory}
+                            showSubcategory
+                            onCategoryClick={(e) => {
+                              e.stopPropagation();
+                              setEditingCell({ itemId: item.id, field: "category" });
+                            }}
+                            onSubcategoryClick={(e) => {
                               e.stopPropagation();
                               setEditingCell({ itemId: item.id, field: "subcategory" });
                             }}
-                            className="inline-block py-1 px-1.5 -mx-1.5 rounded hover:bg-wash cursor-pointer transition-colors"
-                            title="Click to edit subcategory"
-                          >
-                            {item.subcategory || <span className="text-muted/60">—</span>}
-                          </span>
+                          />
                         )}
                       </td>
 
@@ -1474,20 +1460,20 @@ export default function WishlistClient({
                         )}
                       </td>
 
-                      {/* Actions: Edit icon removed, only Bought and Delete */}
+                      {/* Actions: icon-only matching /items */}
                       <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               openConvert(item);
                             }}
-                            className="btn bg-accent-soft text-accent hover:bg-accent hover:text-accent-fg border border-accent/20 px-2.5 py-1 text-xs font-semibold"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft"
                             title="I bought this: move to owned inventory"
                           >
-                            <IconCheck width={13} height={13} />
-                            Bought
+                            <IconCheck width={16} height={16} />
+                            <span className="sr-only">Mark as bought</span>
                           </button>
                           <button
                             type="button"
@@ -1495,10 +1481,11 @@ export default function WishlistClient({
                               e.stopPropagation();
                               handleDelete(item);
                             }}
-                            className="btn border border-line p-1.5 text-muted hover:text-clay hover:bg-clay-soft"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-800 dark:text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-950/50"
                             title="Remove from wishlist"
                           >
-                            <IconTrash width={13} height={13} />
+                            <IconTrash width={16} height={16} />
+                            <span className="sr-only">Remove from wishlist</span>
                           </button>
                         </div>
                       </td>
