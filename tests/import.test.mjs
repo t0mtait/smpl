@@ -14,6 +14,31 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { readFirstSheet, sheetNameOf } from "../scripts/xlsx.mjs";
+
+/* ------------------------------------------------------------------
+   Isolation. This suite creates real users and items. It used to
+   rely on scripts/run-tests.mjs setting SMPL_DATA_DIR, which meant
+   running it directly wrote to the repo's own data/ directory -- and
+   any environment where that pointed at a live database would get
+   fixture accounts. Set the data dir to a throwaway directory HERE,
+   before lib/db.ts is imported (it reads the env at import time), so
+   the suite is safe no matter how it is invoked.
+
+   An explicitly provided SMPL_DATA_DIR still wins, so the test runner
+   keeps control of the directory it hands out.
+   ------------------------------------------------------------------ */
+if (!process.env.SMPL_DATA_DIR && !process.env.DECLUTTER_DATA_DIR) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "smpl-import-"));
+  process.env.SMPL_DATA_DIR = tmp;
+  process.env.DECLUTTER_DATA_DIR = tmp;
+  process.on("exit", () => {
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {
+      /* best effort */
+    }
+  });
+}
 import { mapRows, categoryFor, quarterStart, quarterEnd, money, snapshotDate } from "../lib/stuffdb-map.ts";
 
 let passed = 0;

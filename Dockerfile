@@ -35,6 +35,8 @@ COPY --from=builder --chown=node:node /app/lib/schema.sql ./lib/schema.sql
 COPY --from=builder --chown=node:node /app/scripts/seed.mjs ./scripts/seed.mjs
 COPY --from=builder --chown=node:node /app/scripts/backup-db.mjs ./scripts/backup-db.mjs
 COPY --from=builder --chown=node:node /app/scripts/restore-db.mjs ./scripts/restore-db.mjs
+# Removes the test-fixture accounts the import suite used to leave behind.
+COPY --from=builder --chown=node:node /app/scripts/cleanup-fixture-users.mjs ./scripts/cleanup-fixture-users.mjs
 # The StuffDB importer ships with the app so a container can import a
 # workbook without reaching back to the host checkout. It loads the same
 # TypeScript modules the server uses, so those files ship alongside it.
