@@ -644,7 +644,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
         </div>
       ) : (
         <div className="card overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-full sm:min-w-[960px] border-collapse text-left">
               <thead>
                 <tr className="h-11 border-b border-line text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">

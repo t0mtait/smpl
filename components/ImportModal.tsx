@@ -245,7 +245,7 @@ export function ImportModal({ isOpen, onClose, onSuccess }: ImportModalProps) {
                   <span>Previewing first {Math.min(parsedRows.length, 5)} rows</span>
                 </div>
 
-                <div className="overflow-x-auto border border-line-soft rounded-lg text-xs max-h-48 overflow-y-auto">
+                <div className="relative overflow-x-auto border border-line-soft rounded-lg text-xs max-h-48 overflow-y-auto">
                   <table className="w-full text-left border-collapse">
                     <thead className="bg-wash border-b border-line-soft text-muted font-medium">
                       <tr>

@@ -225,6 +225,12 @@
 
   .card {
     @apply rounded-2xl border border-line bg-card;
+    /* A tile must never be wider than the column it sits in. Grid and
+       flex children default to min-width:auto, so a long name or a
+       nowrap badge would hold the tile open and push the whole page
+       sideways. min-width:0 lets it shrink; the content inside
+       truncates. */
+    min-width: 0;
     box-shadow:
       0 1px 2px rgb(var(--c-shadow) / 0.04),
       0 1px 1px rgb(var(--c-shadow) / 0.03);

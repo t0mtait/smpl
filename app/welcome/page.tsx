@@ -283,7 +283,7 @@ export default async function WelcomePage() {
               </p>
             </div>
 
-            <div className="mt-12 overflow-x-auto rounded-2xl border border-line bg-card p-1 shadow-sm">
+            <div className="relative mt-12 overflow-x-auto rounded-2xl border border-line bg-card p-1 shadow-sm">
               <table className="w-full min-w-[620px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">

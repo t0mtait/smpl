@@ -616,7 +616,7 @@ function InventoryInner() {
       {/* ---------------- Table ---------------- */}
       {sorted.length > 0 ? (
         <div className="card overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-full sm:min-w-[960px] border-collapse text-left">
               <caption className="sr-only">
                 Your inventory: {sorted.length} item{sorted.length === 1 ? "" : "s"}. Choose a column

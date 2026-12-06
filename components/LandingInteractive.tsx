@@ -181,7 +181,7 @@ export function InteractivePreviewWidget() {
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-line">
+            <div className="relative overflow-x-auto rounded-lg border border-line">
               <table className="w-full text-left text-xs">
                 <thead className="bg-wash/60 text-[10px] font-semibold uppercase tracking-wider text-muted border-b border-line">
                   <tr>

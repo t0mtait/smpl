@@ -28,13 +28,24 @@ interface WishlistSortState {
   direction: SortDirection;
 }
 
-const WISHLIST_COLUMNS: { key: WishlistSortKey; label: string; numeric?: boolean }[] = [
+const WISHLIST_COLUMNS: {
+  key: WishlistSortKey;
+  label: string;
+  /**
+   * Shown below sm:. The full label is wider than the column can be on a
+   * phone, and a table cell cannot be narrower than its header text, so
+   * "PRIORITY" and "COOLDOWN" alone pushed the table past the device
+   * width even with the Store Link column hidden.
+   */
+  short?: string;
+  numeric?: boolean;
+}[] = [
   { key: "name", label: "Item" },
-  { key: "priority", label: "Priority" },
+  { key: "priority", label: "Priority", short: "Pri" },
   { key: "category", label: "Category" },
   { key: "price", label: "Price", numeric: true },
   { key: "url", label: "Store Link" },
-  { key: "waiting", label: "Cooldown", numeric: true },
+  { key: "waiting", label: "Cooldown", short: "Cd", numeric: true },
 ];
 
 const COMMON_CATEGORIES = CATEGORIES;
@@ -1100,13 +1111,13 @@ export default function WishlistClient({
         </div>
       ) : (
         <div className="card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-full sm:min-w-[960px] border-collapse text-left">
+          <div className="relative overflow-x-auto">
+            <table className="w-full min-w-0 sm:min-w-[960px] border-collapse text-left">
               <thead>
                 <tr className="h-11 border-b border-line text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                   <th
                     scope="col"
-                    className="w-10 px-3 sm:px-4 py-2.5 align-middle text-center"
+                    className="w-8 px-1 sm:w-10 sm:px-4 py-2.5 align-middle text-center"
                   >
                     <input
                       type="checkbox"
@@ -1121,9 +1132,14 @@ export default function WishlistClient({
                   </th>
                   {WISHLIST_COLUMNS.map((col) => {
                     const active = sort.key === col.key;
+                    // The Store Link column is hidden below sm: the
+                    // remaining columns then fit the device width with no
+                    // horizontal scrolling. The same flag must be read by
+                    // the body cell, or the column counts drift apart.
                     const isVisibleOnMobile =
-                      col.key === "name" || col.key === "priority" || col.key === "waiting" || col.key === "url";
+                      col.key === "name" || col.key === "priority" || col.key === "waiting";
                     const isPriority = col.key === "priority";
+                    const isWaiting = col.key === "waiting";
                     const isUrl = col.key === "url";
                     const isCategory = col.key === "category";
 
@@ -1141,12 +1157,15 @@ export default function WishlistClient({
                         className={`whitespace-nowrap px-3 sm:px-4 py-2.5 align-middle text-[11px] font-semibold uppercase tracking-[0.12em] ${
                           !isVisibleOnMobile ? "hidden sm:table-cell" : ""
                         } ${isPriority ? "w-14 sm:w-auto px-1.5 sm:px-4" : ""} ${
+                          isWaiting ? "w-14 sm:w-auto px-1.5 sm:px-4" : ""
+                        } ${
                           isUrl ? "w-16 sm:w-auto px-1 sm:px-4" : ""
                         } ${isCategory ? "min-w-[210px] sm:min-w-[230px]" : ""} ${col.numeric ? "text-right" : "text-left"}`}
                       >
                         <button
                           type="button"
                           onClick={() => toggleSort(col.key)}
+                          title={col.label}
                           className={`inline-flex items-center gap-1.5 rounded transition-colors hover:text-ink ${
                             active ? "text-ink" : "text-muted"
                           }`}
@@ -1154,6 +1173,17 @@ export default function WishlistClient({
                           {col.key === "url" ? (
                             <>
                               <span className="hidden sm:inline">Store </span>Link
+                            </>
+                          ) : col.short ? (
+                            <>
+                              {/* Below sm: the short label is shown and the full
+                                  one is kept for screen readers only. From sm:
+                                  the full label is shown once. */}
+                              <span className="sm:hidden">
+                                <span aria-hidden="true">{col.short}</span>
+                                <span className="sr-only">{col.label}</span>
+                              </span>
+                              <span className="hidden sm:inline">{col.label}</span>
                             </>
                           ) : (
                             col.label
@@ -1192,7 +1222,7 @@ export default function WishlistClient({
                       className="h-[52px] sm:h-[54px] border-b border-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
                     >
                       <td
-                        className="w-10 px-3 sm:px-4 py-2 sm:py-2.5 align-middle text-center"
+                        className="w-8 px-1 sm:w-10 sm:px-4 py-2 sm:py-2.5 align-middle text-center"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <input
@@ -1212,13 +1242,13 @@ export default function WishlistClient({
                               e.stopPropagation();
                               openEdit(item);
                             }}
-                            className="text-left font-medium text-ink hover:text-accent transition-colors block cursor-pointer group truncate max-w-[180px] sm:max-w-[240px]"
+                            className="text-left font-medium text-ink hover:text-accent transition-colors block cursor-pointer group truncate max-w-[150px] sm:max-w-[240px]"
                             title="Click to edit item"
                           >
                             <span className="group-hover:underline underline-offset-2">{item.name}</span>
                           </button>
                           {item.notes && (
-                            <p className="text-[11px] text-muted truncate max-w-[180px] sm:max-w-[240px] font-normal" title={item.notes}>
+                            <p className="text-[11px] text-muted truncate max-w-[150px] sm:max-w-[240px] font-normal" title={item.notes}>
                               {item.notes}
                             </p>
                           )}
@@ -1357,7 +1387,7 @@ export default function WishlistClient({
                       </td>
 
                       {/* Store / Shopping Link (click to add/edit field) */}
-                      <td className="px-1 sm:px-4 py-2 sm:py-2.5 align-middle text-[13px] w-16 sm:w-auto">
+                      <td className="hidden sm:table-cell px-1 sm:px-4 py-2 sm:py-2.5 align-middle text-[13px] w-16 sm:w-auto">
                         {editingCell?.itemId === item.id && editingCell?.field === "url" ? (
                           <input
                             type="url"
