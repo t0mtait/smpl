@@ -2,33 +2,22 @@
 
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import type { User } from "@/lib/db";
 import { UserAvatar } from "@/components/UserAvatar";
-import { ThemeToggle } from "@/components/ThemeToggle";
 import { SignOutButton } from "@/components/SignOutButton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { compressImage, formatFileSize } from "@/lib/image-compression";
+import { compressImage } from "@/lib/image-compression";
 import {
-  IconArchive,
-  IconArrowLeft,
-  IconBox,
   IconCheck,
   IconCloud,
   IconEye,
   IconEyeOff,
   IconChevronDown,
-  IconChevronRight,
-  IconFlame,
-  IconHeart,
   IconLock,
   IconPlus,
-  
-  
   IconHierarchy,
   IconExport,
   IconSparkles,
-  IconTrash,
 } from "@/components/icons";
 import { formatCategory, getCategoryStyle, SUPPORTED_CURRENCIES, setClientCurrency } from "@/lib/format";
 
@@ -101,10 +90,8 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
-  const [passwordBusy, setPasswordBusy] = useState(false);
 
   const [profileMsg, setProfileMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [passwordMsg, setPasswordMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [avatarMsg, setAvatarMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const [subInterval, setSubInterval] = useState<"trial" | "monthly" | "yearly">(

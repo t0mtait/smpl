@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { getUserByShareToken, listItems } from "@/lib/db";
-import { getStats } from "@/lib/stats";
 import { buildShareSnapshot, formatShareMoney, formatShareNumber } from "@/lib/share";
 import { PublicShareCard } from "@/components/PublicShareCard";
 
@@ -28,7 +27,6 @@ export async function generateMetadata({
   if (!user) {
     return { title: "smpl." };
   }
-  const stats = getStats(user.id);
   const items = listItems(user.id);
   const purgatory = items.filter((i) => i.status === "purgatory").length;
   const s = { ...buildShareSnapshot(user.id), inPurgatory: purgatory };
@@ -63,7 +61,6 @@ export default async function PublicSharePage({
   const user = getUserByShareToken(token);
   if (!user) notFound();
 
-  const stats = getStats(user.id);
   const items = listItems(user.id);
   const purgatory = items.filter((i) => i.status === "purgatory").length;
   const s = { ...buildShareSnapshot(user.id), inPurgatory: purgatory };

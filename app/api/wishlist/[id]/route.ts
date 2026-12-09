@@ -2,16 +2,10 @@ import { NextResponse } from "next/server";
 import { deleteWishlistItem, getWishlistItem, parseWishlistPriority, trackEvent, updateWishlistItem } from "@/lib/db";
 import type { WishlistInput } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
+import { parseMoneyInput } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function money(v: unknown): number | null | undefined {
-  if (v === undefined) return undefined;
-  if (v === null || v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
 
 export async function GET(
   _req: Request,
@@ -63,7 +57,7 @@ export async function PATCH(
     patch.subcategory = typeof body.subcategory === "string" ? body.subcategory.trim() : "";
   }
   if (body.price !== undefined) {
-    patch.price = money(body.price);
+    patch.price = parseMoneyInput(body.price);
   }
   if (body.url !== undefined) {
     patch.url = typeof body.url === "string" ? body.url.trim() : "";

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Disposition, Item } from "@/lib/db";
-import { formatDate, formatMoney, getCurrencySymbol, STATUS_LABELS, STATUS_STYLES } from "@/lib/format";
+import { getCurrencySymbol, STATUS_LABELS, STATUS_STYLES } from "@/lib/format";
 import { StatusTag } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { handleFormQuickSave } from "@/lib/keyboard";

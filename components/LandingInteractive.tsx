@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  IconArchive,
   IconBox,
   IconCheck,
   IconChevronDown,
@@ -12,7 +11,6 @@ import {
   IconPlus,
   IconRecycle,
   IconSearch,
-  IconSparkles,
   IconUndo,
 } from "@/components/icons";
 
@@ -62,18 +60,6 @@ export function InteractivePreviewWidget() {
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
-  };
-
-  const cycleUsage = (id: number) => {
-    setItems((prev) =>
-      prev.map((it) => {
-        if (it.id !== id) return it;
-        const next: SampleItem["usage"] =
-          it.usage === "Heavy" ? "Occasional" : it.usage === "Occasional" ? "Rare" : "Heavy";
-        showToast(`Updated usage for ${it.name} to "${next}"`);
-        return { ...it, usage: next };
-      })
-    );
   };
 
   const stageToPurgatory = (id: number) => {

@@ -12,7 +12,6 @@
  *
  * Run with: npm test
  */
-import { DatabaseSync } from "node:sqlite";
 import { hashPassword, verifyPassword } from "../lib/password.ts";
 import * as db from "../lib/db.ts";
 

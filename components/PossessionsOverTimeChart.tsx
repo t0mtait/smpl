@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, getCurrencySymbol } from "@/lib/format";
 
 function formatQuarterLabel(q: string): string {
   const m = /^Q([1-4])\s*(?:20)?(\d{2})$/i.exec(q.trim());
@@ -11,9 +11,27 @@ function formatQuarterLabel(q: string): string {
   return q;
 }
 
+function niceValueMax(maxVal: number): number {
+  if (maxVal <= 0) return 100;
+  if (maxVal <= 100) return Math.ceil(maxVal / 25) * 25;
+  if (maxVal <= 1000) return Math.ceil(maxVal / 100) * 100;
+  if (maxVal <= 10000) return Math.ceil(maxVal / 500) * 500;
+  return Math.ceil(maxVal / 1000) * 1000;
+}
+
+function formatCompactMoneyTick(val: number, currency: string): string {
+  const sym = getCurrencySymbol(currency);
+  if (val >= 1000) {
+    const k = val / 1000;
+    return `${sym}${Number.isInteger(k) ? k : k.toFixed(1)}k`;
+  }
+  return `${sym}${Math.round(val)}`;
+}
+
 export function PossessionsOverTimeChart({
   data,
   currency,
+  metric = "count",
 }: {
   data: {
     quarter: string;
@@ -21,32 +39,36 @@ export function PossessionsOverTimeChart({
     totalValue: number;
   }[];
   currency: string;
+  metric?: "count" | "value";
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const isValue = metric === "value";
+  const getVal = (d: { itemsCount: number; totalValue: number }) =>
+    isValue ? d.totalValue : d.itemsCount;
 
-  if (!data || data.length === 0 || data.every((d) => d.itemsCount === 0)) {
+  if (!data || data.length === 0 || data.every((d) => getVal(d) === 0)) {
     return (
-      <div className="flex flex-1 min-h-[96px] items-center justify-center text-sm text-muted">
-        No possession history yet.
+      <div className="flex flex-1 min-h-[120px] items-center justify-center text-sm text-muted">
+        {isValue ? "No valuation history yet." : "No possession history yet."}
       </div>
     );
   }
 
   const w = 640;
-  const h = 96;
-  const pad = { top: 10, right: 18, bottom: 18, left: 46 };
+  const h = 132;
+  const pad = { top: 12, right: 18, bottom: 22, left: isValue ? 54 : 46 };
   const innerW = w - pad.left - pad.right;
   const innerH = h - pad.top - pad.bottom;
 
-  const maxCount = Math.max(...data.map((d) => d.itemsCount), 1);
-  const yMax = Math.ceil(maxCount / 5) * 5 || maxCount;
+  const maxVal = Math.max(...data.map(getVal), 1);
+  const yMax = isValue ? niceValueMax(maxVal) : Math.ceil(maxVal / 5) * 5 || maxVal;
 
   const x = (i: number) =>
     pad.left + (data.length === 1 ? innerW / 2 : (i / (data.length - 1)) * innerW);
-  const y = (count: number) => pad.top + innerH - (count / yMax) * innerH;
+  const y = (val: number) => pad.top + innerH - (val / yMax) * innerH;
 
   const line = data
-    .map((d, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)} ${y(d.itemsCount).toFixed(1)}`)
+    .map((d, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)} ${y(getVal(d)).toFixed(1)}`)
     .join(" ");
   const area = `${line} L ${x(data.length - 1).toFixed(1)} ${(pad.top + innerH).toFixed(1)} L ${x(0).toFixed(1)} ${(
     pad.top + innerH
@@ -83,6 +105,10 @@ export function PossessionsOverTimeChart({
 
   const active = hoveredIdx !== null ? data[hoveredIdx] : null;
   const latest = data[data.length - 1];
+  const gradientId = `possessionsOverTimeFill-${metric}`;
+  const textTone = isValue ? "text-clay" : "text-accent";
+  const bgTone = isValue ? "bg-clay" : "bg-accent";
+  const strokeTone = isValue ? "stroke-clay" : "stroke-accent";
 
   return (
     <div
@@ -94,39 +120,47 @@ export function PossessionsOverTimeChart({
         {active ? (
           <div className="flex items-center gap-2">
             <span className="font-semibold text-ink">{active.quarter}:</span>
-            <span className="tabular font-medium text-accent">
-              {active.itemsCount} {active.itemsCount === 1 ? "item" : "items"}
-            </span>
-            <span className="text-line">•</span>
-            <span className="tabular text-muted">
-              {formatMoney(active.totalValue, currency)} value
-            </span>
+            {isValue ? (
+              <span className={`tabular font-medium ${textTone}`}>
+                {formatMoney(active.totalValue, currency)}
+              </span>
+            ) : (
+              <span className={`tabular font-medium ${textTone}`}>
+                {active.itemsCount} {active.itemsCount === 1 ? "item" : "items"}
+              </span>
+            )}
           </div>
         ) : (
           <span className="text-[11px] text-muted">
-            Latest: <span className="tabular font-medium text-ink">{latest.itemsCount} items</span> ·{" "}
-            <span className="tabular font-medium text-ink">{formatMoney(latest.totalValue, currency)}</span>
+            Latest:{" "}
+            <span className="tabular font-medium text-ink">
+              {isValue
+                ? formatMoney(latest.totalValue, currency)
+                : `${latest.itemsCount} ${latest.itemsCount === 1 ? "item" : "items"}`}
+            </span>
           </span>
         )}
 
         <div className="ml-auto flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent" />
-          <span className="font-medium text-ink-soft">Total owned</span>
+          <span className={`inline-block h-2.5 w-2.5 rounded-full ${bgTone}`} />
+          <span className="font-medium text-ink-soft">
+            {isValue ? "Total value" : "Total owned"}
+          </span>
         </div>
       </div>
 
       <div className="relative flex-1 min-h-0 flex items-center">
         <svg
           viewBox={`0 0 ${w} ${h}`}
-          className="w-full h-full max-h-[120px] cursor-crosshair select-none"
+          className="w-full h-full max-h-[190px] cursor-crosshair select-none"
           role="img"
-          aria-label="Possessions owned over time"
+          aria-label={isValue ? "Quarterly total value" : "Quarterly possession count"}
           onMouseMove={handleMouseMove}
           onTouchMove={handleTouchMove}
           onTouchStart={handleTouchMove}
         >
           <defs>
-            <linearGradient id="possessionsOverTimeFill" x1="0" y1="0" x2="0" y2="1" className="text-accent">
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1" className={textTone}>
               <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
               <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
             </linearGradient>
@@ -149,7 +183,7 @@ export function PossessionsOverTimeChart({
                 fontSize="10"
                 className="tabular fill-chart-ink"
               >
-                {t}
+                {isValue ? formatCompactMoneyTick(t, currency) : t}
               </text>
             </g>
           ))}
@@ -166,11 +200,11 @@ export function PossessionsOverTimeChart({
             />
           )}
 
-          <path d={area} fill="url(#possessionsOverTimeFill)" />
+          <path d={area} fill={`url(#${gradientId})`} />
           <path
             d={line}
             fill="none"
-            className="stroke-accent"
+            className={strokeTone}
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -182,9 +216,9 @@ export function PossessionsOverTimeChart({
               <g key={i}>
                 <circle
                   cx={x(i)}
-                  cy={y(d.itemsCount)}
+                  cy={y(getVal(d))}
                   r={isHovered ? "5.5" : "3.5"}
-                  className={`fill-card stroke-accent transition-all ${isHovered ? "stroke-[3px]" : "stroke-2"}`}
+                  className={`fill-card ${strokeTone} transition-all ${isHovered ? "stroke-[3px]" : "stroke-2"}`}
                 />
                 <text
                   x={x(i)}

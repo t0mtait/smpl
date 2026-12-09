@@ -85,6 +85,8 @@ CREATE TABLE IF NOT EXISTS items (
   updated_at      TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE INDEX IF NOT EXISTS idx_items_owner        ON items(owner_id);
+CREATE INDEX IF NOT EXISTS idx_items_owner_status ON items(owner_id, status);
 CREATE INDEX IF NOT EXISTS idx_items_status   ON items(status);
 CREATE INDEX IF NOT EXISTS idx_items_category ON items(category);
 CREATE INDEX IF NOT EXISTS idx_items_name     ON items(name);

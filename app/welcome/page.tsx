@@ -12,7 +12,6 @@ import {
   IconHeart,
   IconRecycle,
   IconSearch,
-  IconSparkles,
 } from "@/components/icons";
 import GuestCooldown from "@/components/GuestCooldown";
 import LandingTracker from "@/components/LandingTracker";

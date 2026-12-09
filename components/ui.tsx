@@ -560,9 +560,6 @@ export function CategoryTag({
       >
         <span className="status-tag-eyelet" aria-hidden="true" />
         <span>{formatted}</span>
-        <span className="ml-1 opacity-70" aria-hidden="true">
-          &gt;
-        </span>
       </span>
       <span
         onClick={onSubcategoryClick}

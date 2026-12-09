@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR, createUser, createItem, getDb } from "../lib/db.ts";
+import { DATA_DIR, createUser, createItem } from "../lib/db.ts";
 import { performDatabaseBackup, getBackupStatus, scheduleAutoBackup } from "../lib/backup.ts";
 
 let passed = 0;

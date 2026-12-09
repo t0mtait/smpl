@@ -18,7 +18,7 @@
  *     produces the same order — no row shuffle between renders.
  */
 
-import type { Item, ItemStatus } from "./db.ts";
+import type { Item } from "./db.ts";
 import { daysSince } from "./scoring.ts";
 import { currentQuarter, quarterToOrder } from "./dates.ts";
 

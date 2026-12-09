@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
  * share the link with.
  */
 export async function GET(
-  req: Request,
+  _req: Request,
   { params }: { params: Promise<{ token: string }> }
 ) {
   const { token } = await params;

@@ -7,6 +7,9 @@ import { formatMoney, formatCategory, getCurrencySymbol, CATEGORIES } from "@/li
 import { daysSinceDate } from "@/lib/dates";
 import { shouldAutoSelectInput } from "@/lib/device";
 import { CategoryTag, Pagination, PriorityRing } from "@/components/ui";
+import { BulkActionBar } from "@/components/BulkActionBar";
+import { useUserCategories } from "@/components/useUserCategories";
+import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { handleFormQuickSave } from "@/lib/keyboard";
 import {
@@ -174,23 +177,10 @@ export default function WishlistClient({
   const [editingCell, setEditingCell] = useState<{ itemId: number; field: string } | null>(null);
   const [inlinePriority, setInlinePriority] = useState<number>(50);
   const [inlineCooldown, setInlineCooldown] = useState<string>("30");
-  const [userCategories, setUserCategories] = useState<{ category: string; subcategories: string[] }[]>([]);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const { userCategories, subOptions } = useUserCategories();
 
-  useEffect(() => {
-    fetch("/api/user/categories")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.categories?.length) {
-          setUserCategories(data.categories);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  const subOptions = (cat: string, current?: string) => {
-    const opts = userCategories.find((u) => u.category === cat)?.subcategories || [];
-    return current && !opts.includes(current) ? [current, ...opts] : opts;
-  };
+  useTableShortcuts(searchInputRef, () => setEditingCell(null));
 
   const categoryNames = useMemo(() => {
     const set = new Set((items ?? []).map((i) => i.category || "misc"));
@@ -447,18 +437,6 @@ export default function WishlistClient({
     });
   };
 
-  const stats = useMemo(() => {
-    const list = items ?? [];
-    const totalCount = list.length;
-    const totalEstCost = list.reduce((sum, item) => sum + (item.price ?? 0), 0);
-    const highPriorityCount = list.filter((i) => i.priority >= 70).length;
-    const matureCount = list.filter((i) => {
-      const days = daysSinceDate(i.createdAt.slice(0, 10));
-      return days !== null && days >= 30;
-    }).length;
-    return { totalCount, totalEstCost, highPriorityCount, matureCount };
-  }, [items]);
-
   // Submit new item
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -676,6 +654,7 @@ export default function WishlistClient({
                   className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
                 />
                 <input
+                  ref={searchInputRef}
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -1113,8 +1092,8 @@ export default function WishlistClient({
         <div className="card overflow-hidden">
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-0 sm:min-w-[960px] border-collapse text-left">
-              <thead>
-                <tr className="h-11 border-b border-line text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <thead className="sticky top-0 z-10 bg-card">
+                <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                   <th
                     scope="col"
                     className="w-8 px-1 sm:w-10 sm:px-4 py-2.5 align-middle text-center"
@@ -1209,7 +1188,6 @@ export default function WishlistClient({
               <tbody>
                 {paginatedItems.map((item) => {
                   const daysWaiting = daysSinceDate(item.createdAt.slice(0, 10)) ?? 0;
-                  const cooldownPassed = daysWaiting >= (item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS);
 
                   return (
                     <tr
@@ -1219,7 +1197,7 @@ export default function WishlistClient({
                           openEdit(item);
                         }
                       }}
-                      className="h-[52px] sm:h-[54px] border-b border-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
+                      className="h-[52px] sm:h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
                     >
                       <td
                         className="w-8 px-1 sm:w-10 sm:px-4 py-2 sm:py-2.5 align-middle text-center"
@@ -1701,25 +1679,56 @@ export default function WishlistClient({
               />
             </div>
 
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingItem(null)}
-                className="btn border border-line"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={editBusy}
-                className="btn-primary"
-                title="Save changes (⌘+Enter / Ctrl+Enter)"
-              >
-                {editBusy ? "Saving…" : "Save changes"}
-                <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
-                  ⌘↵
-                </kbd>
-              </button>
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-line-soft">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = editingItem;
+                    setEditingItem(null);
+                    setDeletingItem(target);
+                  }}
+                  className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                  title="Skip & remove"
+                >
+                  <IconTrash width={14} height={14} />
+                  Skip
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = editingItem;
+                    setEditingItem(null);
+                    setConvertingItem(target);
+                    setConvertPrice(target.price != null ? String(target.price) : "");
+                  }}
+                  className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 text-accent hover:bg-accent-soft flex-1 sm:flex-initial"
+                  title="Mark as bought and move to inventory"
+                >
+                  <IconCheck width={14} height={14} />
+                  Bought
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingItem(null)}
+                  className="btn border border-line flex-1 sm:flex-initial"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editBusy}
+                  className="btn-primary flex-1 sm:flex-initial"
+                  title="Save changes (⌘+Enter / Ctrl+Enter)"
+                >
+                  {editBusy ? "Saving…" : "Save changes"}
+                  <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
+                    ⌘↵
+                  </kbd>
+                </button>
+              </div>
             </div>
           </form>
         </div>
@@ -1812,62 +1821,40 @@ export default function WishlistClient({
       />
 
       {/* ---------------- Floating Bulk Action Bar ---------------- */}
-      {selectedIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 sm:gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-2xl backdrop-blur-md animate-rise max-w-[95vw] overflow-x-auto ring-1 ring-black/5 dark:ring-white/10">
-          <div className="flex items-center gap-2 border-r border-line pr-3">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-brand-fg">
-              {selectedIds.size}
-            </span>
-            <span className="text-xs font-semibold text-ink whitespace-nowrap">
-              {selectedIds.size === 1 ? "item" : "items"} selected
-            </span>
-          </div>
+      <BulkActionBar selectedCount={selectedIds.size} onClear={clearSelection}>
+        <button
+          type="button"
+          onClick={() => setConfirmBulkConvert(true)}
+          disabled={bulkBusy}
+          className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-accent hover:bg-accent-soft whitespace-nowrap"
+          title="Mark selected items as bought and move to inventory"
+        >
+          <IconCheck width={14} height={14} className="shrink-0" />
+          <span>Bought</span>
+        </button>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => setConfirmBulkConvert(true)}
-              disabled={bulkBusy}
-              className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-accent hover:bg-accent-soft whitespace-nowrap"
-              title="Mark selected items as bought and move to inventory"
-            >
-              <IconCheck width={14} height={14} className="shrink-0" />
-              <span>Bought</span>
-            </button>
+        <button
+          type="button"
+          onClick={() => setShowBulkCategoryModal(true)}
+          disabled={bulkBusy}
+          className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+          title="Change category for selected items"
+        >
+          <IconTag width={14} height={14} className="shrink-0" />
+          <span>Category</span>
+        </button>
 
-            <button
-              type="button"
-              onClick={() => setShowBulkCategoryModal(true)}
-              disabled={bulkBusy}
-              className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-              title="Change category for selected items"
-            >
-              <IconTag width={14} height={14} className="shrink-0" />
-              <span>Category</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setConfirmBulkDelete(true)}
-              disabled={bulkBusy}
-              className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-              title="Remove selected items from wishlist"
-            >
-              <IconTrash width={14} height={14} className="shrink-0" />
-              <span>Delete</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={clearSelection}
-              className="text-xs text-muted hover:text-ink px-2 py-1 ml-1 whitespace-nowrap transition-colors"
-              title="Deselect all"
-            >
-              Clear
-            </button>
-          </div>
-        </div>
-      )}
+        <button
+          type="button"
+          onClick={() => setConfirmBulkDelete(true)}
+          disabled={bulkBusy}
+          className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+          title="Remove selected items from wishlist"
+        >
+          <IconTrash width={14} height={14} className="shrink-0" />
+          <span>Delete</span>
+        </button>
+      </BulkActionBar>
 
       <ConfirmDialog
         open={confirmBulkDelete}

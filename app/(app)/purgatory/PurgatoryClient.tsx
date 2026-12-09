@@ -8,7 +8,10 @@ import { CATEGORIES, formatCategory, formatMoney, formatQuarter, getCurrencySymb
 import { currentQuarter, daysSinceDate } from "@/lib/dates";
 import { shouldAutoSelectInput } from "@/lib/device";
 import { CategoryTag, Pagination } from "@/components/ui";
-import { IconArrowLeft, IconBox, IconCheck,
+import { BulkActionBar } from "@/components/BulkActionBar";
+import { useUserCategories } from "@/components/useUserCategories";
+import { useTableShortcuts } from "@/components/useTableShortcuts";
+import { IconBox, IconCheck,
   IconSearch, IconFlame, IconTag, IconTrash, IconUndo } from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { handleFormQuickSave } from "@/lib/keyboard";
@@ -214,6 +217,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   const initialSortDir: SortDirection = rawSortDir === "asc" ? "asc" : "desc";
 
   const [items, setItems] = useState<Item[]>(initialItems);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const categories = useMemo(() => {
     const set = new Set(items.map((i) => i.category));
     return [...set].sort();
@@ -285,25 +289,9 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
     }
   }, [editingItem]);
 
-  const [userCategories, setUserCategories] = useState<{ category: string; subcategories: string[] }[]>([]);
+  const { userCategories, subOptions } = useUserCategories();
 
-  useEffect(() => {
-    fetch("/api/user/categories")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.categories) setUserCategories(data.categories);
-      })
-      .catch(() => {});
-  }, []);
-
-  const subOptions = (cat: string, currentSub?: string) => {
-    const found = userCategories.find((u) => u.category === cat);
-    const list = found ? found.subcategories : [];
-    if (currentSub && !list.includes(currentSub)) {
-      return [currentSub, ...list];
-    }
-    return list;
-  };
+  useTableShortcuts(searchInputRef, () => setEditingCell(null));
 
   useEffect(() => {
     if (!editingItem) return;
@@ -580,7 +568,6 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
     setOffloadingItem(null);
   };
 
-  const totalValue = items.reduce((sum, item) => sum + (item.currentValue ?? 0), 0);
 
   return (
     <div className="space-y-5">
@@ -596,6 +583,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
                 <IconSearch width={15} height={15} />
               </span>
               <input
+                ref={searchInputRef}
                 id="purgatory-q"
                 className="input pl-9 text-xs sm:text-sm py-1.5 sm:py-2"
                 placeholder="Search purgatory…"
@@ -626,6 +614,20 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
         </div>
       </header>
 
+      {saveError && (
+        <div className="card border-danger-line bg-danger-soft p-4 text-sm text-danger flex items-center justify-between gap-3">
+          <span>{saveError}</span>
+          <button
+            type="button"
+            onClick={() => setSaveError(null)}
+            className="text-xs font-semibold hover:underline shrink-0"
+            aria-label="Dismiss error"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Items list */}
       {items.length === 0 ? (
         <div className="card">
@@ -646,8 +648,8 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
         <div className="card overflow-hidden">
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-full sm:min-w-[960px] border-collapse text-left">
-              <thead>
-                <tr className="h-11 border-b border-line text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <thead className="sticky top-0 z-10 bg-card">
+                <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                   <th
                     scope="col"
                     className="w-10 px-3 sm:px-4 py-2.5 align-middle text-center"
@@ -760,7 +762,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
                         openEditModal(item);
                       }
                     }}
-                    className="h-[52px] sm:h-[54px] border-b border-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
+                    className="h-[52px] sm:h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
                   >
                     <td
                       className="w-10 px-3 sm:px-4 py-2 sm:py-2.5 align-middle text-center"
@@ -811,7 +813,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
                         </span>
                       )}
                     </td>
-                    <td className="px-3 sm:px-4 py-2 sm:py-2.5 align-middle">
+                    <td className="px-3 sm:px-4 py-2 sm:py-2.5 align-middle whitespace-nowrap">
                       {isEditing(item.id, "category") ? (
                         <select
                           autoFocus
@@ -826,17 +828,35 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
                             </option>
                           ))}
                         </select>
+                      ) : isEditing(item.id, "subcategory") ? (
+                        <select
+                          autoFocus
+                          defaultValue={item.subcategory || ""}
+                          onChange={(e) => saveInline(item.id, { subcategory: e.target.value })}
+                          onBlur={() => setEditingCell(null)}
+                          className="input py-0.5 px-2 text-xs h-7 max-w-[160px]"
+                        >
+                          <option value="">None</option>
+                          {subOptions(item.category, item.subcategory).map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
                       ) : (
-                        <span
-                          onClick={(e) => {
+                        <CategoryTag
+                          category={item.category}
+                          subcategory={item.subcategory}
+                          showSubcategory
+                          onCategoryClick={(e) => {
                             e.stopPropagation();
                             setEditingCell({ itemId: item.id, field: "category" });
                           }}
-                          className={cellBtn}
-                          title="Click to edit category"
-                        >
-                          <CategoryTag category={item.category} />
-                        </span>
+                          onSubcategoryClick={(e) => {
+                            e.stopPropagation();
+                            setEditingCell({ itemId: item.id, field: "subcategory" });
+                          }}
+                        />
                       )}
                     </td>
                     <td className="hidden sm:table-cell tabular px-4 py-2 sm:py-2.5 align-middle text-right text-[13px] font-medium text-ink">
@@ -1191,14 +1211,44 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
             </div>
 
             <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 mt-1 border-t border-line-soft">
-              <button
-                type="button"
-                onClick={() => setDeletingItem(editingItem)}
-                className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
-              >
-                <IconTrash width={14} height={14} />
-                Delete item
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeletingItem(editingItem)}
+                  className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                >
+                  <IconTrash width={14} height={14} />
+                  Delete item
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const target = editingItem;
+                    setEditingItem(null);
+                    await restore(target);
+                  }}
+                  disabled={editBusy}
+                  className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                  title="Restore to inventory"
+                >
+                  <IconUndo width={14} height={14} />
+                  Restore
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = editingItem;
+                    setEditingItem(null);
+                    setOffloadingItem(target);
+                  }}
+                  disabled={editBusy}
+                  className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 text-clay hover:bg-clay-soft flex-1 sm:flex-initial"
+                  title="Offload item"
+                >
+                  <IconCheck width={14} height={14} />
+                  Offload
+                </button>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1243,73 +1293,51 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
       />
 
       {/* ---------------- Floating Bulk Action Bar ---------------- */}
-      {selectedIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 sm:gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-2xl backdrop-blur-md animate-rise max-w-[95vw] overflow-x-auto ring-1 ring-black/5 dark:ring-white/10">
-          <div className="flex items-center gap-2 border-r border-line pr-3">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-brand-fg">
-              {selectedIds.size}
-            </span>
-            <span className="text-xs font-semibold text-ink whitespace-nowrap">
-              {selectedIds.size === 1 ? "item" : "items"} selected
-            </span>
-          </div>
+      <BulkActionBar selectedCount={selectedIds.size} onClear={clearSelection}>
+        <button
+          type="button"
+          onClick={() => executeBulkAction("restore")}
+          disabled={bulkBusy}
+          className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+          title="Restore selected items to inventory"
+        >
+          <IconUndo width={14} height={14} className="shrink-0" />
+          <span>Restore</span>
+        </button>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => executeBulkAction("restore")}
-              disabled={bulkBusy}
-              className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-              title="Restore selected items to inventory"
-            >
-              <IconUndo width={14} height={14} className="shrink-0" />
-              <span>Restore</span>
-            </button>
+        <button
+          type="button"
+          onClick={() => setConfirmBulkOffload(true)}
+          disabled={bulkBusy}
+          className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-clay hover:bg-clay-soft whitespace-nowrap"
+          title="Offload selected items"
+        >
+          <IconCheck width={14} height={14} className="shrink-0" />
+          <span>Offload</span>
+        </button>
 
-            <button
-              type="button"
-              onClick={() => setConfirmBulkOffload(true)}
-              disabled={bulkBusy}
-              className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-clay hover:bg-clay-soft whitespace-nowrap"
-              title="Offload selected items"
-            >
-              <IconCheck width={14} height={14} className="shrink-0" />
-              <span>Offload</span>
-            </button>
+        <button
+          type="button"
+          onClick={() => setShowBulkCategoryModal(true)}
+          disabled={bulkBusy}
+          className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+          title="Change category for selected items"
+        >
+          <IconTag width={14} height={14} className="shrink-0" />
+          <span>Category</span>
+        </button>
 
-            <button
-              type="button"
-              onClick={() => setShowBulkCategoryModal(true)}
-              disabled={bulkBusy}
-              className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-              title="Change category for selected items"
-            >
-              <IconTag width={14} height={14} className="shrink-0" />
-              <span>Category</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setConfirmBulkDelete(true)}
-              disabled={bulkBusy}
-              className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-              title="Delete selected items permanently"
-            >
-              <IconTrash width={14} height={14} className="shrink-0" />
-              <span>Delete</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={clearSelection}
-              className="text-xs text-muted hover:text-ink px-2 py-1 ml-1 whitespace-nowrap transition-colors"
-              title="Deselect all"
-            >
-              Clear
-            </button>
-          </div>
-        </div>
-      )}
+        <button
+          type="button"
+          onClick={() => setConfirmBulkDelete(true)}
+          disabled={bulkBusy}
+          className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+          title="Delete selected items permanently"
+        >
+          <IconTrash width={14} height={14} className="shrink-0" />
+          <span>Delete</span>
+        </button>
+      </BulkActionBar>
 
       <ConfirmDialog
         open={confirmBulkDelete}

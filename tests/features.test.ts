@@ -5,7 +5,6 @@ import {
   createUser,
   createItem,
   getItem,
-  listItems,
   getDb,
   createWishlistItem,
   recordAvoidedWishlistItem,

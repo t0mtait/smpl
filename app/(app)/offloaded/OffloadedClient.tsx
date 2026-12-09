@@ -8,10 +8,11 @@ import { quarterToOrder } from "@/lib/dates";
 import { CATEGORIES, formatCategory, formatMoney, formatQuarter, getCurrencySymbol, getItemStatusInfo, getYearStyle } from "@/lib/format";
 import { shouldAutoSelectInput } from "@/lib/device";
 import { CategoryTag, Pagination, StatusTag } from "@/components/ui";
+import { BulkActionBar } from "@/components/BulkActionBar";
+import { useUserCategories } from "@/components/useUserCategories";
+import { useTableShortcuts } from "@/components/useTableShortcuts";
 import {
   IconBox,
-  IconCash,
-  IconRecycle,
   IconSearch,
   IconSparkles,
   IconTag,
@@ -60,9 +61,28 @@ export default function OffloadedClient({
 
   // Inline cell editing state
   const [editingCell, setEditingCell] = useState<{ itemId: number; field: string } | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  type OffloadedSortKey = "name" | "brand" | "category" | "status" | "return" | "acquired" | "offloaded";
+  const [sort, setSort] = useState<{ key: OffloadedSortKey; direction: "asc" | "desc" }>({
+    key: "offloaded",
+    direction: "desc",
+  });
+
+  const toggleSort = (key: OffloadedSortKey) => {
+    setSort((curr) =>
+      curr.key === key
+        ? { key, direction: curr.direction === "asc" ? "desc" : "asc" }
+        : { key, direction: key === "return" || key === "acquired" || key === "offloaded" ? "desc" : "asc" }
+    );
+  };
+
+  useTableShortcuts(searchInputRef, () => setEditingCell(null));
 
   const saveInline = async (id: number, patch: Record<string, unknown>) => {
     setEditingCell(null);
+    setSaveError(null);
     try {
       const res = await fetch(`/api/items/${id}`, {
         method: "PATCH",
@@ -74,9 +94,11 @@ export default function OffloadedClient({
         setItems((prev) =>
           prev.map((it) => (it.id === id ? { ...it, ...data.item } : it))
         );
+      } else {
+        setSaveError("Failed to save changes.");
       }
     } catch {
-      // non-fatal
+      setSaveError("Network error while saving.");
     }
   };
 
@@ -109,25 +131,7 @@ export default function OffloadedClient({
     }
   }, [editingItem]);
 
-  const [userCategories, setUserCategories] = useState<{ category: string; subcategories: string[] }[]>([]);
-
-  useEffect(() => {
-    fetch("/api/user/categories")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.categories) setUserCategories(data.categories);
-      })
-      .catch(() => {});
-  }, []);
-
-  const subOptions = (cat: string, currentSub?: string) => {
-    const found = userCategories.find((u) => u.category === cat);
-    const list = found ? found.subcategories : [];
-    if (currentSub && !list.includes(currentSub)) {
-      return [currentSub, ...list];
-    }
-    return list;
-  };
+  const { userCategories, subOptions } = useUserCategories();
 
   useEffect(() => {
     if (!editingItem) return;
@@ -255,13 +259,44 @@ export default function OffloadedClient({
     });
   }, [items, query, statusFilter, categoryFilter, quarterFilter, curQuarterOrder, disposalDates]);
 
+  const sorted = useMemo(() => {
+    const dir = sort.direction === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      switch (sort.key) {
+        case "name":
+          return a.name.localeCompare(b.name) * dir;
+        case "brand":
+          return (a.brand || "").localeCompare(b.brand || "") * dir;
+        case "category":
+          return a.category.localeCompare(b.category) * dir;
+        case "status":
+          return a.status.localeCompare(b.status) * dir;
+        case "return": {
+          const av = a.status === "sold" ? (saleAmounts[a.id] ?? -1) : -1;
+          const bv = b.status === "sold" ? (saleAmounts[b.id] ?? -1) : -1;
+          return (av - bv) * dir;
+        }
+        case "acquired": {
+          const ao = quarterToOrder(a.purchaseDate) ?? -1;
+          const bo = quarterToOrder(b.purchaseDate) ?? -1;
+          return (ao - bo) * dir;
+        }
+        case "offloaded": {
+          const ao = quarterToOrder(a.offloadedDate) ?? quarterToOrder(disposalDates[a.id]) ?? -1;
+          const bo = quarterToOrder(b.offloadedDate) ?? quarterToOrder(disposalDates[b.id]) ?? -1;
+          return (ao - bo) * dir;
+        }
+      }
+    });
+  }, [filtered, sort, saleAmounts, disposalDates]);
+
   useEffect(() => {
     setPage(1);
   }, [query, statusFilter, categoryFilter, quarterFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / 10));
+  const totalPages = Math.max(1, Math.ceil(sorted.length / 10));
   const safePage = Math.min(page, totalPages);
-  const paginated = filtered.slice((safePage - 1) * 10, safePage * 10);
+  const paginated = sorted.slice((safePage - 1) * 10, safePage * 10);
 
   const toggleSelectOne = (id: number) => {
     setSelectedIds((prev) => {
@@ -338,7 +373,6 @@ export default function OffloadedClient({
     () => soldItems.reduce((sum, i) => sum + (saleAmounts[i.id] ?? 0), 0),
     [soldItems, saleAmounts]
   );
-  const noReturnCount = items.length - soldItems.length;
 
   const restore = async (item: Item) => {
     setBusyId(item.id);
@@ -367,6 +401,7 @@ export default function OffloadedClient({
                 <IconSearch width={15} height={15} />
               </span>
               <input
+                ref={searchInputRef}
                 id="offload-q"
                 className="input pl-9 text-xs sm:text-sm py-1.5 sm:py-2"
                 placeholder="Search offloaded items…"
@@ -469,6 +504,20 @@ export default function OffloadedClient({
         </div>
       )}
 
+      {saveError && (
+        <div className="card border-danger-line bg-danger-soft p-4 text-sm text-danger flex items-center justify-between gap-3">
+          <span>{saveError}</span>
+          <button
+            type="button"
+            onClick={() => setSaveError(null)}
+            className="text-xs font-semibold hover:underline shrink-0"
+            aria-label="Dismiss error"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Items table */}
       {filtered.length === 0 ? (
         <div className="card">
@@ -490,8 +539,8 @@ export default function OffloadedClient({
         <div className="card overflow-hidden">
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-full sm:min-w-[960px] border-collapse text-left">
-              <thead>
-                <tr className="h-11 border-b border-line text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <thead className="sticky top-0 z-10 bg-card">
+                <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                   <th
                     scope="col"
                     className="w-10 px-3 sm:px-4 py-2.5 align-middle text-center"
@@ -507,13 +556,43 @@ export default function OffloadedClient({
                       className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer"
                     />
                   </th>
-                  <th scope="col" className="px-3 sm:px-4 py-2.5 align-middle">Item</th>
-                  <th scope="col" className="hidden sm:table-cell px-4 py-2.5 align-middle">Brand</th>
-                  <th scope="col" className="px-3 sm:px-4 py-2.5 align-middle">Category</th>
-                  <th scope="col" className="hidden sm:table-cell px-4 py-2.5 align-middle">Status</th>
-                  <th scope="col" className="px-3 sm:px-4 py-2.5 align-middle text-right">Return</th>
-                  <th scope="col" className="hidden sm:table-cell px-4 py-2.5 align-middle text-right">Acquired</th>
-                  <th scope="col" className="hidden sm:table-cell px-4 py-2.5 align-middle text-right">Offloaded</th>
+                  {(
+                    [
+                      { key: "name", label: "Item", cls: "px-3 sm:px-4 text-left" },
+                      { key: "brand", label: "Brand", cls: "hidden sm:table-cell px-4 text-left" },
+                      { key: "category", label: "Category", cls: "px-3 sm:px-4 text-left" },
+                      { key: "status", label: "Status", cls: "hidden sm:table-cell px-4 text-left" },
+                      { key: "return", label: "Return", cls: "px-3 sm:px-4 text-right" },
+                      { key: "acquired", label: "Acquired", cls: "hidden sm:table-cell px-4 text-right" },
+                      { key: "offloaded", label: "Offloaded", cls: "hidden sm:table-cell px-4 text-right" },
+                    ] as const
+                  ).map((col) => {
+                    const active = sort.key === col.key;
+                    return (
+                      <th
+                        key={col.key}
+                        scope="col"
+                        aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
+                        className={`whitespace-nowrap py-2.5 align-middle ${col.cls}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => toggleSort(col.key)}
+                          className={`inline-flex items-center gap-1.5 rounded transition-colors hover:text-ink ${
+                            active ? "text-ink" : "text-muted"
+                          }`}
+                        >
+                          {col.label}
+                          <span
+                            aria-hidden="true"
+                            className={`text-[9px] leading-none ${active ? "opacity-100" : "opacity-0"}`}
+                          >
+                            {sort.direction === "asc" ? "▲" : "▼"}
+                          </span>
+                        </button>
+                      </th>
+                    );
+                  })}
                   <th scope="col" className="hidden sm:table-cell px-4 py-2.5 align-middle text-right">Actions</th>
                 </tr>
               </thead>
@@ -528,7 +607,7 @@ export default function OffloadedClient({
                           openEditModal(item);
                         }
                       }}
-                      className="h-[52px] sm:h-[54px] border-b border-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
+                      className="h-[52px] sm:h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
                     >
                       <td
                         className="w-10 px-3 sm:px-4 py-2 sm:py-2.5 align-middle text-center"
@@ -587,8 +666,8 @@ export default function OffloadedClient({
                         )}
                       </td>
 
-                      {/* Category: inline editable */}
-                      <td className="px-3 sm:px-4 py-2 sm:py-2.5 align-middle">
+                      {/* Category & Subcategory: inline editable */}
+                      <td className="px-3 sm:px-4 py-2 sm:py-2.5 align-middle whitespace-nowrap">
                         {editingCell?.itemId === item.id && editingCell?.field === "category" ? (
                           <select
                             autoFocus
@@ -603,17 +682,35 @@ export default function OffloadedClient({
                               </option>
                             ))}
                           </select>
+                        ) : editingCell?.itemId === item.id && editingCell?.field === "subcategory" ? (
+                          <select
+                            autoFocus
+                            defaultValue={item.subcategory || ""}
+                            onChange={(e) => saveInline(item.id, { subcategory: e.target.value })}
+                            onBlur={() => setEditingCell(null)}
+                            className="input py-0.5 px-2 text-xs h-7 max-w-[160px]"
+                          >
+                            <option value="">None</option>
+                            {subOptions(item.category, item.subcategory).map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
                         ) : (
-                          <span
-                            onClick={(e) => {
+                          <CategoryTag
+                            category={item.category}
+                            subcategory={item.subcategory}
+                            showSubcategory
+                            onCategoryClick={(e) => {
                               e.stopPropagation();
                               setEditingCell({ itemId: item.id, field: "category" });
                             }}
-                            className="inline-block cursor-pointer hover:opacity-80 transition-opacity"
-                            title="Click to edit category"
-                          >
-                            <CategoryTag category={item.category} />
-                          </span>
+                            onSubcategoryClick={(e) => {
+                              e.stopPropagation();
+                              setEditingCell({ itemId: item.id, field: "subcategory" });
+                            }}
+                          />
                         )}
                       </td>
 
@@ -1003,14 +1100,30 @@ export default function OffloadedClient({
             </div>
 
             <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 mt-1 border-t border-line-soft">
-              <button
-                type="button"
-                onClick={() => setDeletingItem(editingItem)}
-                className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
-              >
-                <IconTrash width={14} height={14} />
-                Delete item
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeletingItem(editingItem)}
+                  className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                >
+                  <IconTrash width={14} height={14} />
+                  Delete item
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const target = editingItem;
+                    setEditingItem(null);
+                    await restore(target);
+                  }}
+                  disabled={editBusy || busyId === editingItem.id}
+                  className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                  title="Restore to inventory"
+                >
+                  <IconUndo width={14} height={14} />
+                  Restore
+                </button>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1074,62 +1187,40 @@ export default function OffloadedClient({
       )}
 
       {/* ---------------- Floating Bulk Action Bar ---------------- */}
-      {selectedIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 sm:gap-3 rounded-2xl border border-line bg-card/95 px-4 py-3 shadow-2xl backdrop-blur-md animate-rise max-w-[95vw] overflow-x-auto ring-1 ring-black/5 dark:ring-white/10">
-          <div className="flex items-center gap-2 border-r border-line pr-3">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-bold text-brand-fg">
-              {selectedIds.size}
-            </span>
-            <span className="text-xs font-semibold text-ink whitespace-nowrap">
-              {selectedIds.size === 1 ? "item" : "items"} selected
-            </span>
-          </div>
+      <BulkActionBar selectedCount={selectedIds.size} onClear={clearSelection}>
+        <button
+          type="button"
+          onClick={() => executeBulkAction("restore")}
+          disabled={bulkBusy}
+          className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+          title="Restore selected items to inventory"
+        >
+          <IconUndo width={14} height={14} className="shrink-0" />
+          <span>Restore</span>
+        </button>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => executeBulkAction("restore")}
-              disabled={bulkBusy}
-              className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-              title="Restore selected items to inventory"
-            >
-              <IconUndo width={14} height={14} className="shrink-0" />
-              <span>Restore</span>
-            </button>
+        <button
+          type="button"
+          onClick={() => setShowBulkCategoryModal(true)}
+          disabled={bulkBusy}
+          className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+          title="Change category for selected items"
+        >
+          <IconTag width={14} height={14} className="shrink-0" />
+          <span>Category</span>
+        </button>
 
-            <button
-              type="button"
-              onClick={() => setShowBulkCategoryModal(true)}
-              disabled={bulkBusy}
-              className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-              title="Change category for selected items"
-            >
-              <IconTag width={14} height={14} className="shrink-0" />
-              <span>Category</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setConfirmBulkDelete(true)}
-              disabled={bulkBusy}
-              className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-              title="Delete selected items permanently"
-            >
-              <IconTrash width={14} height={14} className="shrink-0" />
-              <span>Delete</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={clearSelection}
-              className="text-xs text-muted hover:text-ink px-2 py-1 ml-1 whitespace-nowrap transition-colors"
-              title="Deselect all"
-            >
-              Clear
-            </button>
-          </div>
-        </div>
-      )}
+        <button
+          type="button"
+          onClick={() => setConfirmBulkDelete(true)}
+          disabled={bulkBusy}
+          className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+          title="Delete selected items permanently"
+        >
+          <IconTrash width={14} height={14} className="shrink-0" />
+          <span>Delete</span>
+        </button>
+      </BulkActionBar>
 
       <ConfirmDialog
         open={confirmBulkDelete}

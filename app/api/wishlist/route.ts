@@ -2,15 +2,10 @@ import { NextResponse } from "next/server";
 import { createWishlistItem, getAvoidedTotals, listWishlist, parseWishlistPriority, recordAvoidedWishlistItem, trackEvent } from "@/lib/db";
 import type { WishlistInput } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
+import { parseMoneyInput } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function money(v: unknown): number | null {
-  if (v === null || v === undefined || v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
 
 export async function GET() {
   const user = await apiUser();
@@ -28,7 +23,7 @@ export async function POST(req: Request) {
   }
 
   if (body.avoided === true) {
-    recordAvoidedWishlistItem(user.id, name, money(body.price));
+    recordAvoidedWishlistItem(user.id, name, parseMoneyInput(body.price));
     return NextResponse.json({ ok: true, avoided: getAvoidedTotals(user.id) }, { status: 201 });
   }
 
@@ -38,7 +33,7 @@ export async function POST(req: Request) {
     name,
     category: typeof body.category === "string" && body.category.trim() ? body.category.trim() : "misc",
     subcategory: typeof body.subcategory === "string" ? body.subcategory.trim() : "",
-    price: money(body.price),
+    price: parseMoneyInput(body.price),
     url: typeof body.url === "string" ? body.url.trim() : "",
     notes: typeof body.notes === "string" ? body.notes.trim() : "",
     priority,

@@ -4,8 +4,7 @@
  * Notion, Excel, Google Sheets, Sortly, and smpl's own exports.
  */
 
-import { CATEGORIES, normalizeCategory } from "./format.ts";
-import type { ItemInput } from "./db.ts";
+import { normalizeCategory } from "./format.ts";
 
 export interface ParsedCsvRow {
   name: string;

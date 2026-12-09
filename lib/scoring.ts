@@ -30,21 +30,6 @@ export interface ScoredItem {
   idleDays: number | null;
 }
 
-const SEASONAL_CATEGORIES = new Set([
-  "clothing",
-  "coat",
-  "jacket",
-  "ski",
-  "camping",
-  "hiking",
-  "beach",
-  "christmas",
-  "holiday",
-  "costume",
-  "winter",
-  "summer",
-]);
-
 /** Categories whose value tends to collapse with age. */
 const DEPRECIATING = new Set([
   "furniture",

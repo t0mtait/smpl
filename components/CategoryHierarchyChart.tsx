@@ -47,9 +47,9 @@ function sankeyRibbon(
 }
 
 /**
- * 3-level Sankey distribution chart:
- * All Items -> Categories -> Subcategories, with proportional node/ribbon sizes,
- * Count vs Value ($) scaling toggle, and item count + value ($) on nodes.
+ * 2-level Sankey distribution chart:
+ * Categories -> Subcategories, with proportional node/ribbon sizes,
+ * Count vs Value ($) scaling toggle, and smooth zoom drill-down into a category.
  */
 export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarchyChartProps) {
   const router = useRouter();
@@ -57,6 +57,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
 
   const [mode, setMode] = useState<MetricMode>("count");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [drillOriginY, setDrillOriginY] = useState<number>(50);
   const [hoveredCat, setHoveredCat] = useState<string | null>(null);
   const [hoveredSub, setHoveredSub] = useState<string | null>(null);
 
@@ -94,9 +95,8 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
   const padY = 10;
   const H = Math.max(480, Math.min(680, totalSubs * 26 + sortedCats.length * 14 + padY * 2));
   const barW = 14;
-  const x0 = 10; // Root bar x
-  const x1 = 315; // Category bar x
-  const x2 = W - 10 - barW; // Subcategory bar x
+  const x0 = 10; // Left bar x (Categories in overview, Selected Category in drill-down)
+  const x2 = W - 10 - barW; // Right bar x (Subcategories)
 
   const catGap = sortedCats.length > 1 ? Math.min(10, Math.max(4, Math.floor(60 / sortedCats.length))) : 0;
   const subGap = 3;
@@ -335,7 +335,10 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
         : catLayouts.find((c) => c.category === hoveredCat) ?? null)
     : null;
 
-  const handleDrillCategory = (category: string) => {
+  const handleDrillCategory = (category: string, yCenter?: number) => {
+    if (typeof yCenter === "number" && H > 0) {
+      setDrillOriginY(Math.max(5, Math.min(95, Math.round((yCenter / H) * 100))));
+    }
     setSelectedCategory(category);
     setHoveredCat(null);
     setHoveredSub(null);
@@ -449,8 +452,13 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
             setHoveredSub(null);
           }}
         >
-          {drilledLayout ? (
-            <>
+          <g
+            key={drilledLayout ? `drill-${drilledLayout.category}` : "overview"}
+            className="animate-chart-zoom"
+            style={{ transformOrigin: `18% ${drillOriginY}%` }}
+          >
+            {drilledLayout ? (
+              <>
               {/* Drilled-down view: Selected Category (left) -> Subcategories (right) */}
               {drilledLayout.subs.map((sub) => {
                 const isSubActive = hoveredSub === sub.key;
@@ -569,37 +577,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
             </>
           ) : (
             <>
-              {/* Level 0 -> Level 1 Ribbons (All items -> Categories) */}
-              {catLayouts.map((cat) => {
-                const isCatActive = hoveredCat === cat.category;
-                const isDimmed = hoveredCat !== null && !isCatActive;
-                return (
-                  <path
-                    key={`root-ribbon-${cat.category}`}
-                    d={sankeyRibbon(
-                      x0 + barW,
-                      cat.rootYTop,
-                      cat.rootYBot,
-                      x1,
-                      cat.yTop,
-                      cat.yBot
-                    )}
-                    fill={cat.color}
-                    fillOpacity={isCatActive ? 0.42 : isDimmed ? 0.1 : 0.24}
-                    stroke={cat.color}
-                    strokeOpacity={isCatActive ? 0.6 : 0.25}
-                    strokeWidth="0.75"
-                    className="cursor-pointer transition-all duration-150"
-                    onMouseEnter={() => {
-                      setHoveredCat(cat.category);
-                      setHoveredSub(null);
-                    }}
-                    onClick={() => handleDrillCategory(cat.category)}
-                  />
-                );
-              })}
-
-              {/* Level 1 -> Level 2 Ribbons (Categories -> Subcategories) */}
+              {/* Level 0 -> Level 1 Ribbons (Categories -> Subcategories) */}
               {catLayouts.map((cat) =>
                 cat.subs.map((sub) => {
                   const isSubActive = hoveredSub === sub.key;
@@ -610,7 +588,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                     <path
                       key={`sub-ribbon-${sub.key}`}
                       d={sankeyRibbon(
-                        x1 + barW,
+                        x0 + barW,
                         sub.catYTop,
                         sub.catYBot,
                         x2,
@@ -622,7 +600,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                       stroke={sub.color}
                       strokeOpacity={isActive ? 0.75 : 0.3}
                       strokeWidth="0.75"
-                      className="cursor-pointer transition-all duration-150"
+                      className="cursor-pointer transition-all duration-200"
                       onMouseEnter={() => {
                         setHoveredCat(cat.category);
                         setHoveredSub(sub.key);
@@ -633,35 +611,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                 })
               )}
 
-              {/* Column 0: Root Node Bar ("All items") */}
-              <g
-                className="cursor-pointer"
-                onClick={() => router.push("/items")}
-                onMouseEnter={() => {
-                  setHoveredCat(null);
-                  setHoveredSub(null);
-                }}
-              >
-                <rect
-                  x={x0}
-                  y={rootYTop}
-                  width={barW}
-                  height={rootH}
-                  rx={3}
-                  className="fill-ink/80 stroke-line-strong"
-                  strokeWidth="1"
-                />
-                <text
-                  x={x0 + barW + 10}
-                  y={rootYTop + rootH / 2}
-                  dominantBaseline="middle"
-                  className="fill-ink text-[12px] font-semibold pointer-events-none"
-                >
-                  All items · {totalCount} · {formatMoney(totalValue, currency)}
-                </text>
-              </g>
-
-              {/* Column 1: Category Node Bars & Labels */}
+              {/* Left Column: Category Node Bars & Labels */}
               {catLayouts.map((cat) => {
                 const h = cat.yBot - cat.yTop;
                 const midY = cat.yTop + h / 2;
@@ -676,26 +626,26 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                       setHoveredCat(cat.category);
                       setHoveredSub(null);
                     }}
-                    onClick={() => handleDrillCategory(cat.category)}
+                    onClick={() => handleDrillCategory(cat.category, midY)}
                   >
                     <rect
-                      x={x1}
+                      x={x0}
                       y={cat.yTop}
                       width={barW}
                       height={h}
                       rx={2}
                       fill={cat.color}
                       fillOpacity={isDimmed ? 0.35 : 0.9}
-                      className="stroke-card transition-opacity duration-150"
+                      className="stroke-card transition-opacity duration-200"
                       strokeWidth="1"
                     />
                     {h >= 12 && (
                       <text
-                        x={x1 - 8}
+                        x={x0 + barW + 10}
                         y={midY}
-                        textAnchor="end"
+                        textAnchor="start"
                         dominantBaseline="middle"
-                        className={`text-[11px] pointer-events-none transition-opacity duration-150 ${
+                        className={`text-[11px] pointer-events-none transition-opacity duration-200 ${
                           isActive ? "fill-ink font-semibold" : "fill-ink font-medium"
                         }`}
                         opacity={isDimmed ? 0.45 : 1}
@@ -707,7 +657,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                 );
               })}
 
-              {/* Column 2: Subcategory Node Bars & Labels */}
+              {/* Right Column: Subcategory Node Bars & Labels */}
               {catLayouts.map((cat) =>
                 cat.subs.map((sub) => {
                   const h = sub.yBot - sub.yTop;
@@ -735,7 +685,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                         rx={2}
                         fill={sub.color}
                         fillOpacity={isDimmed ? 0.35 : 0.9}
-                        className="stroke-card transition-opacity duration-150"
+                        className="stroke-card transition-opacity duration-200"
                         strokeWidth="1"
                       />
                       {h >= 11 && (
@@ -744,7 +694,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                           y={midY}
                           textAnchor="end"
                           dominantBaseline="middle"
-                          className={`text-[10.5px] pointer-events-none transition-opacity duration-150 ${
+                          className={`text-[10.5px] pointer-events-none transition-opacity duration-200 ${
                             isActive
                               ? "fill-ink font-semibold"
                               : sub.subcategory
@@ -762,6 +712,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
               )}
             </>
           )}
+          </g>
         </svg>
       </div>
     </div>

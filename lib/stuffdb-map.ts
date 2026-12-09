@@ -106,8 +106,6 @@ export interface MapResult {
   skipped: number;
 }
 
-const DAY = 86400000;
-
 /* ----------------------------------------------------------------- dates */
 
 /** "2026 Q2" -> the first day of that quarter. */
@@ -160,12 +158,6 @@ const STATUS_TO_FREQUENCY: Record<string, MappedFrequency> = {
  * How long an item of a given cadence may sit unused before it looks idle.
  * These are the same windows the scorer reasons with.
  */
-const FREQUENCY_WINDOW_DAYS: Record<string, number> = {
-  daily: 3,
-  monthly: 60,
-  rare: 180,
-};
-
 /** Source category/subcategory -> the app's category vocabulary. */
 const SUBCATEGORY_TO_CATEGORY: Record<string, Record<string, string>> = {
   Clothing: { _default: "clothing" },

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getItem, listDisposals, listItems } from "@/lib/db";
-import { formatDate, formatMoney, formatQuarter, formatCategory, FREQUENCY_LABELS, getItemStatusInfo, STATUS_LABELS } from "@/lib/format";
+import { getItem, listDisposals } from "@/lib/db";
+import { formatDate, formatMoney, formatQuarter, FREQUENCY_LABELS, getItemStatusInfo, STATUS_LABELS } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
 import { ActiveSectionSync } from "@/components/NavigationContext";
 import { StatusTag, CategoryTag } from "@/components/ui";

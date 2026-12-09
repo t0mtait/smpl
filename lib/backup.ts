@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR, getDb, getDbPath } from "./db.ts";
+import { DATA_DIR, getDb } from "./db.ts";
 import { isS3Configured, saveFile, getFile, getStorageConfig } from "./storage.ts";
 
 export interface BackupCounts {

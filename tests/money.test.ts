@@ -17,7 +17,6 @@ import {
   isUnknownMoney,
   setClientCurrency,
   getCurrencySymbol,
-  SUPPORTED_CURRENCIES,
   STATUS_LABELS,
   TERMINAL_STATUSES,
 } from "../lib/format.ts";

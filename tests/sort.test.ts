@@ -25,7 +25,6 @@ import {
   sortItems,
   toggleSort,
   type SortKey,
-  type SortState,
 } from "../lib/sort.ts";
 import { daysFromNow } from "../lib/dates.ts";
 

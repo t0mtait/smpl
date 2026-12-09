@@ -11,13 +11,6 @@ export interface CompressionOptions {
   mimeType?: "image/webp" | "image/jpeg";
 }
 
-const DEFAULT_OPTIONS: CompressionOptions = {
-  maxWidth: 1600,
-  maxHeight: 1600,
-  quality: 0.82,
-  mimeType: "image/webp",
-};
-
 export async function compressImage(
   file: File,
   options: CompressionOptions = {}
@@ -34,7 +27,7 @@ export async function compressImage(
 
   const { maxWidth = 1600, maxHeight = 1600, quality = 0.82, mimeType = "image/webp" } = options;
 
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     // Check for window/canvas availability (SSR safe)
     if (typeof window === "undefined" || typeof document === "undefined") {
       return resolve(file);

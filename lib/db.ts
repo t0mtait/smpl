@@ -194,6 +194,7 @@ export function getDb(): DatabaseSync {
   // Money columns must allow NULL ("never recorded") rather than 0 ("free").
   migrateMoneyColumns(db);
   db.exec("CREATE INDEX IF NOT EXISTS idx_items_owner ON items(owner_id);");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_items_owner_status ON items(owner_id, status);");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_share_token ON users(share_token) WHERE share_token IS NOT NULL;");
   adoptOrphans(db);
   backfillBrandAndQuality(db);

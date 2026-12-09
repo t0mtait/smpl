@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import type { Item, Priority, UseFrequency } from "@/lib/db";
-import { CATEGORIES, FREQUENCY_LABELS, formatCategory, getCurrencySymbol } from "@/lib/format";
+import type { Item } from "@/lib/db";
+import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { quarterToIso, today } from "@/lib/dates";
 import { IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";

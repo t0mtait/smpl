@@ -2,9 +2,9 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { deleteItem, getItem, restoreItem, updateItem } from "@/lib/db";
 import type { ItemStatus, Priority, UseFrequency } from "@/lib/db";
-import { quarterToIso } from "@/lib/dates";
 import { apiUser } from "@/lib/auth";
 import { deleteFile } from "@/lib/storage";
+import { normalizeDateInput, parseMoneyInput } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,32 +41,32 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (typeof body.category === "string") patch.category = body.category.trim() || "uncategorized";
   if (typeof body.subcategory === "string") patch.subcategory = body.subcategory.trim();
   if (typeof body.quality === "string") patch.quality = body.quality.trim();
-  if (typeof body.description === "string") patch.description = body.description;
-  if (typeof body.location === "string") patch.location = body.location;
+  if (typeof body.description === "string") patch.description = body.description.trim();
+  if (typeof body.location === "string") patch.location = body.location.trim();
   if (body.purchaseDate === null || typeof body.purchaseDate === "string") {
-    patch.purchaseDate = body.purchaseDate ? quarterToIso(body.purchaseDate) || body.purchaseDate : null;
+    patch.purchaseDate = normalizeDateInput(body.purchaseDate);
   }
   if (body.offloadedDate === null || typeof body.offloadedDate === "string") {
-    patch.offloadedDate = body.offloadedDate ? quarterToIso(body.offloadedDate) || body.offloadedDate : null;
+    patch.offloadedDate = normalizeDateInput(body.offloadedDate);
   }
   if (body.lastUsedAt === null || typeof body.lastUsedAt === "string") {
-    patch.lastUsedAt = body.lastUsedAt || null;
+    patch.lastUsedAt = normalizeDateInput(body.lastUsedAt);
   }
   if (body.purgatoryDate !== undefined) {
     if (body.purgatoryDate === null || body.purgatoryDate === "") {
       patch.purgatoryDate = null;
     } else if (typeof body.purgatoryDate === "string") {
-      patch.purgatoryDate = body.purgatoryDate.trim().slice(0, 10);
+      patch.purgatoryDate = normalizeDateInput(body.purgatoryDate);
     }
   }
   // Money accepts a number, an explicit null (unknown) or an empty string
   // (also unknown). A blank field must never become $0.
   for (const key of ["purchasePrice", "currentValue"]) {
-    if (body[key] === null) {
+    if (body[key] === null || body[key] === "") {
       patch[key] = null;
-    } else if (body[key] !== undefined && body[key] !== "") {
-      const n = Number(body[key]);
-      if (Number.isFinite(n)) patch[key] = n;
+    } else if (body[key] !== undefined) {
+      const parsed = parseMoneyInput(body[key]);
+      if (parsed !== null) patch[key] = parsed;
     }
   }
   const statuses: ItemStatus[] = ["owned", "sold", "donated", "disposed", "closed", "purgatory"];
