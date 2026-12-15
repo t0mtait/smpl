@@ -135,11 +135,20 @@ export default function ItemForm({ item, initialCategories }: Props) {
   };
 
   const remove = async () => {
-    if (!item) return;
+    if (!item || deleteBusy) return;
     setDeleteBusy(true);
+    setError(null);
     try {
-      await fetch(`/api/items/${item.id}`, { method: "DELETE" });
-      router.push("/items");
+      const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
+      if (res.ok || res.status === 404) {
+        router.push("/items");
+        router.refresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "Failed to delete item.");
+      }
+    } catch {
+      setError("Network error while deleting item.");
     } finally {
       setDeleteBusy(false);
       setConfirmDelete(false);

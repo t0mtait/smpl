@@ -217,6 +217,10 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   const initialSortDir: SortDirection = rawSortDir === "asc" ? "asc" : "desc";
 
   const [items, setItems] = useState<Item[]>(initialItems);
+
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const categories = useMemo(() => {
     const set = new Set(items.map((i) => i.category));
@@ -376,13 +380,26 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   };
 
   const deleteItemPermanently = async (item: Item) => {
+    if (deleteBusy) return;
     setDeleteBusy(true);
     try {
       const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
-      if (res.ok) {
+      if (res.ok || res.status === 404) {
         setItems((prev) => prev.filter((i) => i.id !== item.id));
+        setSelectedIds((prev) => {
+          if (!prev.has(item.id)) return prev;
+          const next = new Set(prev);
+          next.delete(item.id);
+          return next;
+        });
+        setEditingItem(null);
         setDeletingItem(null);
+        router.refresh();
+      } else {
+        setSaveError("Failed to delete item.");
       }
+    } catch {
+      setSaveError("Failed to delete item.");
     } finally {
       setDeleteBusy(false);
     }

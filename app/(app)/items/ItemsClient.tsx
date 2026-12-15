@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { Item } from "@/lib/db";
 import { shouldAutoSelectInput } from "@/lib/device";
@@ -42,8 +42,13 @@ function InventoryInner({
   initialCategories?: UserCategoryGroup[];
 }) {
   const currencySymbol = getCurrencySymbol();
+  const router = useRouter();
   const params = useSearchParams();
   const [items, setItems] = useState<Item[] | null>(initialItems);
+
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const initialStatus = params.get("status");
@@ -279,13 +284,21 @@ function InventoryInner({
   };
 
   const deleteItemPermanently = async (id: number) => {
+    if (deleteBusy) return;
     setDeleteBusy(true);
     try {
       const res = await fetch(`/api/items/${id}`, { method: "DELETE" });
-      if (res.ok) {
+      if (res.ok || res.status === 404) {
         setItems((prev) => (prev ? prev.filter((item) => item.id !== id) : null));
+        setSelectedIds((prev) => {
+          if (!prev.has(id)) return prev;
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
         setEditingItem(null);
         setDeletingItem(null);
+        router.refresh();
       } else {
         setError("Failed to delete item.");
       }

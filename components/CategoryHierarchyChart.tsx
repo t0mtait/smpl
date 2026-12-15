@@ -95,6 +95,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
   const padY = 10;
   const H = Math.max(480, Math.min(680, totalSubs * 26 + sortedCats.length * 14 + padY * 2));
   const barW = 14;
+  const leftBarW = 28;
   const x0 = 10; // Left bar x (Categories in overview, Selected Category in drill-down)
   const x2 = W - 10 - barW; // Right bar x (Subcategories)
 
@@ -470,7 +471,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                   <path
                     key={`drill-ribbon-${sub.key}`}
                     d={sankeyRibbon(
-                      x0 + barW,
+                      x0 + leftBarW,
                       sub.catYTop,
                       sub.catYBot,
                       x2,
@@ -504,7 +505,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                 <rect
                   x={x0}
                   y={rootYTop}
-                  width={barW}
+                  width={leftBarW}
                   height={rootH}
                   rx={3}
                   fill={drilledLayout.color}
@@ -513,10 +514,10 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                   strokeWidth="1"
                 />
                 <text
-                  x={x0 + barW + 10}
+                  x={x0 + leftBarW + 10}
                   y={rootYTop + rootH / 2}
                   dominantBaseline="middle"
-                  className="fill-ink text-[12px] font-semibold pointer-events-none"
+                  className="fill-ink text-[12px] font-semibold"
                 >
                   {drilledLayout.label} · {drilledLayout.count} ·{" "}
                   {formatMoney(drilledLayout.value, currency)}
@@ -588,7 +589,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                     <path
                       key={`sub-ribbon-${sub.key}`}
                       d={sankeyRibbon(
-                        x0 + barW,
+                        x0 + leftBarW,
                         sub.catYTop,
                         sub.catYBot,
                         x2,
@@ -631,7 +632,7 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                     <rect
                       x={x0}
                       y={cat.yTop}
-                      width={barW}
+                      width={leftBarW}
                       height={h}
                       rx={2}
                       fill={cat.color}
@@ -641,11 +642,11 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
                     />
                     {h >= 12 && (
                       <text
-                        x={x0 + barW + 10}
+                        x={x0 + leftBarW + 10}
                         y={midY}
                         textAnchor="start"
                         dominantBaseline="middle"
-                        className={`text-[11px] pointer-events-none transition-opacity duration-200 ${
+                        className={`text-[11px] transition-opacity duration-200 ${
                           isActive ? "fill-ink font-semibold" : "fill-ink font-medium"
                         }`}
                         opacity={isDimmed ? 0.45 : 1}
