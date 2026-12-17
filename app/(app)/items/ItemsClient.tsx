@@ -1,5 +1,7 @@
 "use client";
 
+import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
+import { useUndoToast } from "@/components/UndoToast";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -44,6 +46,7 @@ function InventoryInner({
   const currencySymbol = getCurrencySymbol();
   const router = useRouter();
   const params = useSearchParams();
+  const { showUndoToast } = useUndoToast();
   const [items, setItems] = useState<Item[] | null>(initialItems);
 
   useEffect(() => {
@@ -85,33 +88,6 @@ function InventoryInner({
 
   // General edit popup state (opened from clicking on the item name)
   const [editingItem, setEditingItem] = useState<Item | null>(null);
-  const editNameInputRef = useRef<HTMLInputElement>(null);
-  const [editName, setEditName] = useState("");
-  const [editBrand, setEditBrand] = useState("");
-  const [editCategory, setEditCategory] = useState("misc");
-  const [editSubcategory, setEditSubcategory] = useState("");
-  const [editQuality, setEditQuality] = useState("");
-  const [editUsage, setEditUsage] = useState("monthly");
-  const [editValue, setEditValue] = useState("");
-  const [editPrice, setEditPrice] = useState("");
-  const [editPurchaseDate, setEditPurchaseDate] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editBusy, setEditBusy] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
-
-  // Auto-select item name on desktop devices when the edit modal opens,
-  // but avoid focusing on phones/ipads to prevent keyboard clutter.
-  useEffect(() => {
-    if (editingItem) {
-      const timer = setTimeout(() => {
-        if (editNameInputRef.current && shouldAutoSelectInput()) {
-          editNameInputRef.current.focus();
-          editNameInputRef.current.select();
-        }
-      }, 50);
-      return () => clearTimeout(timer);
-    }
-  }, [editingItem]);
 
   // Deletion state
   const [deletingItem, setDeletingItem] = useState<Item | null>(null);
@@ -274,7 +250,15 @@ function InventoryInner({
       const res = await fetch(`/api/items/${id}/purgatory`, { method: "POST" });
       if (res.ok) {
         // Remove immediately from active inventory
+        const moved = items?.find((item) => item.id === id);
         setItems((prev) => (prev ? prev.filter((item) => item.id !== id) : null));
+        showUndoToast({
+          message: `Moved “${moved?.name ?? "item"}” to Purgatory`,
+          onUndo: async () => {
+            const r = await fetch(`/api/items/${id}/purgatory`, { method: "DELETE" });
+            if (r.ok && moved) setItems((prev) => (prev ? [moved, ...prev] : [moved]));
+          },
+        });
       } else {
         setError("Failed to move item to Purgatory.");
       }
@@ -341,77 +325,7 @@ function InventoryInner({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [editingItem, deletingItem]);
 
-  // Open general edit popup modal from item name
-  const openEditModal = (item: Item) => {
-    setEditingItem(item);
-    setEditName(item.name);
-    setEditBrand(item.brand || "");
-    setEditCategory(item.category || "misc");
-    setEditSubcategory(item.subcategory || "");
-    setEditQuality(item.quality || "");
-    setEditUsage(
-      item.useFrequency === "daily" || item.useFrequency === "weekly"
-        ? "daily"
-        : item.useFrequency === "rare" || item.useFrequency === "never"
-        ? "rare"
-        : item.useFrequency === "seasonal"
-        ? "seasonal"
-        : "monthly"
-    );
-    setEditValue(item.currentValue === null ? "" : String(item.currentValue));
-    setEditPrice(item.purchasePrice === null ? "" : String(item.purchasePrice));
-    setEditPurchaseDate(item.purchaseDate || "");
-    setEditDescription(item.description || "");
-    setEditError(null);
-  };
-
-  // Submit general edit modal
-  const handleEditSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingItem || !editName.trim()) return;
-    setEditBusy(true);
-    setEditError(null);
-
-    try {
-      const res = await fetch(`/api/items/${editingItem.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: editName.trim(),
-          brand: editBrand.trim(),
-          category: editCategory.trim() || "uncategorized",
-          subcategory: editSubcategory.trim(),
-          quality: editQuality.trim(),
-          location: "",
-          useFrequency: editUsage,
-          status: "owned",
-          currentValue: editValue.trim() === "" ? null : Number(editValue),
-          purchasePrice: editPrice.trim() === "" ? null : Number(editPrice),
-          purchaseDate: editPurchaseDate.trim() || null,
-          description: editDescription.trim(),
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setEditError(data.error ?? "Failed to update item.");
-        setEditBusy(false);
-        return;
-      }
-
-      const data = await res.json();
-      setItems((prev) =>
-        prev
-          ? prev.map((it) => (it.id === editingItem.id ? { ...it, ...data.item } : it))
-          : null
-      );
-      setEditingItem(null);
-      setEditBusy(false);
-    } catch {
-      setEditError("Network error. Try again.");
-      setEditBusy(false);
-    }
-  };
+  const openEditModal = (item: Item) => setEditingItem(item);
 
   // Inline cell save helper
   const saveInline = async (id: number, patch: Record<string, unknown>) => {
@@ -869,7 +783,7 @@ function InventoryInner({
                                 : "monthly"
                             }
                             onChange={(e) =>
-                              saveInline(item.id, { useFrequency: e.target.value, status: "owned" })
+                              saveInline(item.id, { useFrequency: e.target.value })
                             }
                             onBlur={() => setEditingCell(null)}
                             className="input py-0.5 px-2 text-xs h-7"
@@ -1093,284 +1007,18 @@ function InventoryInner({
         </div>
       ) : null}
 
-      {/* ---------------- General Edit Modal (opened from item name) ---------------- */}
-      {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-          <form
-            onSubmit={handleEditSubmit}
-            onKeyDown={handleFormQuickSave}
-            className="card animate-rise w-full max-w-lg space-y-4 p-6 shadow-xl max-h-[90vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <div>
-                <h2 className="display text-xl">Edit item</h2>
-                <Link
-                  href={`/items/${editingItem.id}`}
-                  className="text-xs text-muted hover:text-accent underline transition-colors"
-                >
-                  View full item page &rarr;
-                </Link>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingItem(null)}
-                className="text-xs text-muted hover:text-ink"
-              >
-                Close
-              </button>
-            </div>
-
-            {editError && (
-              <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">
-                {editError}
-              </div>
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-                <div>
-                  <label className="label" htmlFor="edit-item-name">
-                    Name *
-                  </label>
-                  <input
-                    ref={editNameInputRef}
-                    id="edit-item-name"
-                    className="input"
-                    required
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="edit-item-brand">
-                    Brand
-                  </label>
-                  <input
-                    id="edit-item-brand"
-                    className="input"
-                    value={editBrand}
-                    onChange={(e) => setEditBrand(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {/* Category and Subcategory beside each other on mobile */}
-              <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-                <div>
-                  <label className="label" htmlFor="edit-item-cat">
-                    Category
-                  </label>
-                  <select
-                    id="edit-item-cat"
-                    className="input"
-                    value={editCategory}
-                    onChange={(e) => {
-                      setEditCategory(e.target.value);
-                      setEditSubcategory("");
-                    }}
-                  >
-                    {(userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES).map((c) => (
-                      <option key={c} value={c}>
-                        {formatCategory(c)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="edit-item-subcat">
-                    Subcategory
-                  </label>
-                  <select
-                    id="edit-item-subcat"
-                    className="input"
-                    value={editSubcategory}
-                    onChange={(e) => setEditSubcategory(e.target.value)}
-                  >
-                    <option value="">None</option>
-                    {subOptions(editCategory, editSubcategory).map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Quality and Usage beside each other on mobile */}
-              <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-                <div>
-                  <label className="label" htmlFor="edit-item-quality">
-                    Quality
-                  </label>
-                  <select
-                    id="edit-item-quality"
-                    className="input"
-                    value={editQuality}
-                    onChange={(e) => setEditQuality(e.target.value)}
-                  >
-                    <option value="">— None —</option>
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="edit-item-usage">
-                    Usage
-                  </label>
-                  <select
-                    id="edit-item-usage"
-                    className="input"
-                    value={editUsage}
-                    onChange={(e) => setEditUsage(e.target.value)}
-                  >
-                    <option value="daily">Heavy</option>
-                    <option value="monthly">Occasional</option>
-                    <option value="rare">Rare</option>
-                    <option value="seasonal">Seasonal</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Value and Paid beside each other on mobile */}
-              <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-                <div>
-                  <label className="label" htmlFor="edit-item-value">
-                    Value ({currencySymbol})
-                  </label>
-                  <input
-                    id="edit-item-value"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="input"
-                    value={editValue}
-                    onChange={(e) => setEditValue(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="edit-item-price">
-                    Paid ({currencySymbol})
-                  </label>
-                  <input
-                    id="edit-item-price"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="input"
-                    value={editPrice}
-                    onChange={(e) => setEditPrice(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="label" htmlFor="edit-item-date">
-                  Acquisition date
-                </label>
-                <input
-                  id="edit-item-date"
-                  className="input"
-                  placeholder="YYYY-MM-DD or Q1 2024"
-                  value={editPurchaseDate}
-                  onChange={(e) => setEditPurchaseDate(e.target.value)}
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="label" htmlFor="edit-item-desc">
-                  Notes / Description
-                </label>
-                <textarea
-                  id="edit-item-desc"
-                  rows={2}
-                  className="input"
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 mt-1 border-t border-line-soft">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDeletingItem(editingItem)}
-                  className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
-                >
-                  <IconTrash width={14} height={14} />
-                  Delete item
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const id = editingItem.id;
-                    setEditingItem(null);
-                    await moveToPurgatory(id);
-                  }}
-                  disabled={editBusy}
-                  className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 text-clay hover:bg-clay-soft flex-1 sm:flex-initial"
-                  title="Move this item to Purgatory"
-                >
-                  <IconFlame width={14} height={14} />
-                  Purgatory
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDuplicate(editingItem.id)}
-                  disabled={duplicateBusy || editBusy}
-                  className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
-                  title="Duplicate this item"
-                >
-                  <IconCopy width={14} height={14} />
-                  {duplicateBusy ? "Duplicating…" : "Duplicate"}
-                </button>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingItem(null)}
-                  className="btn-secondary text-xs sm:text-sm py-2 px-3.5 flex-1 sm:flex-initial"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={editBusy}
-                  className="btn-primary text-xs sm:text-sm py-2 px-4 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
-                  title="Save changes (⌘+Enter / Ctrl+Enter)"
-                >
-                  {editBusy ? "Saving…" : "Save changes"}
-                  <kbd className="ml-1 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
-                    ⌘↵
-                  </kbd>
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={Boolean(deletingItem)}
-        title="Delete item permanently?"
-        message={
-          deletingItem ? (
-            <>
-              Are you sure you want to delete <strong className="text-ink">{deletingItem.name}</strong>? It will be completely removed as if it was made by mistake, and won&apos;t count as sold, offloaded, or kept.
-            </>
-          ) : ""
-        }
-        confirmLabel="Delete permanently"
-        busy={deleteBusy}
-        onConfirm={() => {
-          if (deletingItem) deleteItemPermanently(deletingItem.id);
+      <ItemEditorDrawer
+        item={editingItem}
+        onClose={() => setEditingItem(null)}
+        onSaved={(saved) => {
+          setItems((prev) => (prev ? prev.map((it) => (it.id === saved.id ? { ...it, ...saved } : it)) : prev));
+          setEditingItem((cur) => (cur && cur.id === saved.id ? { ...cur, ...saved } : cur));
         }}
-        onCancel={() => setDeletingItem(null)}
+        onRemoved={(id) => {
+          setItems((prev) => (prev ? prev.filter((it) => it.id !== id) : prev));
+          setEditingItem(null);
+        }}
+        onDuplicated={(dup) => setItems((prev) => (prev ? [dup, ...prev] : [dup]))}
       />
 
       {/* ---------------- Floating Bulk Action Bar ---------------- */}

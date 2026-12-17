@@ -1,5 +1,6 @@
 "use client";
 
+import { sanitizeExternalUrl } from "@/lib/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { WishlistItem } from "@/lib/db";
@@ -10,6 +11,7 @@ import { CategoryTag, Pagination, PriorityRing } from "@/components/ui";
 import { BulkActionBar } from "@/components/BulkActionBar";
 import { useUserCategories } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
+import { useUndoToast } from "@/components/UndoToast";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { handleFormQuickSave } from "@/lib/keyboard";
 import {
@@ -18,7 +20,6 @@ import {
   IconHeart,
   IconPlus,
   IconSearch,
-  IconSparkles,
   IconTag,
   IconTrash,
 } from "@/components/icons";
@@ -99,15 +100,15 @@ function CooldownRing({ days, total }: { days: number; total: number }) {
   );
 }
 
+const safeUrl = sanitizeExternalUrl;
+
 export default function WishlistClient({
-  isPro = true,
   currency,
   initialSavedCount = 0,
   initialSumCost = 0,
   initialAvoided = { total: 0, count: 0 },
   initialItems,
 }: {
-  isPro?: boolean;
   currency?: string;
   initialSavedCount?: number;
   initialSumCost?: number;
@@ -121,6 +122,7 @@ export default function WishlistClient({
   const [avoided, setAvoided] = useState(initialAvoided);
   const [loading, setLoading] = useState(!initialItems);
   const [error, setError] = useState<string | null>(null);
+  const { showUndoToast } = useUndoToast();
 
   // Filters & search
   const [query, setQuery] = useState("");
@@ -236,7 +238,7 @@ export default function WishlistClient({
       const sp = new URLSearchParams(window.location.search);
       const preName = (sp.get("name") || sp.get("title") || "").trim();
       const prePrice = (sp.get("price") || "").trim();
-      const preUrl = (sp.get("url") || "").trim();
+      const preUrl = sanitizeExternalUrl((sp.get("url") || "").trim());
       const preNotes = (sp.get("notes") || sp.get("text") || "").trim();
       if (sp.get("add") === "1" || preName || preUrl) {
         if (preName) setAddName(preName.slice(0, 120));
@@ -562,23 +564,36 @@ export default function WishlistClient({
     }
   };
 
-  // Delete
-  const handleDelete = (item: WishlistItem) => {
-    setDeletingItem(item);
+  // Skip / remove: immediate, with an undo toast (no confirmation dialog).
+  const skipItem = async (item: WishlistItem, counted = true) => {
+    try {
+      const res = await fetch(`/api/wishlist/${item.id}${counted ? "" : "?avoided=false"}`, { method: "DELETE" });
+      if (!res.ok) {
+        setError("Failed to remove item.");
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (data.avoided) setAvoided(data.avoided);
+      setItems((prev) => (prev ? prev.filter((i) => i.id !== item.id) : prev));
+      setSavedCount((c) => Math.max(0, c - 1));
+      showUndoToast({
+        message: counted ? `Skipped “${item.name}”` : `Removed “${item.name}”`,
+        onUndo: async () => {
+          const r = await fetch("/api/wishlist/restore", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ item, avoidedId: data.avoidedId ?? null }),
+          });
+          if (r.ok) load();
+        },
+      });
+    } catch {
+      setError("Network error while removing item.");
+    }
   };
 
-  const confirmDeleteWishlistItem = async () => {
-    if (!deletingItem) return;
-    setDeleteBusy(true);
-    try {
-      const res = await fetch(`/api/wishlist/${deletingItem.id}`, { method: "DELETE" });
-      if (res.ok) {
-        setDeletingItem(null);
-        load();
-      }
-    } finally {
-      setDeleteBusy(false);
-    }
+  const handleDelete = (item: WishlistItem) => {
+    void skipItem(item, true);
   };
 
   // Start conversion to inventory
@@ -646,7 +661,7 @@ export default function WishlistClient({
           )}
         </div>
 
-        {isPro && (
+        {(
           <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:w-auto lg:flex-1 lg:justify-end">
             {/* Mobile search row: Add to wishlist beside the searchbar */}
             <div className="flex items-center gap-2 flex-1 min-w-[200px] sm:max-w-xs">
@@ -736,43 +751,7 @@ export default function WishlistClient({
         )}
       </header>
 
-      {!isPro ? (
-        <div className="card border-accent/40 bg-paper p-8 sm:p-12 text-center">
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent mb-4">
-            <IconHeart width={28} height={28} />
-          </span>
-          <h2 className="display text-2xl sm:text-3xl">Wishlist is a Pro Feature</h2>
-          <p className="mt-2 text-[14px] text-muted max-w-lg mx-auto">
-            Upgrade to smpl. Pro to unlock intentional purchasing and cooldown tracking. Give potential buys a 30-day cooling-off period, prioritize candidates from 0 to 100, and convert them seamlessly into owned inventory when ready.
-          </p>
-
-          {savedCount > 0 && (
-            <div className="mt-5 mx-auto max-w-md rounded-xl border border-line bg-card p-4 text-left flex items-start gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                <IconCheck width={18} height={18} />
-              </span>
-              <div>
-                <h3 className="font-semibold text-ink text-sm">
-                  Your wishlist data is safely stored ({savedCount} {savedCount === 1 ? "item" : "items"})
-                </h3>
-                <p className="mt-0.5 text-xs text-muted">
-                  None of your wishlist candidates, priorities, or cooldown tracking progress are lost. Your data is preserved and will be ready when you return to Pro.
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/account#subscription" className="btn-primary">
-              <IconSparkles width={16} height={16} />
-              Upgrade to Pro for $4.29/mo
-            </Link>
-            <Link href="/items" className="btn-secondary">
-              Back to Inventory
-            </Link>
-          </div>
-        </div>
-      ) : (
+      {(
         <>
       {/* ---------------- Cooldown complete banner ---------------- */}
       {readyToDecide.length > 0 && (
@@ -1388,8 +1367,9 @@ export default function WishlistClient({
                           />
                         ) : item.url ? (
                           <div className="flex items-center gap-1.5">
+                            {safeUrl(item.url) ? (
                             <a
-                              href={item.url}
+                              href={safeUrl(item.url)}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
@@ -1399,6 +1379,9 @@ export default function WishlistClient({
                               <IconExternalLink width={11} height={11} />
                               <span className="max-w-[48px] sm:max-w-[100px] truncate">{getDomain(item.url)}</span>
                             </a>
+                            ) : (
+                              <span className="max-w-[100px] truncate text-[11px] text-muted" title={item.url}>{item.url}</span>
+                            )}
                             <button
                               type="button"
                               onClick={(e) => {
@@ -1689,13 +1672,25 @@ export default function WishlistClient({
                   onClick={() => {
                     const target = editingItem;
                     setEditingItem(null);
-                    setDeletingItem(target);
+                    void skipItem(target, true);
                   }}
                   className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
-                  title="Skip & remove"
+                  title="Skip (counts as money not spent)"
                 >
                   <IconTrash width={14} height={14} />
-                  Skip
+                  Skip (count as saved)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = editingItem;
+                    setEditingItem(null);
+                    void skipItem(target, false);
+                  }}
+                  className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
+                  title="Remove without counting it as money not spent"
+                >
+                  Remove without counting
                 </button>
                 <button
                   type="button"
@@ -1806,23 +1801,6 @@ export default function WishlistClient({
           </form>
         </div>
       )}
-      {/* ---------------- Confirm Delete Modal ---------------- */}
-      <ConfirmDialog
-        open={!!deletingItem}
-        title="Not buying this?"
-        message={
-          deletingItem ? (
-            <>
-              Remove <strong className="text-ink">{deletingItem.name}</strong> without buying it?{deletingItem.price ? <> That counts {formatMoney(deletingItem.price)} toward money you didn&apos;t spend.</> : null}
-            </>
-          ) : null
-        }
-        confirmLabel="Skip it"
-        busy={deleteBusy}
-        onConfirm={confirmDeleteWishlistItem}
-        onCancel={() => setDeletingItem(null)}
-      />
-
       {/* ---------------- Floating Bulk Action Bar ---------------- */}
       <BulkActionBar selectedCount={selectedIds.size} onClear={clearSelection}>
         <button
