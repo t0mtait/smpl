@@ -18,8 +18,9 @@ import {
   IconSparkles,
 } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
-import { getStats } from "@/lib/stats";
-import { listItems } from "@/lib/db";
+import { getCachedAvoided, getCachedItems, getCachedStats, getCachedWishlist } from "@/lib/queries";
+import { isPurgatoryItem, isWishlistReady } from "@/lib/domain";
+import { UndoToastProvider } from "@/components/UndoToast";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,6 @@ const NAV = [
   { href: "/purgatory", label: "Purgatory", icon: <IconFlame width={17} height={17} /> },
   { href: "/offloaded", label: "Offloaded", icon: <IconArchive width={17} height={17} /> },
   { href: "/wishlist", label: "Wishlist", icon: <IconHeart width={17} height={17} /> },
-  { href: "/share", label: "Share", icon: <IconSparkles width={17} height={17} /> },
 ];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -44,9 +44,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const accountName = user.name?.trim() || user.email.split("@")[0] || "User";
   const possessiveName = `${accountName}'${accountName.toLowerCase().endsWith("s") ? "" : "s"}`;
-  const stats = getStats(user.id);
-  const allItems = listItems(user.id);
-  const purgatoryItems = allItems.filter((i) => i.status === "purgatory");
+  const stats = getCachedStats(user.id);
+  const allItems = getCachedItems(user.id);
+  const purgatoryItems = allItems.filter(isPurgatoryItem);
   const purgatoryValue = purgatoryItems.reduce((sum, item) => sum + (item.currentValue ?? 0), 0);
   const declutteredCount =
     stats.soldItems + stats.donatedItems + stats.disposedItems + stats.closedItems;
@@ -63,10 +63,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     currentQuarterAcquired: stats.currentQuarterAcquired,
     currentQuarterOffloaded: stats.currentQuarterOffloaded,
     currency: user.currency || "USD",
+    avoidedTotal: getCachedAvoided(user.id).total,
+    wishlistReadyCount: getCachedWishlist(user.id).filter(isWishlistReady).length,
   };
 
   return (
     <NavigationProvider>
+      <UndoToastProvider>
       <script
         dangerouslySetInnerHTML={{
           __html: `document.documentElement.dataset.currency = ${JSON.stringify(user.currency || "USD")};`,
@@ -85,7 +88,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div>
             <div className="display text-[19px] leading-none tracking-[-0.01em]">smpl.</div>
             <div className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-              go_smpl
+              calm inventory
             </div>
           </div>
         </div>
@@ -167,6 +170,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* ---------------- Mobile bottom nav ---------------- */}
       <BottomNav />
     </div>
+      </UndoToastProvider>
   </NavigationProvider>
   );
 }

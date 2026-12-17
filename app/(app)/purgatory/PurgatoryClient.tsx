@@ -654,7 +654,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
             </span>
             <h3 className="display text-xl">Purgatory is empty</h3>
             <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted">
-              You haven&apos;t staged any items to get rid of yet. Click the <strong>X</strong> icon on any item in your inventory to stage it here.
+              You haven&apos;t staged any items to get rid of yet. Click the <strong>flame</strong> icon on any item in your inventory to stage it here.
             </p>
             <Link href="/items" className="btn-primary mt-5">
               Go to inventory
@@ -969,7 +969,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
                         </button>
                         <button
                           type="button"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-800 dark:text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-950/50 disabled:opacity-50"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft disabled:opacity-50"
                           onClick={(e) => {
                             e.stopPropagation();
                             setDeletingItem(item);

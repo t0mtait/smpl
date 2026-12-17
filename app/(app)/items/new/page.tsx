@@ -14,7 +14,7 @@ export default async function NewItemPage() {
         <p className="eyebrow">New item</p>
         <h1 className="display mt-2 text-4xl leading-[1.1]">Add an item</h1>
         <p className="mt-2 text-[15px] text-muted">
-          Every possession. The more honest the usage dates, the better the suggestions.
+          Catalog what you own. Add photos, values, and where it lives — you can always fill in details later.
         </p>
       </header>
       <ItemForm initialCategories={initialCategories} />

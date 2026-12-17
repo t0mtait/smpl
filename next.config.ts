@@ -18,6 +18,11 @@ const nextConfig: NextConfig = {
         destination: "/items",
         permanent: true,
       },
+      {
+        source: "/suggestions",
+        destination: "/purgatory",
+        permanent: true,
+      },
     ];
   },
 };

@@ -892,10 +892,10 @@ function InventoryInner({
                             <span
                               className={`h-3 w-3 rounded-full ${
                                 statusInfo.key === "heavy_use"
-                                  ? "bg-emerald-500"
+                                  ? "bg-accent-mark"
                                   : statusInfo.key === "rare_use"
-                                  ? "bg-red-500"
-                                  : "bg-amber-400"
+                                  ? "bg-clay-mark"
+                                  : "bg-warn-mark"
                               }`}
                             />
                           </button>
@@ -1047,7 +1047,7 @@ function InventoryInner({
                             }}
                             title="Duplicate item"
                             disabled={duplicateBusy}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-blue-700 dark:text-sky-400 transition-colors hover:bg-blue-50 dark:hover:bg-sky-950/50 disabled:opacity-50"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-info transition-colors hover:bg-info-soft disabled:opacity-50"
                           >
                             <IconCopy width={16} height={16} />
                             <span className="sr-only">Duplicate item</span>
@@ -1059,7 +1059,7 @@ function InventoryInner({
                               moveToPurgatory(item.id);
                             }}
                             title="Move to Purgatory"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-orange-700 dark:text-amber-400 transition-colors hover:bg-orange-50 dark:hover:bg-amber-950/50"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-clay transition-colors hover:bg-clay-soft"
                           >
                             <IconFlame width={16} height={16} />
                             <span className="sr-only">Move to Purgatory</span>
@@ -1071,7 +1071,7 @@ function InventoryInner({
                               setDeletingItem(item);
                             }}
                             title="Delete item permanently"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-800 dark:text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-950/50"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft"
                           >
                             <IconTrash width={16} height={16} />
                             <span className="sr-only">Delete item permanently</span>
@@ -1395,17 +1395,6 @@ function InventoryInner({
         >
           <IconTag width={14} height={14} className="shrink-0" />
           <span>Category</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => executeBulkAction("priority", { priority: "keep" })}
-          disabled={bulkBusy}
-          className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-accent hover:bg-accent-soft whitespace-nowrap"
-          title="Mark selected as keep"
-        >
-          <IconSparkles width={14} height={14} className="shrink-0" />
-          <span>Mark Keep</span>
         </button>
 
         <button

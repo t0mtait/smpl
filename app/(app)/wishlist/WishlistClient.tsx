@@ -745,7 +745,7 @@ export default function WishlistClient({
 
           {savedCount > 0 && (
             <div className="mt-5 mx-auto max-w-md rounded-xl border border-line bg-card p-4 text-left flex items-start gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent">
                 <IconCheck width={18} height={18} />
               </span>
               <div>
@@ -1489,7 +1489,7 @@ export default function WishlistClient({
                               e.stopPropagation();
                               handleDelete(item);
                             }}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-red-800 dark:text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-950/50"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft"
                             title="Remove from wishlist"
                           >
                             <IconTrash width={16} height={16} />

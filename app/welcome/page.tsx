@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   IconArchive,
   IconBox,
+  IconCash,
   IconCheck,
   IconChart,
   IconFlame,
@@ -76,7 +77,7 @@ const FEATURES = [
     body: "A dashboard of what you own, quarter-by-quarter growth, value by category and a clear split of kept, parked and let-go items.",
   },
   {
-    icon: <IconRecycle width={20} height={20} />,
+    icon: <IconCash width={20} height={20} />,
     title: "Money not spent",
     body: "Every time you skip something you were tempted by, its price is added to a running total of what stayed in your pocket.",
   },
@@ -130,7 +131,7 @@ export default async function WelcomePage() {
               Mobile
             </a>
             <a href="#stories" className="hidden text-sm text-ink-soft hover:text-ink md:inline">
-              Stories
+              In practice
             </a>
             <a href="#pricing" className="hidden text-sm text-ink-soft hover:text-ink sm:inline">
               Pricing
@@ -186,7 +187,7 @@ export default async function WelcomePage() {
               </span>
               <span className="hidden text-line-strong sm:inline">•</span>
               <span className="inline-flex items-center gap-1.5 font-medium text-ink-soft">
-                <span className="font-bold text-accent">✓</span> Self-hosting capabilities coming soon
+                <span className="font-bold text-accent">✓</span> Self-hostable with Docker (MIT)
               </span>
             </div>
           </div>
@@ -211,7 +212,7 @@ export default async function WelcomePage() {
               </div>
               <div className="text-center md:text-left">
                 <div className="display text-2xl font-bold tracking-tight text-ink sm:text-3xl">$0</div>
-                <p className="mt-1 text-[13px] text-muted">To start. No card needed, and you can export your data anytime</p>
+                <p className="mt-1 text-[13px] text-muted">To start. No card needed. Your data stays private and is never deleted if you downgrade.</p>
               </div>
             </div>
           </div>
@@ -325,7 +326,7 @@ export default async function WelcomePage() {
                   </tr>
                   <tr>
                     <td className="px-4 py-3.5 font-semibold text-ink">Self-Hosting</td>
-                    <td className="rounded-b-lg bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">Single-command Docker &amp; homelab support (Coming soon)</td>
+                    <td className="rounded-b-lg bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">Self-hostable with Docker (MIT), your data stays on your machine</td>
                     <td className="px-4 py-3.5 text-muted">Local files only, no sync or web UI</td>
                     <td className="px-4 py-3.5 text-muted">Proprietary cloud only, no self-hosting</td>
                   </tr>
@@ -363,7 +364,7 @@ export default async function WelcomePage() {
                     <Check>Wishlist with impulse cooldown &amp; custom durations</Check>
                     <Check>Money-not-spent counter</Check>
                     <Check>Limited custom categories</Check>
-                    <Check>Self-hosting capabilities (Coming soon!)</Check>
+                    <Check>Open-source Docker self-hosting</Check>
                   </ul>
                 </div>
                 <div className="mt-7">
@@ -387,8 +388,7 @@ export default async function WelcomePage() {
                     <Check>Everything in Free</Check>
                     <Check>Unlimited custom categories &amp; subcategories</Check>
                     <Check>Complete CSV &amp; JSON data exporting</Check>
-                    <Check>API Access (Coming Soon!)</Check>
-                    <Check>Self-hosting capabilities (Coming soon!)</Check>
+                    <Check>Priority support for calm indie software</Check>
                   </ul>
                 </div>
                 <div className="mt-7">

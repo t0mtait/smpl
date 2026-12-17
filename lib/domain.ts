@@ -4,6 +4,8 @@
  * Pure and client-safe: no database, no server-only imports.
  */
 
+import { daysSinceDate } from "./dates.ts";
+
 export const TERMINAL_STATUSES = ["sold", "donated", "disposed", "closed"] as const;
 export const VALID_ITEM_STATUSES = [
   "owned",
@@ -80,4 +82,14 @@ export function safeReturnTo(raw: string | null | undefined, fallback = "/"): st
   if (typeof raw !== "string") return fallback;
   if (raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\")) return raw;
   return fallback;
+}
+
+/** Whole days a wishlist item has been waiting (never negative). */
+export function wishlistDaysWaiting(item: { createdAt: string }): number {
+  return Math.max(0, daysSinceDate(item.createdAt.slice(0, 10)) ?? 0);
+}
+
+/** True once a wishlist item's cooldown has finished. */
+export function isWishlistReady(item: { createdAt: string; cooldownDays?: number | null }): boolean {
+  return wishlistDaysWaiting(item) >= (item.cooldownDays || 30);
 }
