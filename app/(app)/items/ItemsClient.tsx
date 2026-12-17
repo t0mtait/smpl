@@ -16,7 +16,7 @@ import {
   getItemStatusInfo,
   getYearStyle,
 } from "@/lib/format";
-import { CategoryTag, Pagination, QualityIcon } from "@/components/ui";
+import { ItemNameContent, CategoryTag, Pagination, QualityIcon } from "@/components/ui";
 import { BulkActionBar } from "@/components/BulkActionBar";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
@@ -655,8 +655,8 @@ function InventoryInner({
                           className="min-w-0 text-left block group cursor-pointer"
                           title="Click to edit item"
                         >
-                          <span className="block truncate font-medium text-ink group-hover:text-accent group-hover:underline underline-offset-2 transition-colors">
-                            {item.name}
+                          <span className="block font-medium text-ink group-hover:text-accent group-hover:underline underline-offset-2 transition-colors">
+                            <ItemNameContent item={item} />
                           </span>
                         </button>
                       </th>

@@ -57,6 +57,10 @@ async function run() {
   check("Backup recorded at least 1 user", (result.counts?.users || 0) >= 1);
   check("Backup recorded at least 1 item", (result.counts?.items || 0) >= 1);
 
+  // Concurrent backups coalesce and all callers resolve successfully
+  const concurrent = await Promise.all([performDatabaseBackup(), performDatabaseBackup(), performDatabaseBackup()]);
+  check("Concurrent backups all succeed", concurrent.every((r) => r.ok === true));
+
   // Test 3: Check local backup file existence
   const localSqlite = path.join(DATA_DIR, "backups", "smpl-latest.sqlite");
   const localJson = path.join(DATA_DIR, "backups", "smpl-latest.json");

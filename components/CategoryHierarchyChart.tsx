@@ -51,7 +51,7 @@ function sankeyRibbon(
  * Categories -> Subcategories, with proportional node/ribbon sizes,
  * Count vs Value ($) scaling toggle, and smooth zoom drill-down into a category.
  */
-export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarchyChartProps) {
+function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
   const router = useRouter();
   const { totalCount, totalValue, categories } = hierarchy;
 
@@ -717,5 +717,106 @@ export function CategoryHierarchyChart({ hierarchy, currency }: CategoryHierarch
         </svg>
       </div>
     </div>
+  );
+}
+
+
+/** Mobile: proportional horizontal bars with tap-to-drill into subcategories. */
+function CategoryBarsMobile({ hierarchy, currency }: CategoryHierarchyChartProps) {
+  const { totalCount, totalValue, categories } = hierarchy;
+  const [mode, setMode] = useState<MetricMode>("count");
+  const [selected, setSelected] = useState<string | null>(null);
+  const router = useRouter();
+
+  if (totalCount === 0 || categories.length === 0) {
+    return <div className="flex h-28 items-center justify-center text-sm text-muted">No items tracked yet.</div>;
+  }
+  const byValue = mode === "value" && totalValue > 0;
+  const metric = (n: { count: number; value: number }) => (byValue ? n.value : n.count);
+  const fmt = (n: { count: number; value: number }) =>
+    byValue ? formatMoney(n.value, currency) : `${n.count} ${n.count === 1 ? "item" : "items"}`;
+  const cat = selected ? categories.find((c) => c.category === selected) ?? null : null;
+  const rows = cat
+    ? cat.subcategories.map((s) => ({ key: s.subcategory || "none", label: s.subcategory || "No subcategory", n: s }))
+    : categories.map((c) => ({ key: c.category, label: formatCategory(c.category), n: c }));
+  const parent = cat ? cat : { count: totalCount, value: totalValue };
+  const denom = Math.max(1, metric(parent));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 text-xs text-muted">
+          {cat ? (
+            <button type="button" className="font-medium text-accent" onClick={() => setSelected(null)}>
+              ← All categories
+            </button>
+          ) : (
+            "Tap a category to drill in"
+          )}
+          <div className="mt-0.5 text-ink font-medium truncate">
+            {cat ? formatCategory(cat.category) : "All items"} · {fmt(parent)}
+          </div>
+        </div>
+        <div className="inline-flex rounded-lg border border-line p-0.5 text-xs shrink-0" role="group" aria-label="Metric">
+          {(["count", "value"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+              className={`rounded-md px-2 py-1 ${mode === m ? "bg-accent-soft text-accent" : "text-muted"}`}
+            >
+              {m === "count" ? "Count" : "Value"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ul className="space-y-2">
+        {rows.map((r, i) => {
+          const pct = Math.max(2, Math.round((metric(r.n) / denom) * 100));
+          const inner = (
+            <>
+              <span className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="truncate font-medium text-ink">{r.label}</span>
+                <span className="tabular shrink-0 text-xs text-muted">{fmt(r.n)}</span>
+              </span>
+              <span className="mt-1 block h-2.5 rounded-full bg-wash">
+                <span className="block h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: getColor(i) }} />
+              </span>
+            </>
+          );
+          return (
+            <li key={r.key}>
+              {cat ? (
+                <button
+                  type="button"
+                  className="block w-full text-left"
+                  onClick={() => router.push(`/items?category=${encodeURIComponent(cat.category)}${r.key === "none" ? "" : `&subcategory=${encodeURIComponent(r.key)}`}`)}
+                >
+                  {inner}
+                </button>
+              ) : (
+                <button type="button" className="block w-full text-left" onClick={() => setSelected(r.key)}>
+                  {inner}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export function CategoryHierarchyChart(props: CategoryHierarchyChartProps) {
+  return (
+    <>
+      <div className="sm:hidden">
+        <CategoryBarsMobile {...props} />
+      </div>
+      <div className="hidden sm:flex sm:flex-1 sm:flex-col sm:min-h-0">
+        <CategorySankey {...props} />
+      </div>
+    </>
   );
 }

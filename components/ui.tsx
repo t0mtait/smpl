@@ -1,6 +1,27 @@
 import type { ReactNode } from "react";
 import { formatCategory, getCategoryStyle, getSubcategoryStyle } from "@/lib/format";
 
+/** 28px thumbnail + name + location, used in table name cells. */
+export function ItemNameContent({
+  item,
+}: {
+  item: { name: string; location?: string | null; photoPath?: string | null };
+}) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-2 align-middle">
+      <span className="h-7 w-7 shrink-0 overflow-hidden rounded-md border border-line-soft bg-wash [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-4 [&_svg]:w-4">
+        <ItemPhoto src={item.photoPath ? `/api/photos/${item.photoPath}` : null} alt="" />
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate">{item.name}</span>
+        {item.location ? (
+          <span className="block truncate text-[11px] font-normal text-muted">{item.location}</span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
 /* ------------------------------------------------------------------
    Priority ring — a circular bar for the 0-100 wishlist priority.
    ------------------------------------------------------------------ */

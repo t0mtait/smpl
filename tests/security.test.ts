@@ -7,6 +7,7 @@ import {
   isPurgatoryItem,
 } from "../lib/domain.ts";
 import { parsePositiveIntId, parseEmail } from "../lib/validation.ts";
+import { formatShareMoney } from "../lib/share-types.ts";
 import { getDb } from "../lib/db.ts";
 import { getSchemaVersion } from "../lib/db/migrations.ts";
 
@@ -37,6 +38,9 @@ check("offloaded status", isOffloadedItem({ status: "sold" }));
 check("owned is not offloaded", !isOffloadedItem({ status: "owned" }));
 check("owned predicate", isActiveOwnedItem({ status: "owned" }) && !isActiveOwnedItem({ status: "purgatory" }));
 check("purgatory predicate", isPurgatoryItem({ status: "purgatory" }));
+
+check("formatShareMoney EUR", formatShareMoney(2875, "EUR") === "€2,875", formatShareMoney(2875, "EUR"));
+check("formatShareMoney USD default", formatShareMoney(2875) === "$2,875");
 
 getDb();
 check("schema version >= 2", getSchemaVersion(getDb()) >= 2, getSchemaVersion(getDb()));
