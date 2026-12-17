@@ -16,7 +16,6 @@
 
 import { hashPassword, verifyPassword } from "../lib/password.ts";
 import * as db from "../lib/db.ts";
-import { scoreAll } from "../lib/scoring.ts";
 
 let passed = 0;
 let failed = 0;
@@ -279,9 +278,6 @@ db.createItem(user.id, {
   photoPath: null,
   priority: "auto",
 });
-const scores = scoreAll(db.listItems(user.id));
-check("AI Advisor scores idle items and generates suggestions", scores.length > 0);
-check("idle camping tent is flagged as declutter candidate", scores.some((s) => s.item.name === "Camping Tent"));
 
 // Pro Feature 3: Wishlist unlocked
 const canAccessWishlistAsPro = currentUserPro.plan === "premium";

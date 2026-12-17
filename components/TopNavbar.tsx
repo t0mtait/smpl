@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CommandPaletteIconButton } from "@/components/CommandPaletteTrigger";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   IconArchive,
   IconBox,
@@ -27,6 +28,10 @@ export interface TopNavbarMetrics {
   currentQuarterAcquired: number;
   currentQuarterOffloaded: number;
   currency: string;
+  /** Money kept by skipping wishlist purchases. */
+  avoidedTotal: number;
+  /** Wishlist items whose cooldown has finished. */
+  wishlistReadyCount: number;
 }
 
 interface TopNavbarProps {
@@ -179,10 +184,10 @@ export function TopNavbar({
             <Link
               href="/offloaded"
               className="group px-2.5 py-0.5 block hover:bg-wash/70 transition-colors"
-              title="View decluttered items"
+              title="View offloaded items"
             >
               <div className="text-[9px] font-semibold uppercase tracking-wider text-muted group-hover:text-ink transition-colors">
-                Decluttered
+                Offloaded
               </div>
               <div className="mt-0.5 flex items-baseline justify-center gap-1.5 tabular leading-none">
                 <span className="text-sm font-bold text-ink group-hover:text-accent transition-colors">
@@ -234,7 +239,28 @@ export function TopNavbar({
             </div>
           </div>
 
-          <div className="lg:hidden">
+          {/* Impulse-cooldown loop: money kept + decisions waiting (wide screens) */}
+          <Link
+            href="/wishlist"
+            className="hidden xl:flex items-center gap-2 rounded-xl border border-line bg-card/80 px-3 py-1.5 shadow-sm transition-colors hover:bg-wash/70"
+            title="Money not spent by skipping wishlist purchases"
+          >
+            <IconHeart width={14} height={14} className="text-accent" />
+            <div className="text-left leading-none">
+              <div className="text-[9px] font-semibold uppercase tracking-wider text-muted">Not spent</div>
+              <div className="mt-0.5 text-sm font-bold tabular text-accent">
+                {formatMoney(metrics.avoidedTotal, metrics.currency)}
+              </div>
+            </div>
+            {metrics.wishlistReadyCount > 0 ? (
+              <span className="rounded-full bg-warn-soft px-1.5 py-0.5 text-[10px] font-bold text-warn">
+                {metrics.wishlistReadyCount} ready
+              </span>
+            ) : null}
+          </Link>
+
+          <div className="flex items-center gap-1 lg:hidden">
+            <ThemeToggle variant="icon" />
             <CommandPaletteIconButton />
           </div>
 
@@ -282,7 +308,7 @@ export function TopNavbar({
             </div>
           </Link>
           <Link href="/offloaded" className="px-1 block">
-            <div className="text-[8px] font-semibold uppercase tracking-wider text-muted">Decluttered</div>
+            <div className="text-[8px] font-semibold uppercase tracking-wider text-muted">Offloaded</div>
             <div className="text-xs font-bold tabular text-ink leading-tight">
               {metrics.declutteredCount}
             </div>

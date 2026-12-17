@@ -1,0 +1,301 @@
+import crypto from "node:crypto";
+import { getDb, withTransaction } from "./connection.ts";
+import { scheduleAutoBackup } from "../backup.ts";
+import type { OAuthAccount, User } from "./types.ts";
+
+/* ------------------------------------------------------------------ users */
+
+export function createUser(email: string, name: string, passwordHash: string): User {
+  const normalizedEmail = email.trim().toLowerCase();
+  const newUserId = withTransaction((d) => {
+    const res = d
+      .prepare("INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)")
+      .run(normalizedEmail, name, passwordHash);
+    const id = Number(res.lastInsertRowid);
+    // Seed default 5 categories for the new user
+    const defaults = ["clothing", "electronics", "home", "kitchen", "misc"];
+    const insertCat = d.prepare(
+      "INSERT OR IGNORE INTO user_categories (user_id, category, subcategory) VALUES (?, ?, '')"
+    );
+    for (const def of defaults) insertCat.run(id, def);
+    return id;
+  });
+
+  const user = getUserById(newUserId)!;
+  scheduleAutoBackup();
+  return user;
+}
+
+export function findOAuthAccount(provider: string, providerId: string): (OAuthAccount & { user: User }) | null {
+  const row = getDb()
+    .prepare(
+      `SELECT o.*
+       FROM oauth_accounts o
+       WHERE o.provider = ? AND o.provider_id = ?`
+    )
+    .get(provider, providerId) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  const user = getUserById(Number(row.user_id));
+  if (!user) return null;
+  return {
+    id: Number(row.id),
+    userId: Number(row.user_id),
+    provider: String(row.provider),
+    providerId: String(row.provider_id),
+    email: String(row.email),
+    createdAt: String(row.created_at),
+    user,
+  };
+}
+
+export function linkOAuthAccount(userId: number, provider: string, providerId: string, email: string): void {
+  getDb()
+    .prepare(
+      "INSERT OR IGNORE INTO oauth_accounts (user_id, provider, provider_id, email) VALUES (?, ?, ?, ?)"
+    )
+    .run(userId, provider, providerId, email);
+  scheduleAutoBackup();
+}
+
+export function checkRateLimit(key: string, maxAttempts: number, windowSeconds: number): { allowed: boolean; remaining: number } {
+  const now = Math.floor(Date.now() / 1000);
+  const d = getDb();
+  
+  // Clean expired
+  d.prepare("DELETE FROM rate_limits WHERE reset_at <= ?").run(now);
+
+  const existing = d.prepare("SELECT count, reset_at FROM rate_limits WHERE key = ?").get(key) as { count: number; reset_at: number } | undefined;
+  if (!existing) {
+    d.prepare("INSERT INTO rate_limits (key, count, reset_at) VALUES (?, 1, ?)").run(key, now + windowSeconds);
+    return { allowed: true, remaining: maxAttempts - 1 };
+  }
+
+  if (existing.count >= maxAttempts) {
+    return { allowed: false, remaining: 0 };
+  }
+
+  d.prepare("UPDATE rate_limits SET count = count + 1 WHERE key = ?").run(key);
+  return { allowed: true, remaining: maxAttempts - (existing.count + 1) };
+}
+
+export function getUserById(id: number): User | null {
+  const row = getDb().prepare("SELECT * FROM users WHERE id = ?").get(id) as
+    | Record<string, unknown>
+    | undefined;
+  return row ? toUser(row) : null;
+}
+
+export function getUserByEmail(email: string): (User & { passwordHash: string; isBootstrap: boolean }) | null {
+  const row = getDb()
+    .prepare("SELECT * FROM users WHERE email = ? COLLATE NOCASE")
+    .get(email.trim()) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  return { ...toUser(row), passwordHash: String(row.password_hash), isBootstrap: Number(row.is_bootstrap) === 1 };
+}
+
+function toUser(row: Record<string, unknown>): User {
+  return {
+    id: Number(row.id),
+    email: String(row.email),
+    name: String(row.name ?? ""),
+    avatarPath: (row.avatar_path as string | null) ?? null,
+    currency: (row.currency as string) || "USD",
+    emailReminders: row.email_reminders === undefined ? true : Number(row.email_reminders) !== 0,
+    plan: ((row.plan as string) || "free") === "premium" ? "premium" : "free",
+    subscriptionInterval: (row.subscription_interval as "monthly" | "yearly" | "trial") ?? null,
+    subscriptionRenewsAt: (row.subscription_renews_at as string) ?? null,
+    stripeCustomerId: (row.stripe_customer_id as string | null) ?? null,
+    stripeSubscriptionId: (row.stripe_subscription_id as string | null) ?? null,
+    shareToken: (row.share_token as string | null) ?? null,
+    hasPassword: Boolean(row.password_hash),
+    createdAt: String(row.created_at),
+  };
+}
+
+export function updateUserSubscription(
+  userId: number,
+  plan: "free" | "premium",
+  interval: "monthly" | "yearly" | "trial" | null = null,
+  renewsAt: string | null = null,
+  stripeCustomerId: string | null = null,
+  stripeSubscriptionId: string | null = null
+): User | null {
+  getDb()
+    .prepare(
+      `UPDATE users
+       SET plan = ?,
+           subscription_interval = ?,
+           subscription_renews_at = ?,
+           stripe_customer_id = COALESCE(?, stripe_customer_id),
+           stripe_subscription_id = ?
+       WHERE id = ?`
+    )
+    .run(plan, interval, renewsAt, stripeCustomerId, stripeSubscriptionId, userId);
+  scheduleAutoBackup();
+  return getUserById(userId);
+}
+
+export function getUserByStripeCustomer(customerId: string): User | null {
+  const row = getDb()
+    .prepare("SELECT * FROM users WHERE stripe_customer_id = ?")
+    .get(customerId) as Record<string, unknown> | undefined;
+  return row ? toUser(row) : null;
+}
+
+export function setStripeCustomerId(userId: number, customerId: string): void {
+  getDb()
+    .prepare("UPDATE users SET stripe_customer_id = ? WHERE id = ?")
+    .run(customerId, userId);
+  scheduleAutoBackup();
+}
+
+export function updateUserProfile(
+  id: number,
+  fields: {
+    name?: string;
+    email?: string;
+    passwordHash?: string;
+    avatarPath?: string | null;
+    currency?: string;
+    emailReminders?: boolean;
+  }
+): User | null {
+  const existing = getUserById(id);
+  if (!existing) return null;
+
+  const sets: string[] = [];
+  const args: (string | number | null)[] = [];
+
+  if (typeof fields.name === "string") {
+    sets.push("name = ?");
+    args.push(fields.name.trim());
+  }
+  if (typeof fields.email === "string" && fields.email.trim()) {
+    sets.push("email = ?");
+    args.push(fields.email.trim().toLowerCase());
+  }
+  if (typeof fields.passwordHash === "string" && fields.passwordHash) {
+    sets.push("password_hash = ?");
+    args.push(fields.passwordHash);
+  }
+  if (fields.avatarPath !== undefined) {
+    sets.push("avatar_path = ?");
+    args.push(fields.avatarPath);
+  }
+  if (typeof fields.currency === "string" && fields.currency.trim()) {
+    sets.push("currency = ?");
+    args.push(fields.currency.trim().toUpperCase());
+  }
+  if (typeof fields.emailReminders === "boolean") {
+    sets.push("email_reminders = ?");
+    args.push(fields.emailReminders ? 1 : 0);
+  }
+
+  if (sets.length === 0) return existing;
+
+  args.push(id);
+  getDb()
+    .prepare(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`)
+    .run(...args);
+
+  scheduleAutoBackup();
+  return getUserById(id);
+}
+
+/**
+ * The public share token for an account, creating one if needed.
+ *
+ * The token is 32 hex characters of crypto randomness. It is the only
+ * secret in a share URL, so it must NOT be derivable from anything the
+ * holder knows -- a sequential id or a hash of the email would let
+ * anyone enumerate every account's card.
+ */
+export function getOrCreateShareToken(userId: number): string {
+  const existing = getUserById(userId)?.shareToken;
+  if (existing) return existing;
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const token = crypto.randomBytes(16).toString("hex");
+    const clash = getDb()
+      .prepare("SELECT id FROM users WHERE share_token = ?")
+      .get(token);
+    if (clash) continue;
+    getDb()
+      .prepare("UPDATE users SET share_token = ? WHERE id = ?")
+      .run(token, userId);
+    scheduleAutoBackup();
+    return token;
+  }
+  throw new Error("Could not allocate a share token");
+}
+
+/** Replace the share token so previously shared links stop working. */
+export function regenerateShareToken(userId: number): string {
+  getDb().prepare("UPDATE users SET share_token = NULL WHERE id = ?").run(userId);
+  return getOrCreateShareToken(userId);
+}
+
+/** The account a share token belongs to, or null. */
+export function getUserByShareToken(token: string): User | null {
+  if (!token || !/^[a-f0-9]{32}$/.test(token)) return null;
+  const row = getDb()
+    .prepare("SELECT * FROM users WHERE share_token = ?")
+    .get(token) as Record<string, unknown> | undefined;
+  return row ? toUser(row) : null;
+}
+
+/** How many real (non-bootstrap) accounts exist. */
+export function countUsers(): number {
+  const row = getDb()
+    .prepare("SELECT COUNT(*) c FROM users WHERE is_bootstrap = 0")
+    .get() as { c: number };
+  return row.c;
+}
+
+/**
+ * Hand any pre-account inventory to a freshly registered account and retire
+ * the bootstrap holder. No-op when there is nothing to claim.
+ */
+export function claimBootstrapData(newUserId: number): void {
+  const boot = withTransaction((d) => {
+    const rows = d.prepare("SELECT id FROM users WHERE is_bootstrap = 1").all() as { id: number }[];
+    for (const b of rows) {
+      d.prepare("UPDATE items SET owner_id = ? WHERE owner_id = ?").run(newUserId, b.id);
+      d.prepare("UPDATE wishlist_items SET owner_id = ? WHERE owner_id = ?").run(newUserId, b.id);
+      d.prepare("DELETE FROM users WHERE id = ?").run(b.id);
+    }
+    return rows;
+  });
+  if (boot.length > 0) {
+    scheduleAutoBackup();
+  }
+}
+
+/* --------------------------------------------------------------- sessions */
+
+export function createSession(userId: number, tokenHash: string, expiresAt: string): void {
+  getDb()
+    .prepare("INSERT INTO sessions (user_id, token_hash, expires_at) VALUES (?, ?, ?)")
+    .run(userId, tokenHash, expiresAt);
+}
+
+/** The signed-in user for a session token, or null if the session is gone/expired. */
+export function findSessionUser(tokenHash: string): User | null {
+  const row = getDb()
+    .prepare(
+      `SELECT u.* FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > ?`
+    )
+    .get(tokenHash, new Date().toISOString()) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  return toUser(row);
+}
+
+export function deleteSession(tokenHash: string): void {
+  getDb().prepare("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
+}
+
+export function purgeExpiredSessions(): void {
+  getDb().prepare("DELETE FROM sessions WHERE expires_at <= ?").run(new Date().toISOString());
+}

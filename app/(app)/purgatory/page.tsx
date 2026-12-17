@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { listItems } from "@/lib/db";
+import { getCachedItems } from "@/lib/queries";
+import { isPurgatoryItem } from "@/lib/domain";
 import { requireUser } from "@/lib/auth";
 import PurgatoryClient from "./PurgatoryClient";
 
@@ -7,8 +8,8 @@ export const dynamic = "force-dynamic";
 
 export default async function PurgatoryPage() {
   const user = await requireUser("/purgatory");
-  const allItems = listItems(user.id);
-  const purgatoryItems = allItems.filter((i) => i.status === "purgatory");
+  const allItems = getCachedItems(user.id);
+  const purgatoryItems = allItems.filter(isPurgatoryItem);
 
   return (
     <Suspense fallback={null}>

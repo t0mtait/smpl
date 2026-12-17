@@ -70,7 +70,7 @@ function AuthFormInner({ mode, googleEnabled = false }: Props) {
         </h1>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">
           {isRegister
-            ? "Your inventory, stats and suggestions belong to you alone."
+            ? "Your wishlist, inventory, and stats belong to you alone."
             : "Sign in to pick up where you left off."}
         </p>
       </div>
@@ -150,7 +150,7 @@ function AuthFormInner({ mode, googleEnabled = false }: Props) {
             <div>
               <a
                 href={`/api/auth/oauth/google?returnTo=${encodeURIComponent(next)}`}
-                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-paper px-4 py-2.5 text-xs font-medium text-ink transition hover:border-ink/30 hover:bg-tint"
+                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-paper px-4 py-2.5 text-xs font-medium text-ink transition hover:border-ink/30 hover:bg-wash"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24">
                   <path

@@ -42,7 +42,7 @@ Built with **Next.js 15 (App Router)** and **Node 22's native `node:sqlite`**, i
 - **Framework:** [Next.js 15](https://nextjs.org/) (App Router, Server Actions, API routes)
 - **Runtime & Database:** [Node.js 22](https://nodejs.org/) with built-in `node:sqlite` (zero database servers or native C++ modules)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/) with a bespoke, accessible Warm Paper design system (WCAG AA certified)
-- **Typography:** Self-hosted *Inter* & *Instrument Serif* via `next/font/local` (fully offline, zero external font CDNs)
+- **Typography:** Self-hosted *Inter* & *Fraunces* via `next/font/local` (fully offline, zero external font CDNs)
 - **Testing:** Native Node test runner with 200+ unit and integration test assertions
 
 ---
@@ -97,28 +97,7 @@ A ready-to-use `docker-compose.yml` and `Dockerfile` are included:
 docker compose up -d
 ```
 
-The container runs on port `5010` by default with persistent SQLite data and uploads stored in `./data`.
-
----
-
-## How Declutter Scoring Works
-
-Every item you own is continuously evaluated against a transparent 100-point heuristic:
-
-| Signal | Max Points | Rationale |
-|---|---|---|
-| **Idle Time** | 40 | Months elapsed since the item was last used (or acquired) |
-| **Never Used** | 25 | Owned for over a month with zero recorded uses |
-| **Use Frequency** | 20 | Flagged if frequency is set to *Never*, *Rare*, or *Seasonal* |
-| **Low Resale Value** | 15 | Low financial upside where physical storage cost outweighs value |
-| **Duplicates** | 12 | Redundant possessions within the same category |
-| **Out of Season** | 10 | Seasonal items lingering unused across multiple cycles |
-| **Past Cadence** | 10 | Idle time significantly exceeding its expected usage interval |
-| **Sunk Value** | 8 | Rapidly depreciating assets that have already lost most value |
-
-> **Manual Overrides:**  
-> - **Keep it**: Immediately resets score to `0`  
-> - **Get rid of it**: Automatically sets a floor score of `85`
+The container runs on port `5011` by default with persistent SQLite data and uploads stored in `./data`.
 
 ---
 
@@ -129,12 +108,15 @@ Every item you own is continuously evaluated against a transparent 100-point heu
 | `SMPL_DATA_DIR` (or `DECLUTTER_DATA_DIR`) | `./data` | Directory where SQLite database and file uploads are stored |
 | `SMPL_FORCE_SECURE_COOKIE` (or `DECLUTTER_FORCE_SECURE_COOKIE`) | *unset* | Force `Secure` flag on session cookies (useful behind reverse proxies) |
 | `SMPL_INSECURE_COOKIE` (or `DECLUTTER_INSECURE_COOKIE`) | *unset* | Explicitly disable `Secure` cookie flag (for non-HTTPS testing) |
+| `CRON_SECRET` | *unset* | Shared secret (`Authorization: Bearer <secret>` or `x-cron-secret`) that lets cron jobs call operator endpoints: `/api/backup`, `/api/storage/cleanup`, `/api/analytics` |
+| `ADMIN_USER_ID` | `1` | The account allowed to use operator endpoints from a browser session (the first account, for single-owner installs) |
+| `SMPL_BACKUP_MIN_INTERVAL_MS` | `300000` | Minimum gap between automatic cloud backups (R2/S3) |
 
 ---
 
 ## Testing
 
-Run the full suite of unit and integration tests (scoring heuristics, money rounding, dates/DST, and security boundaries):
+Run the full suite of unit and integration tests (money rounding, dates/DST, lifecycle, and security boundaries):
 
 ```bash
 npm test

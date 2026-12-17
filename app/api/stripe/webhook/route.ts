@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import type Stripe from "stripe";
-import { stripe } from "@/lib/stripe";
+import { parseStripeSubscriptionState, stripe } from "@/lib/stripe";
 import {
   getUserById,
   getUserByEmail,
@@ -16,10 +16,14 @@ export async function POST(req: Request) {
   const body = await req.text();
   const headersList = await headers();
   const sig = headersList.get("stripe-signature");
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || "whsec_NVySkznYVoIwDoiNvPNDMesvGkwl9o6l";
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
-  if (!sig || !webhookSecret) {
-    return NextResponse.json({ error: "Missing signature or webhook secret" }, { status: 400 });
+  if (!webhookSecret) {
+    console.error("STRIPE_WEBHOOK_SECRET is not configured; rejecting webhook");
+    return NextResponse.json({ error: "Stripe webhook secret not configured" }, { status: 500 });
+  }
+  if (!sig) {
+    return NextResponse.json({ error: "Missing stripe-signature header" }, { status: 400 });
   }
 
   let event: Stripe.Event;
@@ -48,16 +52,9 @@ export async function POST(req: Request) {
         }
 
         if (userId && subscriptionId) {
-          const sub = (await stripe.subscriptions.retrieve(subscriptionId)) as any;
-          const recurringInterval = sub.items?.data?.[0]?.price?.recurring?.interval;
-          const interval =
-            recurringInterval === "year" ? "yearly" : recurringInterval === "week" ? "trial" : "monthly";
-          const currentPeriodEnd = (sub.current_period_end || sub.items?.data?.[0]?.current_period_end || sub.trial_end) as number | undefined;
-          const renewsAt = currentPeriodEnd
-            ? new Date(currentPeriodEnd * 1000).toISOString().slice(0, 10)
-            : new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-
-          updateUserSubscription(userId, "premium", interval, renewsAt, customerId, subscriptionId);
+          const sub = await stripe.subscriptions.retrieve(subscriptionId);
+          const state = parseStripeSubscriptionState(sub);
+          updateUserSubscription(userId, state.plan, state.interval, state.renewsAt, customerId, subscriptionId);
         }
         break;
       }
@@ -84,15 +81,8 @@ export async function POST(req: Request) {
 
         if (user) {
           if (status === "active" || status === "trialing") {
-            const recurringInterval = sub.items?.data?.[0]?.price?.recurring?.interval;
-            const interval =
-              recurringInterval === "year" ? "yearly" : recurringInterval === "week" ? "trial" : "monthly";
-            const currentPeriodEnd = (sub.current_period_end || sub.items?.data?.[0]?.current_period_end || sub.trial_end) as number | undefined;
-            const renewsAt = currentPeriodEnd
-              ? new Date(currentPeriodEnd * 1000).toISOString().slice(0, 10)
-              : new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-
-            updateUserSubscription(user.id, "premium", interval, renewsAt, customerId, subscriptionId);
+            const state = parseStripeSubscriptionState(sub);
+            updateUserSubscription(user.id, state.plan, state.interval, state.renewsAt, customerId, subscriptionId);
           } else if (status === "canceled" || status === "unpaid") {
             updateUserSubscription(user.id, "free", null, null, customerId, null);
           }

@@ -3,6 +3,7 @@ import { disposeItem, getItem } from "@/lib/db";
 import type { Disposition } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { today } from "@/lib/dates";
+import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,8 +16,8 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: Request, { params }: Ctx) {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  const { id } = await params;
-  const itemId = Number(id);
+  const itemId = parsePositiveIntId((await params).id);
+  if (itemId === null) return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   if (!getItem(user.id, itemId)) return NextResponse.json({ error: "Item not found" }, { status: 404 });
 
   let body: Record<string, unknown>;

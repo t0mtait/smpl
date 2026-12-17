@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiUser } from "@/lib/auth";
-import { getOrCreateShareToken } from "@/lib/db";
+import { getOrCreateShareToken, regenerateShareToken } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,14 +13,17 @@ export const dynamic = "force-dynamic";
  * randomness -- the ONLY secret in the URL, and not derivable from the
  * user id or email.
  */
-export async function POST() {
+export async function POST(req: Request) {
   const user = await apiUser();
   if (!user) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
   try {
-    const token = getOrCreateShareToken(user.id);
+    const body = (await req.json().catch(() => ({}))) as { regenerate?: unknown };
+    // `regenerate` swaps the token, so every link shared earlier stops working.
+    const token =
+      body.regenerate === true ? regenerateShareToken(user.id) : getOrCreateShareToken(user.id);
     const base =
       process.env.APP_URL?.replace(/\/$/, "") ||
       process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ||

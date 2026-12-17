@@ -35,13 +35,14 @@ export interface UserCategoryData {
 }
 
 interface AccountClientProps {
+  stripeEnabled?: boolean;
   initialUser: User;
   initialCategories?: UserCategoryData[];
   stats?: AccountStats;
   initialBackup?: unknown;
 }
 
-export default function AccountClient({ initialUser, initialCategories = [] }: AccountClientProps) {
+export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true }: AccountClientProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -293,7 +294,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
         }
       }
 
-      // If user is managing existing subscription or cancelling
+      // Managing or cancelling an existing subscription goes through Stripe's portal.
       const res = await fetch("/api/stripe/portal", {
         method: "POST",
       });
@@ -302,17 +303,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
         window.location.href = data.url;
         return;
       }
-
-      // Fallback
-      const subRes = await fetch("/api/user/subscription", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: targetPlan, interval: targetInterval }),
-      });
-      const subData = await subRes.json();
-      if (!subRes.ok) throw new Error(subData.error || "Failed to update subscription");
-      setUser(subData.user);
-      router.refresh();
+      throw new Error(data.error || "Billing is not available right now.");
     } catch (err: unknown) {
       setSubMsg({
         type: "error",
@@ -513,7 +504,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                   <input
                     id="user-name"
                     type="text"
-                    className="input text-xs sm:text-sm py-1.5 h-8.5"
+                    className="input text-xs sm:text-sm py-1.5 h-9"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Tom"
@@ -526,7 +517,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                   <input
                     id="user-email"
                     type="email"
-                    className="input text-xs sm:text-sm py-1.5 h-8.5"
+                    className="input text-xs sm:text-sm py-1.5 h-9"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -538,7 +529,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                   </label>
                   <select
                     id="user-currency"
-                    className="input text-xs sm:text-sm py-1.5 h-8.5"
+                    className="input text-xs sm:text-sm py-1.5 h-9"
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
                   >
@@ -561,7 +552,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                     <input
                       id="current-password"
                       type={showOldPassword ? "text" : "password"}
-                      className="input pr-8 text-xs sm:text-sm py-1.5 h-8.5"
+                      className="input pr-8 text-xs sm:text-sm py-1.5 h-9"
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="Required only to change password"
@@ -586,7 +577,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                     <input
                       id="new-password"
                       type={showNewPassword ? "text" : "password"}
-                      className="input pr-8 text-xs sm:text-sm py-1.5 h-8.5"
+                      className="input pr-8 text-xs sm:text-sm py-1.5 h-9"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       minLength={8}
@@ -611,7 +602,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
             <div
               className={`rounded-lg px-3 py-1.5 text-xs ${
                 avatarMsg.type === "success"
-                  ? "border border-accent-line bg-accent-soft text-accent"
+                  ? "border border-accent/30 bg-accent-soft text-accent"
                   : "border border-danger-line bg-danger-soft text-danger"
               }`}
             >
@@ -623,7 +614,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
             <div
               className={`rounded-lg px-3 py-1.5 text-xs ${
                 profileMsg.type === "success"
-                  ? "border border-accent-line bg-accent-soft text-accent"
+                  ? "border border-accent/30 bg-accent-soft text-accent"
                   : "border border-danger-line bg-danger-soft text-danger"
               }`}
             >
@@ -987,7 +978,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
             <div
               className={`mt-3 rounded-lg p-2.5 text-xs ${
                 subMsg.type === "success"
-                  ? "border border-accent-line bg-accent-soft text-accent"
+                  ? "border border-accent/30 bg-accent-soft text-accent"
                   : "border border-danger-line bg-danger-soft text-danger"
               }`}
             >
@@ -995,23 +986,32 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
             </div>
           )}
 
+          {!stripeEnabled && (
+            <p className="mt-3 rounded-lg border border-line bg-wash px-3 py-2 text-xs text-muted">
+              Billing is not configured on this server, so plans can&apos;t be changed here.
+              Self-hosting smpl? Everything you own stays free on your own install.
+            </p>
+          )}
+
           {/* Pricing selector */}
           <div className="mt-3.5 flex items-center justify-center">
             <div className="inline-flex flex-wrap justify-center rounded-xl border border-line bg-paper p-0.5 shadow-sm gap-0.5">
-              <button
-                type="button"
-                onClick={() => setSubInterval("trial")}
-                className={`flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-medium transition-all ${
-                  subInterval === "trial"
-                    ? "bg-brand text-brand-fg shadow-sm"
-                    : "text-muted hover:text-ink"
-                }`}
-              >
-                <span>Free Trial (2 wks)</span>
-                <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.2 text-[9px] font-bold text-emerald-700 dark:text-emerald-400">
-                  $0
-                </span>
-              </button>
+              {!isPro && (
+                <button
+                  type="button"
+                  onClick={() => setSubInterval("trial")}
+                  className={`flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-medium transition-all ${
+                    subInterval === "trial"
+                      ? "bg-brand text-brand-fg shadow-sm"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  <span>Free Trial (2 wks)</span>
+                  <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold text-accent">
+                    $0
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSubInterval("monthly")}
@@ -1033,7 +1033,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                 }`}
               >
                 <span>Yearly ($34.99/yr)</span>
-                <span className="rounded-full bg-accent-soft px-1.5 py-0.2 text-[9px] font-bold text-accent">
+                <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold text-accent">
                   -32%
                 </span>
               </button>
@@ -1085,23 +1085,11 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
                   </li>
                   <li className="flex items-center gap-1.5">
                     <IconExport width={14} height={14} className="text-accent shrink-0" />
-                    <span>Complete CSV & JSON data exporting</span>
+                    <span>Complete CSV, JSON &amp; ZIP data export</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <IconSparkles width={14} height={14} className="text-accent shrink-0" />
-                    <span>Multi-photo &amp; receipt attachments (<em className="italic">Coming Soon!</em>)</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <IconCloud width={14} height={14} className="text-accent shrink-0" />
-                    <span>Automated scheduled backups (<em className="italic">Coming Soon!</em>)</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <IconSparkles width={14} height={14} className="text-accent shrink-0" />
-                    <span>API Access (<em className="italic">Coming Soon!</em>)</span>
-                  </li>
-                  <li className="flex items-center gap-1.5">
-                    <IconCloud width={14} height={14} className="text-accent shrink-0" />
-                    <span>Self-hosting capabilities (<em className="italic">Coming Soon!</em>)</span>
+                    <span>Priority support for calm, indie software</span>
                   </li>
                 </ul>
               </div>
@@ -1168,7 +1156,7 @@ export default function AccountClient({ initialUser, initialCategories = [] }: A
               Self-Hosting:
             </span>
             <span>
-              Self-hosting capabilities and homelab deployment options are <em className="italic">coming soon</em>.
+              Self-hostable with Docker (MIT) — see the README for the one-command setup.
             </span>
           </div>
         </div>

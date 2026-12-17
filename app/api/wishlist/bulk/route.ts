@@ -3,12 +3,15 @@ import { apiUser } from "@/lib/auth";
 import {
   convertWishlistItemToInventory,
   deleteWishlistItem,
+  withTransaction,
   getAvoidedTotals,
   getWishlistItem,
   trackEvent,
   updateWishlistItem,
 } from "@/lib/db";
 import { scheduleAutoBackup } from "@/lib/backup";
+import { normalizeCategory } from "@/lib/format";
+import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +32,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "itemIds must be a non-empty array of numbers" }, { status: 400 });
   }
 
-  const numericIds = itemIds.map(Number).filter(Number.isFinite);
+  const numericIds = itemIds.map(parsePositiveIntId).filter((n): n is number => n !== null);
   if (numericIds.length === 0) {
     return NextResponse.json({ error: "No valid item IDs provided" }, { status: 400 });
   }
@@ -40,9 +43,9 @@ export async function POST(req: Request) {
   }
 
   if (action === "delete") {
-    for (const id of targetIds) {
-      deleteWishlistItem(user.id, id, { avoided: true });
-    }
+    withTransaction(() => {
+      for (const id of targetIds) deleteWishlistItem(user.id, id, { avoided: true });
+    });
     trackEvent("wishlist_skip", { userId: user.id, meta: { count: targetIds.length } });
     scheduleAutoBackup();
     return NextResponse.json({ ok: true, count: targetIds.length, avoided: getAvoidedTotals(user.id) });
@@ -50,10 +53,12 @@ export async function POST(req: Request) {
 
   if (action === "convert") {
     const convertedIds: number[] = [];
-    for (const id of targetIds) {
-      const item = convertWishlistItemToInventory(user.id, id);
-      if (item) convertedIds.push(id);
-    }
+    withTransaction(() => {
+      for (const id of targetIds) {
+        const item = convertWishlistItemToInventory(user.id, id);
+        if (item) convertedIds.push(id);
+      }
+    });
     if (convertedIds.length > 0) {
       trackEvent("wishlist_convert", { userId: user.id, meta: { count: convertedIds.length } });
       scheduleAutoBackup();
@@ -62,15 +67,15 @@ export async function POST(req: Request) {
   }
 
   if (action === "category") {
-    const category = typeof body.category === "string" ? body.category.trim() : "";
+    const category = typeof body.category === "string" ? normalizeCategory(body.category) : "";
     const subcategory = typeof body.subcategory === "string" ? body.subcategory.trim() : "";
     if (!category) {
       return NextResponse.json({ error: "Category is required" }, { status: 400 });
     }
 
-    for (const id of targetIds) {
-      updateWishlistItem(user.id, id, { category, subcategory });
-    }
+    withTransaction(() => {
+      for (const id of targetIds) updateWishlistItem(user.id, id, { category, subcategory });
+    });
     scheduleAutoBackup();
     return NextResponse.json({ ok: true, count: targetIds.length });
   }

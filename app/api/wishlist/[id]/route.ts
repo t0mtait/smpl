@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { deleteWishlistItem, getWishlistItem, parseWishlistPriority, trackEvent, updateWishlistItem } from "@/lib/db";
+import { getAvoidedTotals, getWishlistItem, removeWishlistItem, parseWishlistPriority, trackEvent, updateWishlistItem } from "@/lib/db";
 import type { WishlistInput } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
-import { parseMoneyInput } from "@/lib/validation";
+import { sanitizeExternalUrl } from "@/lib/domain";
+import { parseMoneyInput, parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,9 +15,8 @@ export async function GET(
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const { id } = await params;
-  const numId = Number(id);
-  if (!Number.isFinite(numId)) {
+  const numId = parsePositiveIntId((await params).id);
+  if (numId === null) {
     return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   }
 
@@ -33,9 +33,8 @@ export async function PATCH(
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const { id } = await params;
-  const numId = Number(id);
-  if (!Number.isFinite(numId)) {
+  const numId = parsePositiveIntId((await params).id);
+  if (numId === null) {
     return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   }
 
@@ -60,7 +59,12 @@ export async function PATCH(
     patch.price = parseMoneyInput(body.price);
   }
   if (body.url !== undefined) {
-    patch.url = typeof body.url === "string" ? body.url.trim() : "";
+    const rawUrl = typeof body.url === "string" ? body.url.trim() : "";
+    const url = sanitizeExternalUrl(rawUrl);
+    if (rawUrl && !url) {
+      return NextResponse.json({ error: "Store link must be a valid http(s) URL" }, { status: 400 });
+    }
+    patch.url = url;
   }
   if (body.notes !== undefined) {
     patch.notes = typeof body.notes === "string" ? body.notes.trim() : "";
@@ -77,22 +81,32 @@ export async function PATCH(
   return NextResponse.json({ item: updated });
 }
 
+/**
+ * Remove a wishlist item. By default the removal counts as "skipped" (money
+ * not spent); pass `?avoided=false` to remove a typo/duplicate without
+ * counting it. The response carries what is needed for an Undo.
+ */
 export async function DELETE(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const { id } = await params;
-  const numId = Number(id);
-  if (!Number.isFinite(numId)) {
+  const numId = parsePositiveIntId((await params).id);
+  if (numId === null) {
     return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   }
 
-  const deleted = deleteWishlistItem(user.id, numId, { avoided: true });
-  if (!deleted) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  const avoided = new URL(req.url).searchParams.get("avoided") !== "false";
+  const removed = removeWishlistItem(user.id, numId, { avoided });
+  if (!removed) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  trackEvent("wishlist_skip", { userId: user.id });
-  return NextResponse.json({ ok: true });
+  if (avoided) trackEvent("wishlist_skip", { userId: user.id });
+  return NextResponse.json({
+    ok: true,
+    avoidedId: removed.avoidedId,
+    deletedItem: removed.item,
+    avoided: getAvoidedTotals(user.id),
+  });
 }

@@ -12,6 +12,7 @@
  * and cross-site form posts cannot ride it.
  */
 import crypto from "node:crypto";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
@@ -108,7 +109,7 @@ export function authenticate(email: string, password: string): User | null {
 }
 
 /** The account signed in on this request, or null. */
-export async function currentUser(): Promise<User | null> {
+export const currentUser = cache(async function currentUser(): Promise<User | null> {
   const jar = await cookies();
   const token =
     jar.get(SESSION_COOKIE)?.value || jar.get(LEGACY_SESSION_COOKIE)?.value;
@@ -116,7 +117,7 @@ export async function currentUser(): Promise<User | null> {
   const user = findSessionUser(hashToken(token));
   if (!user) return null;
   return user;
-}
+});
 
 /**
  * The signed-in account, or a redirect to the sign-in page.
@@ -140,3 +141,41 @@ export async function apiUser(): Promise<User | null> {
 }
 
 export { getUserById, purgeExpiredSessions };
+
+/* --------------------------------------------------------------- admin */
+
+function secretMatches(provided: string, secret: string): boolean {
+  const a = Buffer.from(provided);
+  const b = Buffer.from(secret);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * True when the request is allowed to run operator-only endpoints
+ * (backups, storage cleanup, analytics summary, cron jobs):
+ *  - it carries CRON_SECRET as `Authorization: Bearer <secret>` or `x-cron-secret`, or
+ *  - it is signed in as ADMIN_USER_ID (default 1, the first account — right for
+ *    single-owner self-hosted installs).
+ */
+export function isAdminRequest(req: Request, user: User | null): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (secret) {
+    const auth = req.headers.get("authorization") || "";
+    const bearer = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+    const header = req.headers.get("x-cron-secret") || "";
+    if ((bearer && secretMatches(bearer, secret)) || (header && secretMatches(header, secret))) {
+      return true;
+    }
+  }
+  if (!user) return false;
+  const adminId = Number(process.env.ADMIN_USER_ID || 1);
+  return Number.isInteger(adminId) && user.id === adminId;
+}
+
+/** 401 when signed out, 403 when signed in but not an admin, else null. */
+export function adminDenial(req: Request, user: User | null): { status: 401 | 403; error: string } | null {
+  if (isAdminRequest(req, user)) return null;
+  return user
+    ? { status: 403, error: "Forbidden" }
+    : { status: 401, error: "Unauthorized" };
+}

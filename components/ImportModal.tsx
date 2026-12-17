@@ -21,6 +21,7 @@ export function ImportModal({ isOpen, onClose, onSuccess }: ImportModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successCount, setSuccessCount] = useState<number | null>(null);
+  const [dragActive, setDragActive] = useState(false);
 
   if (!isOpen) return null;
 
@@ -37,9 +38,13 @@ export function ImportModal({ isOpen, onClose, onSuccess }: ImportModalProps) {
     setParseWarnings(result.warnings);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const readFile = (file: File) => {
+    const looksLikeCsv =
+      /\.(csv|txt)$/i.test(file.name) || file.type === "text/csv" || file.type === "text/plain";
+    if (!looksLikeCsv) {
+      setError("Please choose a .csv or .txt file.");
+      return;
+    }
     setFileName(file.name);
     setError(null);
     const reader = new FileReader();
@@ -54,6 +59,18 @@ export function ImportModal({ isOpen, onClose, onSuccess }: ImportModalProps) {
       setError("Failed to read the selected file.");
     };
     reader.readAsText(file);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) readFile(file);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) readFile(file);
   };
 
   const handleDownloadTemplate = () => {
@@ -188,7 +205,24 @@ export function ImportModal({ isOpen, onClose, onSuccess }: ImportModalProps) {
             {activeTab === "file" ? (
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-line-soft hover:border-accent/60 rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer bg-wash/30 hover:bg-wash/70 transition-colors"
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  setDragActive(false);
+                }}
+                onDrop={handleDrop}
+                className={`border-2 border-dashed rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-colors ${
+                  dragActive
+                    ? "border-accent bg-accent-soft/40"
+                    : "border-line-soft hover:border-accent/60 bg-wash/30 hover:bg-wash/70"
+                }`}
               >
                 <input
                   ref={fileInputRef}

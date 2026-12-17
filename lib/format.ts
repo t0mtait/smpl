@@ -1,3 +1,5 @@
+import { TERMINAL_STATUSES, isOffloadedItem } from "./domain.ts";
+
 export const SUPPORTED_CURRENCIES = [
   { code: "USD", symbol: "$", label: "USD ($) - US Dollar" },
   { code: "EUR", symbol: "€", label: "EUR (€) - Euro" },
@@ -152,22 +154,22 @@ export function getYearStyle(value: string | null | undefined): string {
   if (!m) return "";
   const year = parseInt(m[1], 10);
   const styles: Record<number, string> = {
-    2026: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-    2025: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
-    2024: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
-    2023: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
-    2022: "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
-    2021: "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300",
-    2020: "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300",
-    2019: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300",
-    2018: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950/60 dark:text-fuchsia-300",
+    2026: "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
+    2025: "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
+    2024: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
+    2023: "bg-amber-700/10 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200",
+    2022: "bg-rose-700/10 text-rose-800 dark:bg-rose-400/15 dark:text-rose-200",
+    2021: "bg-teal-700/10 text-teal-800 dark:bg-teal-400/15 dark:text-teal-200",
+    2020: "bg-orange-700/10 text-orange-800 dark:bg-orange-400/15 dark:text-orange-200",
+    2019: "bg-indigo-700/10 text-indigo-800 dark:bg-indigo-400/15 dark:text-indigo-200",
+    2018: "bg-fuchsia-700/10 text-fuchsia-800 dark:bg-fuchsia-400/15 dark:text-fuchsia-200",
   };
   if (styles[year]) return styles[year];
   const palette = [
-    "bg-lime-100 text-lime-800 dark:bg-lime-950/60 dark:text-lime-300",
-    "bg-cyan-100 text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300",
-    "bg-pink-100 text-pink-800 dark:bg-pink-950/60 dark:text-pink-300",
-    "bg-yellow-100 text-yellow-800 dark:bg-yellow-950/60 dark:text-yellow-300",
+    "bg-lime-700/10 text-lime-800 dark:bg-lime-400/15 dark:text-lime-200",
+    "bg-cyan-700/10 text-cyan-800 dark:bg-cyan-400/15 dark:text-cyan-200",
+    "bg-pink-700/10 text-pink-800 dark:bg-pink-400/15 dark:text-pink-200",
+    "bg-yellow-700/10 text-yellow-800 dark:bg-yellow-400/15 dark:text-yellow-200",
   ];
   return palette[Math.abs(year) % palette.length];
 }
@@ -193,7 +195,7 @@ export const STATUS_LABELS: Record<string, string> = {
   owned: "Owned",
   sold: "Sold",
   donated: "Donated",
-  disposed: "Thrown Out",
+  disposed: "Disposed",
   closed: "Closed",
 };
 
@@ -202,11 +204,11 @@ export const STATUS_STYLES: Record<string, string> = {
   occasional_use: "bg-warn-soft text-warn",
   rare_use: "bg-danger-soft text-danger",
   purgatory: "bg-clay-soft text-clay",
-  offloaded_sold: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+  offloaded_sold: "bg-accent-soft text-accent",
   offloaded: "bg-wash text-muted",
   listed: "bg-warn-soft text-warn",
   owned: "bg-warn-soft text-warn",
-  sold: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+  sold: "bg-accent-soft text-accent",
   donated: "bg-wash text-muted",
   disposed: "bg-wash text-muted",
   closed: "bg-wash text-muted",
@@ -228,13 +230,7 @@ export function getItemStatusInfo(item: {
     };
   }
 
-  const isOffloaded =
-    item.status === "sold" ||
-    item.status === "donated" ||
-    item.status === "disposed" ||
-    item.status === "closed" ||
-    item.status === "offloaded" ||
-    Boolean(item.offloadedDate && item.status !== "owned");
+  const isOffloaded = isOffloadedItem(item);
 
   if (isOffloaded) {
     const hasDollar =
@@ -283,7 +279,7 @@ export function getItemStatusInfo(item: {
  * Terminal states: the item is no longer in the inventory. "closed" means it
  * went away without a recorded outcome — not a sale, not a donation.
  */
-export const TERMINAL_STATUSES = ["sold", "donated", "disposed", "closed"] as const;
+export { TERMINAL_STATUSES };
 
 export const FREQUENCY_LABELS: Record<string, string> = {
   daily: "Heavy",
@@ -329,48 +325,48 @@ export function formatCategory(category: string | null | undefined): string {
 }
 
 export const CATEGORY_STYLES: Record<string, string> = {
-  clothing: "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
-  electronics: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
-  home: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-  kitchen: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
-  sports: "bg-lime-100 text-lime-800 dark:bg-lime-950/60 dark:text-lime-300",
-  hobbies: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
-  tools: "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300",
-  misc: "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300",
+  clothing: "bg-rose-700/10 text-rose-800 dark:bg-rose-400/15 dark:text-rose-200",
+  electronics: "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
+  home: "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
+  kitchen: "bg-amber-700/10 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200",
+  sports: "bg-lime-700/10 text-lime-800 dark:bg-lime-400/15 dark:text-lime-200",
+  hobbies: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
+  tools: "bg-orange-700/10 text-orange-800 dark:bg-orange-400/15 dark:text-orange-200",
+  misc: "bg-stone-700/10 text-stone-800 dark:bg-stone-400/15 dark:text-stone-200",
   // Legacy aliases
-  furniture: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-  appliance: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-  computer: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
-  phone: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
-  console: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
-  hobby: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
-  toys: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
-  books: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
-  entertainment: "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300",
-  camping: "bg-lime-100 text-lime-800 dark:bg-lime-950/60 dark:text-lime-300",
-  health: "bg-lime-100 text-lime-800 dark:bg-lime-950/60 dark:text-lime-300",
-  vehicle: "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300",
-  documents: "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300",
-  jewelry: "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300",
-  christmas: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-  uncategorized: "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300",
+  furniture: "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
+  appliance: "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
+  computer: "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
+  phone: "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
+  console: "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
+  hobby: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
+  toys: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
+  books: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
+  entertainment: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
+  camping: "bg-lime-700/10 text-lime-800 dark:bg-lime-400/15 dark:text-lime-200",
+  health: "bg-lime-700/10 text-lime-800 dark:bg-lime-400/15 dark:text-lime-200",
+  vehicle: "bg-orange-700/10 text-orange-800 dark:bg-orange-400/15 dark:text-orange-200",
+  documents: "bg-stone-700/10 text-stone-800 dark:bg-stone-400/15 dark:text-stone-200",
+  jewelry: "bg-stone-700/10 text-stone-800 dark:bg-stone-400/15 dark:text-stone-200",
+  christmas: "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
+  uncategorized: "bg-stone-700/10 text-stone-800 dark:bg-stone-400/15 dark:text-stone-200",
 };
 
 const CATEGORY_PALETTE = [
-  "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
-  "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
-  "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-  "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
-  "bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300",
-  "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300",
-  "bg-cyan-100 text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300",
-  "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950/60 dark:text-fuchsia-300",
-  "bg-lime-100 text-lime-800 dark:bg-lime-950/60 dark:text-lime-300",
-  "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300",
-  "bg-yellow-100 text-yellow-800 dark:bg-yellow-950/60 dark:text-yellow-300",
-  "bg-pink-100 text-pink-800 dark:bg-pink-950/60 dark:text-pink-300",
-  "bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300",
-  "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
+  "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
+  "bg-amber-700/10 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200",
+  "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
+  "bg-rose-700/10 text-rose-800 dark:bg-rose-400/15 dark:text-rose-200",
+  "bg-violet-700/10 text-violet-800 dark:bg-violet-400/15 dark:text-violet-200",
+  "bg-orange-700/10 text-orange-800 dark:bg-orange-400/15 dark:text-orange-200",
+  "bg-cyan-700/10 text-cyan-800 dark:bg-cyan-400/15 dark:text-cyan-200",
+  "bg-fuchsia-700/10 text-fuchsia-800 dark:bg-fuchsia-400/15 dark:text-fuchsia-200",
+  "bg-lime-700/10 text-lime-800 dark:bg-lime-400/15 dark:text-lime-200",
+  "bg-indigo-700/10 text-indigo-800 dark:bg-indigo-400/15 dark:text-indigo-200",
+  "bg-yellow-700/10 text-yellow-800 dark:bg-yellow-400/15 dark:text-yellow-200",
+  "bg-pink-700/10 text-pink-800 dark:bg-pink-400/15 dark:text-pink-200",
+  "bg-teal-700/10 text-teal-800 dark:bg-teal-400/15 dark:text-teal-200",
+  "bg-blue-700/10 text-blue-800 dark:bg-blue-400/15 dark:text-blue-200",
 ];
 
 export function getCategoryStyle(category: string | null | undefined): string {

@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
-import { apiUser } from "@/lib/auth";
+import { adminDenial, apiUser } from "@/lib/auth";
 import { cleanupOrphanedPhotos } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST() {
-  const user = await apiUser();
-  if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+export async function POST(req: Request) {
+  const denial = adminDenial(req, await apiUser());
+  if (denial) return NextResponse.json({ error: denial.error }, { status: denial.status });
 
   try {
     const result = await cleanupOrphanedPhotos();

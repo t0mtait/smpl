@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR, getDb } from "./db.ts";
-import { isS3Configured, saveFile, getFile, getStorageConfig } from "./storage.ts";
+import { DATA_DIR, getDb } from "./db/connection.ts";
+import { isS3Configured, saveFile, getFile, getStorageConfig, listFiles, deleteFile } from "./storage.ts";
 
 export interface BackupCounts {
   users: number;
@@ -98,7 +98,7 @@ export function getBackupStatus(): BackupStatus {
  * structured JSON data of all tables, uploading both to Cloudflare R2 / S3
  * and keeping a local safety snapshot.
  */
-export async function performDatabaseBackup(): Promise<BackupResult> {
+async function runBackup(): Promise<BackupResult> {
   const config = getStorageConfig();
   const db = getDb();
   const dbName = fs.existsSync(path.join(DATA_DIR, "declutter.db")) ? "declutter.db" : "smpl.db";
@@ -177,7 +177,7 @@ export async function performDatabaseBackup(): Promise<BackupResult> {
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     const sqliteKeys = [
       "backups/smpl-latest.sqlite",
-      "backups/declutter-latest.sqlite",
+      ...(dbName === "declutter.db" ? ["backups/declutter-latest.sqlite"] : []),
       `backups/smpl-${timestamp}.sqlite`,
     ];
     const jsonKeys = [
@@ -212,6 +212,7 @@ export async function performDatabaseBackup(): Promise<BackupResult> {
         });
       }
       uploadedToCloud = true;
+      await pruneTimestampedBackups();
     }
 
     const newStatus: BackupStatus = {
@@ -264,7 +265,67 @@ export async function performDatabaseBackup(): Promise<BackupResult> {
   }
 }
 
+/** Keep only the newest N timestamped snapshot pairs in the bucket. */
+export const BACKUP_RETENTION = 14;
+export const AUTO_BACKUP_MIN_INTERVAL_MS = 5 * 60 * 1000;
+
+async function pruneTimestampedBackups(): Promise<void> {
+  try {
+    const objects = await listFiles("backups/smpl-");
+    const stamped = objects.filter((o) => /^backups\/smpl-\d{4}-.*\.(sqlite|json)$/.test(o.key));
+    const stamps = Array.from(
+      new Set(stamped.map((o) => o.key.replace(/^backups\/smpl-/, "").replace(/\.(sqlite|json)$/, "")))
+    ).sort(); // ISO timestamps sort chronologically
+    const stale = new Set(stamps.slice(0, Math.max(0, stamps.length - BACKUP_RETENTION)));
+    for (const o of stamped) {
+      const stamp = o.key.replace(/^backups\/smpl-/, "").replace(/\.(sqlite|json)$/, "");
+      if (stale.has(stamp)) await deleteFile(o.key);
+    }
+  } catch (err) {
+    console.warn("[Backup] Failed to prune old backups:", err);
+  }
+}
+
+/* ---------------------------------------------------------- serialization */
+
+let inFlightBackup: Promise<BackupResult> | null = null;
+let rerunRequested = false;
+
+/**
+ * Create a backup. Overlapping calls coalesce: while one runs, further calls
+ * share its result, and one extra run is queued so late writes are captured.
+ */
+export function performDatabaseBackup(): Promise<BackupResult> {
+  if (inFlightBackup) {
+    rerunRequested = true;
+    return inFlightBackup;
+  }
+  const run = (async () => {
+    try {
+      let result = await runBackup();
+      while (rerunRequested) {
+        rerunRequested = false;
+        result = await runBackup();
+      }
+      return result;
+    } finally {
+      inFlightBackup = null;
+      rerunRequested = false;
+    }
+  })();
+  inFlightBackup = run;
+  return run;
+}
+
 let autoBackupTimer: NodeJS.Timeout | null = null;
+let lastAutoBackupAt = 0;
+
+function minBackupIntervalMs(): number {
+  const n = Number(process.env.SMPL_BACKUP_MIN_INTERVAL_MS);
+  return Number.isFinite(n) && n >= 0 && process.env.SMPL_BACKUP_MIN_INTERVAL_MS !== undefined
+    ? n
+    : AUTO_BACKUP_MIN_INTERVAL_MS;
+}
 
 /**
  * Schedules an asynchronous debounced automatic backup.
@@ -280,13 +341,19 @@ export function scheduleAutoBackup(delayMs = 5000): void {
     clearTimeout(autoBackupTimer);
   }
 
+  // Never hit the bucket more than once per cooldown window.
+  const sinceLast = Date.now() - lastAutoBackupAt;
+  const wait = Math.max(delayMs, minBackupIntervalMs() - sinceLast);
+
   autoBackupTimer = setTimeout(async () => {
+    autoBackupTimer = null;
     try {
+      lastAutoBackupAt = Date.now();
       await performDatabaseBackup();
     } catch (err) {
       console.error("[AutoBackup] Scheduled auto-backup failed:", err);
     }
-  }, delayMs);
+  }, wait);
 
   if (typeof autoBackupTimer.unref === "function") {
     autoBackupTimer.unref();

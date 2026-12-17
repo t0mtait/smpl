@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getItem, listUserCategories } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import { isOffloadedItem, safeReturnTo } from "@/lib/domain";
+import { parsePositiveIntId } from "@/lib/validation";
 import { IconArrowLeft } from "@/components/icons";
 import { ActiveSectionSync } from "@/components/NavigationContext";
 import ItemForm from "../../ItemForm";
@@ -18,19 +20,15 @@ export default async function EditItemPage({
   const { id } = await params;
   const sp = searchParams ? await searchParams : {};
   const user = await requireUser(`/items/${id}/edit`);
-  const item = getItem(user.id, Number(id));
+  const itemId = parsePositiveIntId(id);
+  const item = itemId === null ? null : getItem(user.id, itemId);
   if (!item) notFound();
   const initialCategories = listUserCategories(user.id);
 
-  const isOffloaded =
-    item.status === "sold" ||
-    item.status === "donated" ||
-    item.status === "disposed" ||
-    item.status === "closed" ||
-    item.status === "offloaded" ||
-    Boolean(item.offloadedDate && item.status !== "owned");
+  const isOffloaded = isOffloadedItem(item);
 
-  const rawReturnTo = typeof sp.returnTo === "string" ? sp.returnTo : null;
+  const rawReturnTo =
+    typeof sp.returnTo === "string" && safeReturnTo(sp.returnTo, "") ? sp.returnTo : null;
   const navSection =
     item.status === "purgatory" || rawReturnTo?.startsWith("/purgatory")
       ? "purgatory"

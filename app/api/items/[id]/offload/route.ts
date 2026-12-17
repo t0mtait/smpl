@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { getItem, offloadItem } from "@/lib/db";
+import type { Disposition } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { currentQuarter } from "@/lib/dates";
+import { parseMoneyInput, parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const DISPOSITIONS: Disposition[] = ["sold", "donated", "disposed", "closed"];
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -12,8 +16,8 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: Request, { params }: Ctx) {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  const { id } = await params;
-  const itemId = Number(id);
+  const itemId = parsePositiveIntId((await params).id);
+  if (itemId === null) return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   if (!getItem(user.id, itemId)) return NextResponse.json({ error: "Item not found" }, { status: 404 });
 
   let body: Record<string, unknown> = {};
@@ -23,10 +27,11 @@ export async function POST(req: Request, { params }: Ctx) {
     // defaults apply
   }
 
-  const rawAmount = body.amount !== undefined && body.amount !== null && body.amount !== ""
-    ? Number(body.amount)
-    : 0;
-  const amount = Number.isFinite(rawAmount) ? Math.max(0, rawAmount) : 0;
+  // Blank means "no proceeds recorded" (null); only a sale keeps an amount.
+  const amount = parseMoneyInput(body.amount);
+  const disposition = DISPOSITIONS.includes(body.disposition as Disposition)
+    ? (body.disposition as Disposition)
+    : undefined;
 
   const dateStr =
     typeof body.date === "string" && body.date.trim()
@@ -35,6 +40,6 @@ export async function POST(req: Request, { params }: Ctx) {
 
   const notes = typeof body.notes === "string" ? body.notes.trim() : "";
 
-  const item = offloadItem(user.id, itemId, amount, dateStr, notes);
+  const item = offloadItem(user.id, itemId, amount, dateStr, notes, disposition);
   return NextResponse.json({ item });
 }

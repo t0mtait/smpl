@@ -1,25 +1,22 @@
 import { NextResponse } from "next/server";
-import { apiUser } from "@/lib/auth";
+import { adminDenial, apiUser } from "@/lib/auth";
 import { getBackupStatus, performDatabaseBackup } from "@/lib/backup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const user = await apiUser();
-  if (!user) {
-    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  }
+// Operator-only: CRON_SECRET or the admin account (ADMIN_USER_ID, default 1).
 
-  const status = getBackupStatus();
-  return NextResponse.json(status);
+export async function GET(req: Request) {
+  const denial = adminDenial(req, await apiUser());
+  if (denial) return NextResponse.json({ error: denial.error }, { status: denial.status });
+
+  return NextResponse.json(getBackupStatus());
 }
 
-export async function POST() {
-  const user = await apiUser();
-  if (!user) {
-    return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  }
+export async function POST(req: Request) {
+  const denial = adminDenial(req, await apiUser());
+  if (denial) return NextResponse.json({ error: denial.error }, { status: denial.status });
 
   const result = await performDatabaseBackup();
   if (!result.ok) {

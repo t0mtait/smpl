@@ -20,7 +20,6 @@ import {
   STATUS_LABELS,
   TERMINAL_STATUSES,
 } from "../lib/format.ts";
-import { scoreItem, scoreAll, findDuplicateItemIds } from "../lib/scoring.ts";
 import { computeStats } from "../lib/stats.ts";
 import type { Item, Disposal } from "../lib/db.ts";
 
@@ -101,93 +100,11 @@ check("undefined money is unknown", isUnknownMoney(undefined));
 check("zero money is known", !isUnknownMoney(0));
 check("a real amount is known", !isUnknownMoney(5));
 
-/* ------------------------------------------ an unknown value carries no signal */
-
-{
-  const unknown = scoreItem(makeItem({ currentValue: null }), new Set());
-  check(
-    "an unknown value does not claim 'no resale value'",
-    !unknown.reasons.some((r) => r.label.includes("resale")),
-    JSON.stringify(unknown.reasons.map((r) => r.label))
-  );
-
-  const zero = scoreItem(makeItem({ currentValue: 0 }), new Set());
-  check(
-    "a zero value does claim 'no resale value'",
-    zero.reasons.some((r) => r.label.includes("No resale value")),
-    JSON.stringify(zero.reasons.map((r) => r.label))
-  );
-  check("a zero value scores higher than an unknown one", zero.score > unknown.score);
-}
-
-/* ------------------------------------------------- an unknown price is not $0 */
-
-{
-  // The "value lost" signal needs both prices. With one unknown it must
-  // not fire, and it must not fire on a $0-vs-known pair either.
-  const bothKnown = scoreItem(
-    makeItem({ purchasePrice: 200, currentValue: 50 }),
-    new Set()
-  );
-  const oneUnknown = scoreItem(
-    makeItem({ purchasePrice: null, currentValue: 50 }),
-    new Set()
-  );
-  const freeItem = scoreItem(makeItem({ purchasePrice: 0, currentValue: 50 }), new Set());
-
-  check(
-    "a known loss is reported",
-    bothKnown.reasons.some((r) => r.label.toLowerCase().includes("lost") || r.label.toLowerCase().includes("value")),
-    JSON.stringify(bothKnown.reasons.map((r) => r.label))
-  );
-  check(
-    "an unknown purchase price is not reported as a loss",
-    !oneUnknown.reasons.some((r) => r.label.toLowerCase().includes("lost")),
-    JSON.stringify(oneUnknown.reasons.map((r) => r.label))
-  );
-  check(
-    "a $0 purchase is not reported as a loss either",
-    !freeItem.reasons.some((r) => r.label.toLowerCase().includes("lost")),
-    JSON.stringify(freeItem.reasons.map((r) => r.label))
-  );
-}
-
-/* --------------------------------------------------- duplicate price evidence */
-
-{
-  // Two same-name items: one price unknown, one known. An unknown price
-  // cannot rule the duplicate out.
-  const unknownVsKnown = findDuplicateItemIds([
-    makeItem({ id: 1, name: "Coffee grinder 1", purchasePrice: null }),
-    makeItem({ id: 2, name: "Coffee grinder 2", purchasePrice: 60 }),
-  ]);
-  check(
-    "an unknown price cannot rule out a duplicate",
-    unknownVsKnown.has(1) && unknownVsKnown.has(2),
-    [...unknownVsKnown].join(",")
-  );
-
-  // Two known but very different prices do rule it out.
-  const knownDiffer = findDuplicateItemIds([
-    makeItem({ id: 1, name: "iPhone 7", purchasePrice: 400 }),
-    makeItem({ id: 2, name: "iPhone 9", purchasePrice: 900 }),
-  ]);
-  eq("known different prices rule out a duplicate", knownDiffer.size, 0);
-}
-
 /* ----------------------------------------------------------- closed is terminal */
 
 {
   eq("closed is a terminal status", TERMINAL_STATUSES.includes("closed" as never), true);
   eq("closed has a label", STATUS_LABELS.closed, "Closed");
-
-  // A closed item is not an owned item, so it is not a declutter candidate.
-  const scored = scoreAll([
-    makeItem({ id: 1, name: "Owned dead", lastUsedAt: null, useFrequency: "never" }),
-    makeItem({ id: 2, name: "Closed thing", status: "closed" }),
-  ]);
-  eq("closed items are excluded from scoring", scored.length, 1);
-  check("the remaining item is the owned one", scored[0].item.id === 1);
 }
 
 /* ------------------------------------------------------------------- stats */

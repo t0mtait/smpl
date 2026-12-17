@@ -12,7 +12,6 @@
  *   - reading it back gives 0 days, never -1
  */
 import { toDateOnly, today, parseDateOnly, daysFromNow, daysSinceDate, quarterToOrder, orderToQuarter } from "../lib/dates.ts";
-import { daysSince } from "../lib/scoring.ts";
 import { formatDate, formatQuarter } from "../lib/format.ts";
 
 let passed = 0;
@@ -50,17 +49,14 @@ function eq(name: string, actual: unknown, expected: unknown) {
 
 {
   // daysSince of today's date is 0 — never negative.
-  eq("daysSince(today) is 0", daysSince(today()), 0);
   eq("daysSinceDate(today) is 0", daysSinceDate(today()), 0);
 
   // A date N days back is N days back, whatever time it is.
   for (const n of [1, 3, 30, 90, 365]) {
-    eq(`daysSince(${n} days ago) is ${n}`, daysSince(daysFromNow(-n)), n);
     eq(`daysSinceDate(${n} days ago) is ${n}`, daysSinceDate(daysFromNow(-n)), n);
   }
 
   // A future date is negative, and stays consistent.
-  eq("daysSince(tomorrow) is -1", daysSince(daysFromNow(1)), -1);
 }
 
 /* ------------------------------------------- the write/read round trip */
@@ -77,7 +73,7 @@ function eq(name: string, actual: unknown, expected: unknown) {
   const localDay = parseDateOnly(localString)?.getDate();
 
   eq("the local string parses to the local day", localDay, now.getDate());
-  eq("reading the local string back gives 0 days", daysSince(localString), 0);
+  eq("reading the local string back gives 0 days", daysSinceDate(localString), 0);
 
   if (utcDay !== localDay) {
     // The UTC string is a different calendar day, so reading it back
@@ -85,8 +81,8 @@ function eq(name: string, actual: unknown, expected: unknown) {
     // "today is -1 days old" bug this module exists to prevent.
     check(
       "a UTC date string on another day does not read back as today",
-      daysSince(utcString) !== 0,
-      `got ${daysSince(utcString)}`
+      daysSinceDate(utcString) !== 0,
+      `got ${daysSinceDate(utcString)}`
     );
   }
 }

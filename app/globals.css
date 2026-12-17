@@ -154,8 +154,7 @@
 
   body {
     @apply text-ink;
-    font-family: var(--font-lora), ui-serif, Georgia, Cambria, serif;
-    font-feature-settings: "ss01";
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
     background-color: rgb(var(--c-paper));
     /* A very faint wash keeps the paper from reading as flat grey. The
        card colour is near-white in light mode and slightly lifted in
@@ -211,7 +210,7 @@
   /* Display headings use Fraunces — this is what gives the app a voice
      instead of looking like every other Tailwind dashboard. */
   .display {
-    font-family: var(--font-lora), ui-serif, Georgia, Cambria, serif;
+    font-family: var(--font-display), ui-serif, Georgia, serif;
     /* Fraunces carries an optical-size axis: the browser picks the
        letterforms that suit the rendered size, so large headings get
        the high-contrast cut and small ones stay sturdy. */
@@ -348,25 +347,6 @@
   }
   .animate-chart-zoom {
     animation: chart-zoom-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  .rainbow-gradient {
-    background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444);
-    background-size: 300% 300%;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    animation: rainbow-shift 5s ease infinite;
-  }
-}
-
-@keyframes rainbow-shift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
   }
 }
 

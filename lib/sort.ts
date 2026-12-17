@@ -3,9 +3,8 @@
  *
  * Pure and client-safe on purpose: this module is imported by a client
  * component, so it must not pull the database into the browser bundle.
- * The only value import is `daysSince` from lib/scoring.ts, whose own
- * value graph reaches only lib/dates.ts (no imports at all). lib/db.ts
- * enters as a *type* only, and `import type` is erased at compile time,
+ * Its value imports are lib/dates.ts, lib/format.ts and lib/domain.ts, none
+ * of which touch the database. The db types enter as a *type* only, and `import type` is erased at compile time,
  * so node:sqlite never lands in the client graph.
  *
  * The rules encoded here are the ones the table view cannot get wrong:
@@ -18,9 +17,9 @@
  *     produces the same order — no row shuffle between renders.
  */
 
-import type { Item } from "./db.ts";
-import { daysSince } from "./scoring.ts";
-import { currentQuarter, quarterToOrder } from "./dates.ts";
+import type { Item } from "./db/types.ts";
+import { isOffloadedItem } from "./domain.ts";
+import { currentQuarter, daysSinceDate, quarterToOrder } from "./dates.ts";
 
 export type SortKey = "name" | "brand" | "category" | "subcategory" | "quality" | "status" | "value" | "acquired" | "offloaded" | "idle" | "added";
 export type SortDirection = "asc" | "desc";
@@ -50,9 +49,6 @@ export function itemStatusRankKey(item: Item): string {
   if (statusStr === "disposed") return "disposed";
   if (statusStr === "closed") return "closed";
   if (statusStr === "offloaded") return "offloaded";
-  if (Boolean(item.offloadedDate && statusStr !== "owned")) {
-    return (item.disposalAmount != null && item.disposalAmount > 0) ? "sold" : "offloaded";
-  }
   const freq = item.useFrequency || "";
   if (freq === "daily" || freq === "weekly" || statusStr === "heavy_use") {
     return "heavy_use";
@@ -134,7 +130,7 @@ export function toggleSort(current: SortState, key: SortKey): SortState {
 
 /** How many days an item has gone unused, or null if we never recorded it. */
 export function idleDays(item: Item): number | null {
-  return daysSince(item.lastUsedAt ?? item.purchaseDate);
+  return daysSinceDate(item.lastUsedAt ?? item.purchaseDate);
 }
 
 /**
@@ -233,7 +229,7 @@ export function sortItems(items: readonly Item[], sort: SortState): Item[] {
 }
 
 /**
- * Narrow a list of items by search (name or brand only), category, subcategory, and status.
+ * Narrow a list of items by search (name, brand, location or notes), category, subcategory, and status.
  */
 export function filterItems(items: readonly Item[], filters: InventoryFilters): Item[] {
   const query = filters.query.trim().toLowerCase();
@@ -251,13 +247,7 @@ export function filterItems(items: readonly Item[], filters: InventoryFilters): 
     }
     if (filters.status !== "all") {
       const key = itemStatusRankKey(item);
-      const isOffloaded =
-        key === "offloaded" ||
-        key === "offloaded_sold" ||
-        key === "sold" ||
-        key === "donated" ||
-        key === "disposed" ||
-        key === "closed";
+      const isOffloaded = isOffloadedItem(item);
 
       if (filters.status === "owned") {
         if (item.status !== "owned" || isOffloaded || key === "purgatory") return false;
@@ -283,7 +273,9 @@ export function filterItems(items: readonly Item[], filters: InventoryFilters): 
     if (!query) return true;
     return (
       item.name.toLowerCase().includes(query) ||
-      Boolean(item.brand && item.brand.toLowerCase().includes(query))
+      Boolean(item.brand && item.brand.toLowerCase().includes(query)) ||
+      Boolean(item.location && item.location.toLowerCase().includes(query)) ||
+      Boolean(item.description && item.description.toLowerCase().includes(query))
     );
   });
 }

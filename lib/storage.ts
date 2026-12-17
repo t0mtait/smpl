@@ -5,8 +5,10 @@ import {
   PutObjectCommand,
   GetObjectCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
-import { UPLOAD_DIR, getDb } from "./db.ts";
+import { UPLOAD_DIR, getDb } from "./db/connection.ts";
+import { countItemsByPhotoPath } from "./db/items.ts";
 
 // Cloudflare R2 / S3 Configuration from environment
 const S3_ENDPOINT = process.env.R2_ENDPOINT || process.env.S3_ENDPOINT;
@@ -159,6 +161,36 @@ export async function deleteFile(filename: string): Promise<void> {
       // non-fatal
     }
   }
+}
+
+/**
+ * Delete a photo file only when no item references it any more. Call AFTER
+ * the DB row has been deleted/updated so the reference count is current.
+ */
+export async function safeDeleteItemPhoto(photoPath: string | null | undefined): Promise<void> {
+  if (!photoPath) return;
+  if (countItemsByPhotoPath(photoPath) > 0) return;
+  await deleteFile(photoPath);
+}
+
+/**
+ * Lists object keys under a prefix (cloud storage only; local mode returns []).
+ */
+export async function listFiles(prefix: string): Promise<{ key: string; lastModified: Date | null }[]> {
+  if (!isS3Configured) return [];
+  const client = getS3Client();
+  const out: { key: string; lastModified: Date | null }[] = [];
+  let token: string | undefined;
+  do {
+    const res = await client.send(
+      new ListObjectsV2Command({ Bucket: S3_BUCKET, Prefix: normalizeKey(prefix), ContinuationToken: token })
+    );
+    for (const o of res.Contents ?? []) {
+      if (o.Key) out.push({ key: o.Key, lastModified: o.LastModified ?? null });
+    }
+    token = res.IsTruncated ? res.NextContinuationToken : undefined;
+  } while (token);
+  return out;
 }
 
 /**

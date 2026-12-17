@@ -8,6 +8,7 @@ import {
   startSession,
 } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/db";
+import { getClientIp } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,8 +27,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
   }
 
-  // Rate limit: 5 attempts per minute per email
-  const rl = checkRateLimit(`login:${email}`, 5, 60);
+  // Two buckets: per IP (blocks scanning), and per IP + email (blocks brute
+  // force on one account without letting a stranger lock the owner out).
+  const ip = getClientIp(req);
+  const ipLimit = checkRateLimit(`login:ip:${ip}`, 20, 60);
+  const pairLimit = ipLimit.allowed ? checkRateLimit(`login:${ip}:${email}`, 5, 60) : ipLimit;
+  const rl = pairLimit;
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Too many login attempts. Please wait 1 minute before trying again." },

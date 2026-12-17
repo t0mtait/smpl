@@ -2,11 +2,11 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "smpl. — 30-day impulse cooldown",
+    name: "smpl. — a 30-day wishlist and a calm inventory",
     short_name: "smpl.",
     description:
-      "Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend.",
-    start_url: "/wishlist",
+      "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own.",
+    start_url: "/",
     display: "standalone",
     background_color: "#f6f3ee",
     theme_color: "#1c1917",

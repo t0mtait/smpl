@@ -18,6 +18,8 @@ export interface ShareSnapshot {
   totalValueOwned: number;
   lifetimeRecovered: number;
   declutterRate: number;
+  /** ISO 4217 code of the owner's currency. */
+  currency: string;
 }
 
 /** Format a number for the card: 2875 -> "2,875". */
@@ -25,8 +27,16 @@ export function formatShareNumber(n: number): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
-/** Format money without cents: 2875 -> "$2,875". */
-export function formatShareMoney(n: number): string {
+/** Format money without cents in the owner's currency: 2875 -> "$2,875" / "€2,875". */
+export function formatShareMoney(n: number, currency = "USD"): string {
   const rounded = Math.round(n);
-  return `$${rounded.toLocaleString("en-US")}`;
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(rounded);
+  } catch {
+    return `$${rounded.toLocaleString("en-US")}`;
+  }
 }

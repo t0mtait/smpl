@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { isSecureRequest } from "@/lib/auth";
+import { safeReturnTo } from "@/lib/domain";
 import {
   createOAuthState,
   getAppBaseUrl,
@@ -15,7 +17,7 @@ type Ctx = { params: Promise<{ provider: string }> };
 export async function GET(req: Request, { params }: Ctx) {
   const { provider } = await params;
   const url = new URL(req.url);
-  const returnTo = url.searchParams.get("returnTo") || "/";
+  const returnTo = safeReturnTo(url.searchParams.get("returnTo"), "/");
 
   const baseUrl = getAppBaseUrl(req.headers);
   const redirectUri = `${baseUrl}/api/auth/oauth/${provider}/callback`;
@@ -34,6 +36,7 @@ export async function GET(req: Request, { params }: Ctx) {
     (await cookies()).set("oauth_state", state, {
       httpOnly: true,
       sameSite: "lax",
+      secure: await isSecureRequest(),
       maxAge: 600, // 10 minutes
       path: "/",
     });

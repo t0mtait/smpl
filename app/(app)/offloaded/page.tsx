@@ -1,4 +1,5 @@
-import { listDisposals, listItems } from "@/lib/db";
+import { getCachedDisposals, getCachedItems } from "@/lib/queries";
+import { isActiveOwnedItem, isOffloadedItem } from "@/lib/domain";
 import { requireUser } from "@/lib/auth";
 import { currentQuarter } from "@/lib/dates";
 import OffloadedClient from "./OffloadedClient";
@@ -11,17 +12,15 @@ export default async function OffloadedPage({
   searchParams?: Promise<{ quarter?: string }>;
 }) {
   const user = await requireUser("/offloaded");
-  const allItems = listItems(user.id);
-  const offloadedItems = allItems.filter((i) =>
-    ["sold", "donated", "disposed", "closed"].includes(i.status)
-  );
-  const ownedCount = allItems.filter((i) => i.status === "owned").length;
+  const allItems = getCachedItems(user.id);
+  const offloadedItems = allItems.filter(isOffloadedItem);
+  const ownedCount = allItems.filter(isActiveOwnedItem).length;
 
   // Sale proceeds live on the disposal record, not on the item's
   // currentValue — the same source the dashboard totals use.
   const saleAmounts: Record<number, number> = {};
   const disposalDates: Record<number, string> = {};
-  for (const d of listDisposals(user.id)) {
+  for (const d of getCachedDisposals(user.id)) {
     if (d.disposition === "sold" && d.amount !== null) {
       saleAmounts[d.itemId] = (saleAmounts[d.itemId] ?? 0) + d.amount;
     }

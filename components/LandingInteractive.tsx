@@ -100,9 +100,9 @@ export function InteractivePreviewWidget() {
       {/* Top Window Bar */}
       <div className="flex flex-wrap items-center justify-between border-b border-line bg-shell/80 px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-400/80" />
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" />
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/80" />
+          <span className="h-2.5 w-2.5 rounded-full bg-clay-mark/80" />
+          <span className="h-2.5 w-2.5 rounded-full bg-warn-mark/80" />
+          <span className="h-2.5 w-2.5 rounded-full bg-accent-mark/80" />
           <span className="ml-2 font-mono text-[11px] text-muted">interactive sandbox</span>
         </div>
 
@@ -246,7 +246,7 @@ export function InteractivePreviewWidget() {
               </div>
 
               {proceeds > 0 && (
-                <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                <div className="rounded-lg bg-accent-soft border border-accent/20 px-3 py-1.5 text-xs text-accent font-semibold">
                   💰 Total Offload Proceeds: +${proceeds}
                 </div>
               )}
@@ -378,7 +378,7 @@ export function InteractivePreviewWidget() {
                           strokeLinecap="round"
                           strokeDasharray={125}
                           strokeDashoffset={125 - Math.min(125, (simulatedDays / 30) * 125)}
-                          className={simulatedDays >= 30 ? "stroke-emerald-500" : "stroke-accent"}
+                          className={simulatedDays >= 30 ? "stroke-accent" : "stroke-accent"}
                         />
                       </svg>
                       <span className="absolute inset-0 flex items-center justify-center text-xs font-bold text-ink">
@@ -397,7 +397,7 @@ export function InteractivePreviewWidget() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-ink">Priority Score (0–100):</span>
                   <span className={`font-bold tabular px-2 py-0.5 rounded text-[11px] ${
-                    wishPriority >= 70 ? "bg-clay-soft text-clay" : wishPriority >= 40 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-wash text-ink"
+                    wishPriority >= 70 ? "bg-clay-soft text-clay" : wishPriority >= 40 ? "bg-warn-soft text-warn" : "bg-wash text-ink"
                   }`}>
                     {wishPriority} / 100 ({wishPriority >= 70 ? "Essential Need" : wishPriority >= 40 ? "Thoughtful Want" : "Impulse Risk"})
                   </span>
@@ -643,6 +643,7 @@ export function TestimonialsSection() {
         <p className="mt-3 text-[16px] text-muted">
           These are the founder&apos;s own numbers, pulled straight from the app.
           No invented testimonials, no stock quotes from strangers.
+          <span className="mt-1 block text-[13px]">Snapshot from the founder&apos;s household, not a live counter.</span>
         </p>
       </div>
 
@@ -715,7 +716,7 @@ const FAQS = [
   },
   {
     q: "Is my personal inventory data private?",
-    a: "Completely. We do not sell data, track you with advertising scripts, or share your inventory. Everything is strictly scoped to your private account. You can also export your entire inventory, wishlist, and history as CSV spreadsheets or raw JSON archives anytime.",
+    a: "Completely. We do not sell data, track you with advertising scripts, or share your inventory. Everything is strictly scoped to your private account. Pro members can export their entire inventory, wishlist, and history as CSV or JSON archives anytime.",
   },
   {
     q: "What is included in the Free tier vs. Pro?",

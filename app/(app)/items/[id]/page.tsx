@@ -1,8 +1,12 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getItem, listDisposals } from "@/lib/db";
+import { getItem } from "@/lib/db";
 import { formatDate, formatMoney, formatQuarter, FREQUENCY_LABELS, getItemStatusInfo, STATUS_LABELS } from "@/lib/format";
 import { requireUser } from "@/lib/auth";
+import { getCachedDisposals } from "@/lib/queries";
+import { isOffloadedItem, safeReturnTo } from "@/lib/domain";
+import { parsePositiveIntId } from "@/lib/validation";
+import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { ActiveSectionSync } from "@/components/NavigationContext";
 import { StatusTag, CategoryTag } from "@/components/ui";
 import { IconArrowLeft, IconPencil } from "@/components/icons";
@@ -21,21 +25,17 @@ export default async function ItemPage({
   const { id } = await params;
   const sp = searchParams ? await searchParams : {};
   const user = await requireUser(`/items/${id}`);
-  const item = getItem(user.id, Number(id));
+  const itemId = parsePositiveIntId(id);
+  const item = itemId === null ? null : getItem(user.id, itemId);
   if (!item) notFound();
 
   // Determine back navigation link and label
-  const rawReturnTo = typeof sp.returnTo === "string" ? sp.returnTo : null;
+  const rawReturnTo =
+    typeof sp.returnTo === "string" && safeReturnTo(sp.returnTo, "") ? sp.returnTo : null;
   let backHref = "/items";
   let backLabel = "Inventory";
 
-  const isOffloaded =
-    item.status === "sold" ||
-    item.status === "donated" ||
-    item.status === "disposed" ||
-    item.status === "closed" ||
-    item.status === "offloaded" ||
-    Boolean(item.offloadedDate && item.status !== "owned");
+  const isOffloaded = isOffloadedItem(item);
 
   if (rawReturnTo && rawReturnTo.startsWith("/")) {
     backHref = rawReturnTo;
@@ -63,7 +63,7 @@ export default async function ItemPage({
       ? "wishlist"
       : "items";
 
-  const disposals = listDisposals(user.id).filter((d) => d.itemId === item.id);
+  const disposals = getCachedDisposals(user.id).filter((d) => d.itemId === item.id);
   const statusInfo = getItemStatusInfo(item);
 
   const facts: { label: string; value: React.ReactNode }[] = [
@@ -71,12 +71,18 @@ export default async function ItemPage({
     { label: "Category", value: <CategoryTag category={item.category} /> },
     { label: "Subcategory", value: item.subcategory || "—" },
     { label: "Quality", value: item.quality || "—" },
+    { label: "Location", value: item.location || "—" },
     { label: "Paid", value: <span className="tabular">{formatMoney(item.purchasePrice)}</span> },
     { label: "Value", value: <span className="tabular">{formatMoney(item.currentValue)}</span> },
     { label: "Date acquired", value: formatQuarter(item.purchaseDate) },
     ...(item.status === "purgatory"
       ? [{ label: "Added to purgatory", value: formatDate(item.purgatoryDate) }]
-      : [{ label: "Date offloaded", value: formatQuarter(item.offloadedDate) }]),
+      : [
+          {
+            label: isOffloaded ? "Date offloaded" : "Planned replacement / Est. EOL",
+            value: formatQuarter(item.offloadedDate),
+          },
+        ]),
     { label: "Frequency", value: FREQUENCY_LABELS[item.useFrequency] ?? item.useFrequency },
   ];
 
@@ -94,7 +100,12 @@ export default async function ItemPage({
       <div className="grid gap-6 lg:gap-8">
         {/* ---------------- Main ---------------- */}
         <div className="space-y-6">
-          <header className="animate-rise">
+          <header className="animate-rise flex flex-col gap-5 sm:flex-row sm:items-start">
+            <PhotoLightbox
+              src={item.photoPath ? `/api/photos/${item.photoPath}` : null}
+              alt={item.name}
+            />
+            <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="display text-4xl leading-[1.1]">{item.name}</h1>
               <StatusTag status={statusInfo} />
@@ -113,6 +124,7 @@ export default async function ItemPage({
                 Edit details
               </Link>
               <DuplicateButton itemId={item.id} />
+            </div>
             </div>
           </header>
 

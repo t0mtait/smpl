@@ -298,9 +298,9 @@ function names(items: Item[]): string[] {
     names(filterItems(items, { query: "kitchen", status: "all", category: "all" })),
     []);
 
-  eqList("the query does not match location or description",
+  eqList("the query matches location and description",
     names(filterItems(items, { query: "garage", status: "all", category: "all" })),
-    []);
+    ["Old Lamp"]);
 
   eqList("the query is case-insensitive",
     names(filterItems(items, { query: "LAMP", status: "all", category: "all" })),

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { convertWishlistItemToInventory, getWishlistItem, trackEvent } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
+import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,9 +13,8 @@ export async function POST(
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const { id } = await params;
-  const numId = Number(id);
-  if (!Number.isFinite(numId)) {
+  const numId = parsePositiveIntId((await params).id);
+  if (numId === null) {
     return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   }
 

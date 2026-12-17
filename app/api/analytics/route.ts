@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { apiUser } from "@/lib/auth";
+import { adminDenial, apiUser } from "@/lib/auth";
+import { getClientIp } from "@/lib/validation";
 import {
   ALLOWED_ANALYTICS_EVENTS,
   checkRateLimit,
@@ -17,16 +18,8 @@ const PUBLIC_CLIENT_EVENTS = new Set([
   "active_visit",
 ]);
 
-function hasAdminSecret(req: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const auth = req.headers.get("authorization") || "";
-  const headerSecret = req.headers.get("x-cron-secret") || "";
-  return auth === `Bearer ${secret}` || headerSecret === secret;
-}
-
 export async function POST(req: Request) {
-  const rl = checkRateLimit("analytics:post", 120, 60);
+  const rl = checkRateLimit(`analytics:${getClientIp(req)}`, 120, 60);
   if (!rl.allowed) {
     return NextResponse.json({ ok: false }, { status: 429 });
   }
@@ -55,12 +48,8 @@ export async function POST(req: Request) {
 }
 
 export async function GET(req: Request) {
-  const isSecret = hasAdminSecret(req);
-  const user = isSecret ? null : await apiUser();
-  // Restrict analytics summary to CRON_SECRET or the primary/first user account.
-  if (!isSecret && (!user || user.id !== 1)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const denial = adminDenial(req, await apiUser());
+  if (denial) return NextResponse.json({ error: denial.error }, { status: denial.status });
 
   const { searchParams } = new URL(req.url);
   const days = Number(searchParams.get("days") || "30");

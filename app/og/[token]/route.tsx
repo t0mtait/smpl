@@ -114,7 +114,7 @@ export async function GET(
           </div>
           <div style={{ fontSize: 30, color: "#57534e", marginTop: 8 }}>
             of {formatShareNumber(s.itemsTracked)} things I tracked — and got{" "}
-            {formatShareMoney(s.lifetimeRecovered)} back.
+            {formatShareMoney(s.lifetimeRecovered, s.currency)} back.
           </div>
         </div>
 
@@ -122,7 +122,7 @@ export async function GET(
         <div style={{ display: "flex", gap: 56 }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ fontSize: 52, fontWeight: 700, color: "#1c1917" }}>
-              {formatShareMoney(s.lifetimeRecovered)}
+              {formatShareMoney(s.lifetimeRecovered, s.currency)}
             </div>
             <div style={{ fontSize: 22, color: "#78716c" }}>recovered</div>
           </div>

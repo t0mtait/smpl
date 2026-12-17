@@ -1,8 +1,20 @@
-import { Lora } from "next/font/google";
+import localFont from "next/font/local";
 
-export const lora = Lora({
-  subsets: ["latin"],
-  variable: "--font-lora",
+/**
+ * Self-hosted type: no request ever leaves the server for Google Fonts.
+ * Inter carries the UI; Fraunces (variable, with an optical-size axis) is the
+ * display voice for headings and numerals.
+ */
+export const sans = localFont({
+  src: "../fonts/Inter-Variable.woff2",
+  variable: "--font-sans",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
+  weight: "100 900",
+});
+
+export const display = localFont({
+  src: "../fonts/Fraunces-latin.woff2",
+  variable: "--font-display",
+  display: "swap",
+  weight: "100 900",
 });

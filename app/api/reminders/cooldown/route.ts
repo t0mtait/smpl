@@ -1,18 +1,10 @@
 import { NextResponse } from "next/server";
-import { apiUser } from "@/lib/auth";
+import { apiUser, isAdminRequest } from "@/lib/auth";
 import { listDueWishlistReminders, markWishlistReminded } from "@/lib/db";
 import { sendCooldownReminderEmail } from "@/lib/email";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function hasCronAuth(req: Request): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const auth = req.headers.get("authorization") || "";
-  const headerSecret = req.headers.get("x-cron-secret") || "";
-  return auth === `Bearer ${secret}` || headerSecret === secret;
-}
 
 /**
  * Process due wishlist cooldown-end email reminders.
@@ -20,8 +12,10 @@ function hasCronAuth(req: Request): boolean {
  * - With a signed-in user session: processes only that user's due reminders.
  */
 export async function POST(req: Request) {
-  const isCron = hasCronAuth(req);
-  const user = isCron ? null : await apiUser();
+  const sessionUser = await apiUser();
+  // Cron branch: only a valid CRON_SECRET (not merely the admin session) runs all users.
+  const isCron = isAdminRequest(req, null);
+  const user = isCron ? null : sessionUser;
 
   if (!isCron && !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
