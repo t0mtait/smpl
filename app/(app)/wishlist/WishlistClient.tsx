@@ -11,6 +11,9 @@ import { CategoryTag, Pagination, PriorityRing } from "@/components/ui";
 import { BulkActionBar } from "@/components/BulkActionBar";
 import { useUserCategories } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
+import WishlistBookmarklet from "./WishlistBookmarklet";
+import WishlistConvertModal from "./WishlistConvertModal";
+import WishlistAvoidedModal from "./WishlistAvoidedModal";
 import { useUndoToast } from "@/components/UndoToast";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { handleFormQuickSave } from "@/lib/keyboard";
@@ -123,6 +126,10 @@ export default function WishlistClient({
   const [loading, setLoading] = useState(!initialItems);
   const [error, setError] = useState<string | null>(null);
   const { showUndoToast } = useUndoToast();
+  const [showAvoided, setShowAvoided] = useState(false);
+  const [quickName, setQuickName] = useState("");
+  const [quickPrice, setQuickPrice] = useState("");
+  const [quickBusy, setQuickBusy] = useState(false);
 
   // Filters & search
   const [query, setQuery] = useState("");
@@ -144,8 +151,6 @@ export default function WishlistClient({
   const [addCooldown, setAddCooldown] = useState("30");
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
-  const [showBookmarklet, setShowBookmarklet] = useState(false);
-  const [bookmarkletCopied, setBookmarkletCopied] = useState(false);
   const [origin, setOrigin] = useState("https://gosmpl.app");
 
   // General edit popup state
@@ -257,20 +262,6 @@ export default function WishlistClient({
       return days >= (it.cooldownDays ?? DEFAULT_COOLDOWN_DAYS);
     });
   }, [items]);
-
-  const bookmarkletRef = useRef<HTMLAnchorElement | null>(null);
-
-  const bookmarkletHref = useMemo(() => {
-    const code = `(function(){var t=document.title.trim().slice(0,120);var m=document.querySelector('meta[property="product:price:amount"],meta[property="og:price:amount"],[itemprop="price"]');var p=m?(m.getAttribute('content')||m.textContent||'').replace(/[^0-9.]/g,''):'';var u=location.href;window.open('${origin}/wishlist?add=1&name='+encodeURIComponent(t)+'&price='+encodeURIComponent(p)+'&url='+encodeURIComponent(u),'_blank');})();`;
-    return `javascript:${encodeURIComponent(code)}`;
-  }, [origin]);
-
-  useEffect(() => {
-    if (showBookmarklet && bookmarkletRef.current) {
-      // Set href directly on the DOM node so React 19 doesn't block javascript: URLs.
-      bookmarkletRef.current.setAttribute("href", bookmarkletHref);
-    }
-  }, [showBookmarklet, bookmarkletHref]);
 
   const categories = useMemo(() => {
     const set = new Set((items ?? []).map((i) => i.category || "misc"));
@@ -443,6 +434,34 @@ export default function WishlistClient({
   };
 
   // Submit new item
+  const handleQuickAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickName.trim() || quickBusy) return;
+    setQuickBusy(true);
+    try {
+      const res = await fetch("/api/wishlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: quickName.trim(),
+          price: quickPrice.trim() === "" ? null : Number(quickPrice),
+        }),
+      });
+      if (res.ok) {
+        setQuickName("");
+        setQuickPrice("");
+        load();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "Failed to save item.");
+      }
+    } catch {
+      setError("Network error. Try again.");
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!addName.trim()) return;
@@ -654,10 +673,15 @@ export default function WishlistClient({
             </span>
           </span>
           {avoided.count > 0 && (
-            <span className="text-xs sm:text-sm text-accent font-medium">
-              💸 <span className="tabular font-bold">{formatMoney(avoided.total)}</span> kept by skipping{" "}
+            <button
+              type="button"
+              onClick={() => setShowAvoided(true)}
+              className="text-xs sm:text-sm text-accent font-medium hover:underline"
+              title="See what you skipped"
+            >
+              <span className="tabular font-bold">{formatMoney(avoided.total)}</span> kept by skipping{" "}
               {avoided.count} {avoided.count === 1 ? "purchase" : "purchases"}
-            </span>
+            </button>
           )}
         </div>
 
@@ -789,45 +813,7 @@ export default function WishlistClient({
         </div>
       )}
 
-      {/* ---------------- Quick-add bookmarklet bar ---------------- */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-shell/60 px-4 py-2.5 text-xs">
-        <span className="text-muted">
-          Log an impulse in 1 click from any store page using the{" "}
-          <button
-            type="button"
-            onClick={() => setShowBookmarklet((v) => !v)}
-            className="font-semibold text-accent underline-offset-2 hover:underline"
-          >
-            Quick-add bookmarklet
-          </button>
-          .
-        </span>
-        {showBookmarklet && (
-          <div className="mt-2 w-full border-t border-line pt-2.5 flex flex-wrap items-center gap-3">
-            <a
-              ref={bookmarkletRef}
-              onClick={(e) => e.preventDefault()}
-              title="Drag this button to your bookmarks bar"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 font-semibold text-brand-fg shadow-sm cursor-grab"
-            >
-              + Add to smpl.
-            </a>
-            <span className="text-muted">Drag this button to your bookmarks bar, or</span>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard?.writeText(bookmarkletHref).then(() => {
-                  setBookmarkletCopied(true);
-                  setTimeout(() => setBookmarkletCopied(false), 2000);
-                });
-              }}
-              className="btn-secondary px-2.5 py-1 text-xs"
-            >
-              {bookmarkletCopied ? "Copied!" : "Copy bookmarklet URL"}
-            </button>
-          </div>
-        )}
-      </div>
+      <WishlistBookmarklet origin={origin} />
 
       {/* ---------------- Notice if converted ---------------- */}
       {convertedNotice && (
@@ -843,6 +829,30 @@ export default function WishlistClient({
           </Link>
         </div>
       )}
+
+      <form onSubmit={handleQuickAdd} className="flex flex-wrap items-center gap-2">
+        <input
+          className="input h-9 flex-1 min-w-[160px] text-sm"
+          placeholder="Quick add: something you're thinking of buying…"
+          aria-label="Quick add wishlist item"
+          value={quickName}
+          onChange={(e) => setQuickName(e.target.value)}
+          maxLength={200}
+        />
+        <input
+          className="input h-9 w-28 text-sm"
+          placeholder={`Price (${currencySymbol})`}
+          aria-label="Price"
+          inputMode="decimal"
+          value={quickPrice}
+          onChange={(e) => setQuickPrice(e.target.value)}
+        />
+        <button type="submit" className="btn-primary h-9 text-sm" disabled={quickBusy || !quickName.trim()}>
+          Add
+        </button>
+      </form>
+
+      <WishlistAvoidedModal open={showAvoided} onClose={() => setShowAvoided(false)} onTotals={setAvoided} />
 
       {/* ---------------- Add Form Card ---------------- */}
       {showAddForm && (
@@ -1732,74 +1742,17 @@ export default function WishlistClient({
         </div>
       )}
 
-      {/* ---------------- Convert to Inventory Modal ---------------- */}
       {convertingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-          <form
-            onSubmit={handleConvertSubmit}
-            onKeyDown={handleFormQuickSave}
-            className="card animate-rise w-full max-w-md space-y-4 p-6 shadow-xl"
-          >
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <h2 className="display text-xl">Bought item</h2>
-              <button
-                type="button"
-                onClick={() => setConvertingItem(null)}
-                className="text-xs text-muted hover:text-ink"
-              >
-                Cancel
-              </button>
-            </div>
-
-            <p className="text-sm text-ink-soft">
-              Moving <strong>{convertingItem.name}</strong> to your owned inventory.
-            </p>
-
-            {convertError && (
-              <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">
-                {convertError}
-              </div>
-            )}
-
-            <div>
-              <label className="label" htmlFor="convert-price">
-                Actual purchase price ({currencySymbol})
-              </label>
-              <input
-                id="convert-price"
-                type="number"
-                min="0"
-                step="0.01"
-                className="input"
-                placeholder="What did you pay?"
-                value={convertPrice}
-                onChange={(e) => setConvertPrice(e.target.value)}
-                autoFocus
-              />
-            </div>
-
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setConvertingItem(null)}
-                className="btn border border-line"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={convertBusy}
-                className="btn-primary"
-                title="Confirm purchase (⌘+Enter / Ctrl+Enter)"
-              >
-                {convertBusy ? "Moving…" : "Confirm purchase"}
-                <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
-                  ⌘↵
-                </kbd>
-              </button>
-            </div>
-          </form>
-        </div>
+        <WishlistConvertModal
+          item={convertingItem}
+          currencySymbol={currencySymbol}
+          price={convertPrice}
+          onPriceChange={setConvertPrice}
+          error={convertError}
+          busy={convertBusy}
+          onSubmit={handleConvertSubmit}
+          onCancel={() => setConvertingItem(null)}
+        />
       )}
       {/* ---------------- Floating Bulk Action Bar ---------------- */}
       <BulkActionBar selectedCount={selectedIds.size} onClear={clearSelection}>

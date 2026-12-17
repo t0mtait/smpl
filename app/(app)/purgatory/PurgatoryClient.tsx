@@ -8,195 +8,18 @@ import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, formatMoney, formatQuarter, getCurrencySymbol } from "@/lib/format";
 import { currentQuarter, daysSinceDate } from "@/lib/dates";
 import { shouldAutoSelectInput } from "@/lib/device";
-import { CategoryTag, Pagination } from "@/components/ui";
+import { ItemNameContent, CategoryTag, Pagination } from "@/components/ui";
 import { BulkActionBar } from "@/components/BulkActionBar";
 import { useUserCategories } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { IconBox, IconCheck,
   IconSearch, IconFlame, IconTag, IconTrash, IconUndo } from "@/components/icons";
+import OffloadModal from "./OffloadModal";
+import DaysRing from "./DaysRing";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { handleFormQuickSave } from "@/lib/keyboard";
 
-interface OffloadModalProps {
-  item: Item;
-  onClose: () => void;
-  onSuccess: (updatedItem: Item) => void;
-}
 
-function OffloadModal({ item, onClose, onSuccess }: OffloadModalProps) {
-  const currencySymbol = getCurrencySymbol();
-  const [amount, setAmount] = useState<string>("0");
-  const [date, setDate] = useState<string>(currentQuarter());
-  const [notes, setNotes] = useState<string>("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-
-    try {
-      const numAmount = parseFloat(amount);
-      const res = await fetch(`/api/items/${item.id}/offload`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount: isNaN(numAmount) ? 0 : Math.max(0, numAmount),
-          date: date.trim() || currentQuarter(),
-          notes: notes.trim(),
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to offload item");
-      }
-
-      const data = await res.json();
-      onSuccess(data.item);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "An error occurred");
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="card w-full max-w-md border border-line bg-card p-6 shadow-xl">
-        <div className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-clay-soft text-clay">
-            <IconFlame width={18} height={18} />
-          </span>
-          <h2 className="display text-xl">Offload item</h2>
-        </div>
-        <p className="mt-1 text-sm text-muted">
-          Recording offload for <strong className="text-ink">{item.name}</strong>.
-        </p>
-
-        {error && (
-          <div className="mt-4 rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} onKeyDown={handleFormQuickSave} className="mt-5 space-y-4">
-          <div>
-            <label className="label" htmlFor="offload-amount">
-              {currencySymbol} Returned on offload
-            </label>
-            <div className="input flex items-center gap-1.5 focus-within:border-accent-solid focus-within:ring-4 focus-within:ring-accent-solid/10">
-              <span className="shrink-0 select-none text-muted">
-                {currencySymbol}
-              </span>
-              <input
-                id="offload-amount"
-                type="number"
-                min="0"
-                step="any"
-                className="w-full min-w-0 bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none tabular"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="0"
-                required
-              />
-            </div>
-            <p className="mt-1 text-[11px] text-muted">Default is {currencySymbol}0 (disposed / donated / no return).</p>
-          </div>
-
-          <div>
-            <label className="label" htmlFor="offload-date">
-              Date offloaded (e.g. {currentQuarter()})
-            </label>
-            <input
-              id="offload-date"
-              type="text"
-              className="input"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              placeholder={currentQuarter()}
-              required
-            />
-          </div>
-
-          <div>
-            <label className="label" htmlFor="offload-notes">
-              Notes (optional)
-            </label>
-            <input
-              id="offload-notes"
-              type="text"
-              className="input"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Sold on marketplace, given away, etc."
-            />
-          </div>
-
-          <div className="mt-6 flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={onClose}
-              disabled={busy}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="btn-clay"
-              disabled={busy}
-              title="Confirm offload (⌘+Enter / Ctrl+Enter)"
-            >
-              <IconCheck width={15} height={15} />
-              {busy ? "Offloading…" : "Confirm Offload"}
-              <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-clay-fg/25 bg-clay-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
-                ⌘↵
-              </kbd>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-const PURGATORY_LIMIT_DAYS = 30;
-
-/** Circular progress that fills completely at 30 days in purgatory. */
-function DaysRing({ days }: { days: number | null }) {
-  if (days === null) return <span>—</span>;
-  const d = Math.max(0, days);
-  const pct = Math.min(d / PURGATORY_LIMIT_DAYS, 1);
-  const r = 18.5;
-  const c = 2 * Math.PI * r;
-  const full = d >= PURGATORY_LIMIT_DAYS;
-  return (
-    <span
-      className="inline-flex items-center justify-end"
-      title={`${d} ${d === 1 ? "day" : "days"} in purgatory${full ? " — time to decide" : ` · ${PURGATORY_LIMIT_DAYS - d} to go`}`}
-    >
-      <span className="relative inline-flex h-10 w-10 items-center justify-center">
-        <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90" aria-hidden="true">
-          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="3" className="stroke-line" />
-          <circle
-            cx="22"
-            cy="22"
-            r={r}
-            fill="none"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeDasharray={`${pct * c} ${c}`}
-            className={full ? "stroke-clay" : "stroke-accent"}
-          />
-        </svg>
-        <span className={`tabular relative text-xs font-semibold ${full ? "text-clay" : "text-ink"}`}>
-          {d}
-        </span>
-      </span>
-    </span>
-  );
-}
 
 type PurgatorySortKey = "name" | "brand" | "category" | "value" | "acquired" | "purgatoryDate";
 type SortDirection = "asc" | "desc";
@@ -816,7 +639,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
                         }}
                         className="font-medium text-ink hover:text-accent transition-colors inline-block cursor-pointer"
                       >
-                        {item.name}
+                        <ItemNameContent item={item} />
                       </span>
                     </th>
                     <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle text-[13px] text-ink-soft">

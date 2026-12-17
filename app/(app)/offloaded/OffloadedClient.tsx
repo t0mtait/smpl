@@ -7,7 +7,7 @@ import type { Item } from "@/lib/db";
 import { quarterToOrder } from "@/lib/dates";
 import { CATEGORIES, formatCategory, formatMoney, formatQuarter, getCurrencySymbol, getItemStatusInfo, getYearStyle } from "@/lib/format";
 import { shouldAutoSelectInput } from "@/lib/device";
-import { CategoryTag, Pagination, StatusTag } from "@/components/ui";
+import { ItemNameContent, CategoryTag, Pagination, StatusTag } from "@/components/ui";
 import { BulkActionBar } from "@/components/BulkActionBar";
 import { useUserCategories } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
@@ -646,7 +646,7 @@ export default function OffloadedClient({
                           className="font-medium text-ink hover:text-accent transition-colors text-left inline-block cursor-pointer"
                           title="Click to edit item"
                         >
-                          {item.name}
+                          <ItemNameContent item={item} />
                         </button>
                       </th>
                       {/* Brand: inline editable on desktop */}

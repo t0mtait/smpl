@@ -55,6 +55,7 @@ const tsc = spawnSync(
     "lib/db/categories.ts",
     "lib/db/analytics.ts",
     "lib/domain.ts",
+    "lib/share-types.ts",
     "lib/validation.ts",
     "lib/password.ts",
     "lib/stats.ts",
