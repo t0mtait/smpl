@@ -229,7 +229,7 @@ export function sortItems(items: readonly Item[], sort: SortState): Item[] {
 }
 
 /**
- * Narrow a list of items by search (name or brand only), category, subcategory, and status.
+ * Narrow a list of items by search (name, brand, location or notes), category, subcategory, and status.
  */
 export function filterItems(items: readonly Item[], filters: InventoryFilters): Item[] {
   const query = filters.query.trim().toLowerCase();
@@ -273,7 +273,9 @@ export function filterItems(items: readonly Item[], filters: InventoryFilters): 
     if (!query) return true;
     return (
       item.name.toLowerCase().includes(query) ||
-      Boolean(item.brand && item.brand.toLowerCase().includes(query))
+      Boolean(item.brand && item.brand.toLowerCase().includes(query)) ||
+      Boolean(item.location && item.location.toLowerCase().includes(query)) ||
+      Boolean(item.description && item.description.toLowerCase().includes(query))
     );
   });
 }

@@ -1156,7 +1156,7 @@ export default function AccountClient({ initialUser, initialCategories = [], str
               Self-Hosting:
             </span>
             <span>
-              Self-hosting capabilities and homelab deployment options are <em className="italic">coming soon</em>.
+              Self-hostable with Docker (MIT) — see the README for the one-command setup.
             </span>
           </div>
         </div>

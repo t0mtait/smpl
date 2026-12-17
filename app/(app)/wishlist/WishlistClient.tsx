@@ -105,18 +105,21 @@ export default function WishlistClient({
   initialSavedCount = 0,
   initialSumCost = 0,
   initialAvoided = { total: 0, count: 0 },
+  initialItems,
 }: {
   isPro?: boolean;
   currency?: string;
   initialSavedCount?: number;
   initialSumCost?: number;
   initialAvoided?: { total: number; count: number };
+  initialItems?: WishlistItem[];
+  initialCategories?: unknown;
 }) {
   const currencySymbol = getCurrencySymbol(currency);
-  const [items, setItems] = useState<WishlistItem[] | null>(null);
+  const [items, setItems] = useState<WishlistItem[] | null>(initialItems ?? null);
   const [savedCount, setSavedCount] = useState<number>(initialSavedCount);
   const [avoided, setAvoided] = useState(initialAvoided);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialItems);
   const [error, setError] = useState<string | null>(null);
 
   // Filters & search
@@ -227,7 +230,7 @@ export default function WishlistClient({
   };
 
   useEffect(() => {
-    load();
+    if (!initialItems) load();
     if (typeof window !== "undefined") {
       setOrigin(window.location.origin);
       const sp = new URLSearchParams(window.location.search);

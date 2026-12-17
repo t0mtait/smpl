@@ -466,7 +466,7 @@ function InventoryInner({
                 ref={searchInputRef}
                 id="q"
                 className="input pl-9"
-                placeholder="Search by name or brand…"
+                placeholder="Search name, brand, location…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
