@@ -43,6 +43,9 @@ COPY --from=builder --chown=node:node /app/scripts/cleanup-fixture-users.mjs ./s
 COPY --from=builder --chown=node:node /app/scripts/import-stuffdb.mjs ./scripts/import-stuffdb.mjs
 COPY --from=builder --chown=node:node /app/scripts/xlsx.mjs ./scripts/xlsx.mjs
 COPY --from=builder --chown=node:node /app/lib/db.ts ./lib/db.ts
+COPY --from=builder --chown=node:node /app/lib/db ./lib/db
+COPY --from=builder --chown=node:node /app/lib/domain.ts ./lib/domain.ts
+COPY --from=builder --chown=node:node /app/lib/validation.ts ./lib/validation.ts
 COPY --from=builder --chown=node:node /app/lib/dates.ts ./lib/dates.ts
 COPY --from=builder --chown=node:node /app/lib/format.ts ./lib/format.ts
 COPY --from=builder --chown=node:node /app/lib/storage.ts ./lib/storage.ts

@@ -1,3 +1,5 @@
+import { TERMINAL_STATUSES, isOffloadedItem } from "./domain.ts";
+
 export const SUPPORTED_CURRENCIES = [
   { code: "USD", symbol: "$", label: "USD ($) - US Dollar" },
   { code: "EUR", symbol: "€", label: "EUR (€) - Euro" },
@@ -228,13 +230,7 @@ export function getItemStatusInfo(item: {
     };
   }
 
-  const isOffloaded =
-    item.status === "sold" ||
-    item.status === "donated" ||
-    item.status === "disposed" ||
-    item.status === "closed" ||
-    item.status === "offloaded" ||
-    Boolean(item.offloadedDate && item.status !== "owned");
+  const isOffloaded = isOffloadedItem(item);
 
   if (isOffloaded) {
     const hasDollar =
@@ -283,7 +279,7 @@ export function getItemStatusInfo(item: {
  * Terminal states: the item is no longer in the inventory. "closed" means it
  * went away without a recorded outcome — not a sale, not a donation.
  */
-export const TERMINAL_STATUSES = ["sold", "donated", "disposed", "closed"] as const;
+export { TERMINAL_STATUSES };
 
 export const FREQUENCY_LABELS: Record<string, string> = {
   daily: "Heavy",

@@ -35,6 +35,7 @@ export interface UserCategoryData {
 }
 
 interface AccountClientProps {
+  stripeEnabled?: boolean;
   initialUser: User;
   initialCategories?: UserCategoryData[];
   stats?: AccountStats;

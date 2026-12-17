@@ -1,7 +1,6 @@
 import { listDisposals, listItems } from "./db.ts";
 import type { Item, Disposal } from "./db.ts";
-import { daysSince } from "./scoring.ts";
-import { currentQuarter, quarterToOrder, orderToQuarter } from "./dates.ts";
+import { currentQuarter, daysSinceDate, quarterToOrder, orderToQuarter } from "./dates.ts";
 
 export interface Stats {
   totalItems: number;
@@ -220,7 +219,7 @@ export function computeStats(items: Item[], disposals: Disposal[], now: Date = n
     if (!ref) return false;
     // Calendar days, not elapsed milliseconds: an item last used on the
     // 90th day is idle once the 90 days are up, not a few hours early.
-    const days = daysSince(ref);
+    const days = daysSinceDate(ref);
     return days !== null && days > 90;
   }).length;
 

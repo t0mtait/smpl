@@ -4,7 +4,6 @@
  *   npm test
  *
  * Three suites:
- *   tests/scoring.test.ts  — the declutter scoring engine
  *   tests/auth.test.ts     — password hashing, sessions, ownership isolation
  *   tests/money.test.ts    — null-vs-zero money, and the "closed" terminal state
  *   tests/dates.test.ts    — calendar dates stay calendar dates across timezones
@@ -35,7 +34,6 @@ const tsc = spawnSync(
   "npx",
   [
     "tsc",
-    "tests/scoring.test.ts",
     "tests/auth.test.ts",
     "tests/money.test.ts",
     "tests/dates.test.ts",
@@ -46,8 +44,17 @@ const tsc = spawnSync(
     "tests/features.test.ts",
     "tests/permissions.test.ts",
     "tests/keyboard.test.ts",
-    "lib/scoring.ts",
     "lib/db.ts",
+    "lib/db/connection.ts",
+    "lib/db/migrations.ts",
+    "lib/db/types.ts",
+    "lib/db/users.ts",
+    "lib/db/items.ts",
+    "lib/db/wishlist.ts",
+    "lib/db/categories.ts",
+    "lib/db/analytics.ts",
+    "lib/domain.ts",
+    "lib/validation.ts",
     "lib/password.ts",
     "lib/stats.ts",
     "lib/format.ts",
@@ -97,7 +104,6 @@ function runSuite(name, args) {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-runSuite("scoring", [path.join(OUT, "tests", "scoring.test.js")]);
 runSuite("auth", [path.join(OUT, "tests", "auth.test.js")]);
 runSuite("money", [path.join(OUT, "tests", "money.test.js")]);
 runSuite("dates", [path.join(OUT, "tests", "dates.test.js")]);
