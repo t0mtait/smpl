@@ -6,6 +6,7 @@ import {
   sessionCookieOptions,
   startSession,
 } from "@/lib/auth";
+import { safeReturnTo } from "@/lib/domain";
 import {
   claimBootstrapData,
   countUsers,
@@ -50,7 +51,7 @@ export async function GET(req: Request, { params }: Ctx) {
   }
 
   const parsedState = parseOAuthState(state);
-  const returnTo = parsedState?.returnTo && parsedState.returnTo.startsWith("/") ? parsedState.returnTo : "/";
+  const returnTo = safeReturnTo(parsedState?.returnTo, "/");
   const redirectUri = `${baseUrl}/api/auth/oauth/${provider}/callback`;
 
   let userInfo: OAuthUserInfo;
@@ -74,8 +75,15 @@ export async function GET(req: Request, { params }: Ctx) {
     userId = existingLink.userId;
   } else {
     // 2. Check if a user with this email already exists
+    // Only trust the email when the provider has verified it, otherwise
+    // anyone could take over an account by registering its address at Google.
     const existingUser = getUserByEmail(userInfo.email);
-    if (existingUser) {
+    if (existingUser && !existingUser.isBootstrap) {
+      if (userInfo.emailVerified !== true) {
+        return NextResponse.redirect(
+          `${baseUrl}/auth/login?error=${encodeURIComponent("Please verify your Google email first")}`
+        );
+      }
       userId = existingUser.id;
     } else {
       // 3. Create a new user (with random dummy password hash)

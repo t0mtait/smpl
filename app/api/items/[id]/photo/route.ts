@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import path from "node:path";
 import { getItem, updateItem } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
-import { saveFile, deleteFile } from "@/lib/storage";
+import { saveFile, safeDeleteItemPhoto } from "@/lib/storage";
+import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,8 +23,8 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function POST(req: Request, { params }: Ctx) {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
-  const { id } = await params;
-  const itemId = Number(id);
+  const itemId = parsePositiveIntId((await params).id);
+  if (itemId === null) return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   const item = getItem(user.id, itemId);
   if (!item) return NextResponse.json({ error: "Item not found" }, { status: 404 });
 
@@ -59,14 +59,11 @@ export async function POST(req: Request, { params }: Ctx) {
   const bytes = Buffer.from(await file.arrayBuffer());
   await saveFile({ filename, buffer: bytes, contentType: file.type });
 
-  // Remove the previous photo so storage doesn't grow forever.
-  if (item.photoPath) {
-    const old = path.basename(item.photoPath);
-    if (old !== filename) {
-      await deleteFile(old);
-    }
-  }
-
   const updated = updateItem(user.id, itemId, { photoPath: filename });
+
+  // Remove the previous photo (unless a duplicate still points at it).
+  if (item.photoPath && item.photoPath !== filename) {
+    await safeDeleteItemPhoto(item.photoPath);
+  }
   return NextResponse.json({ item: updated, photoPath: filename, bytes: bytes.length });
 }

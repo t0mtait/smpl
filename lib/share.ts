@@ -1,3 +1,4 @@
+import { getUserById } from "./db.ts";
 import { getStats } from "./stats.ts";
 import { ShareSnapshot } from "./share-types.ts";
 
@@ -29,5 +30,6 @@ export function buildShareSnapshot(userId: number): ShareSnapshot {
     totalValueOwned: Math.round(s.totalValueOwned),
     lifetimeRecovered: Math.round(s.lifetimeSalesEarnings),
     declutterRate: Math.round(s.declutterRate),
+    currency: getUserById(userId)?.currency || "USD",
   };
 }

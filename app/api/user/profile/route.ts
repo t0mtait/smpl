@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getUserByEmail, getUserById, listItems, listWishlist, updateUserProfile } from "@/lib/db";
 import { apiUser, hashPassword, verifyPassword } from "@/lib/auth";
+import { isOffloadedItem } from "@/lib/domain";
+import { parseEmail } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,9 +19,7 @@ export async function GET() {
 
   const ownedCount = items.filter((i) => i.status === "owned").length;
   const purgatoryCount = items.filter((i) => i.status === "purgatory").length;
-  const offloadedCount = items.filter((i) =>
-    ["sold", "donated", "disposed", "closed"].includes(i.status)
-  ).length;
+  const offloadedCount = items.filter(isOffloadedItem).length;
 
   return NextResponse.json({
     user: freshUser,
@@ -58,17 +58,33 @@ export async function PATCH(req: Request) {
     patch.emailReminders = body.emailReminders;
   }
 
-  const newEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : null;
-  if (newEmail && newEmail !== user.email.toLowerCase()) {
-    const existing = getUserByEmail(newEmail);
-    if (existing && existing.id !== user.id) {
-      return NextResponse.json({ error: "Email already in use" }, { status: 409 });
-    }
-    patch.email = newEmail;
-  }
-
   const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
   const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+  const fullUser = getUserByEmail(user.email);
+  // OAuth-only accounts have no password yet: they may set their first one
+  // without a "current password".
+  const hasPassword = Boolean(fullUser?.passwordHash);
+
+  if (typeof body.email === "string" && body.email.trim()) {
+    const newEmail = parseEmail(body.email);
+    if (!newEmail) {
+      return NextResponse.json({ error: "Enter a valid email address" }, { status: 400 });
+    }
+    if (newEmail !== user.email.toLowerCase()) {
+      const existing = getUserByEmail(newEmail);
+      if (existing && existing.id !== user.id) {
+        return NextResponse.json({ error: "Email already in use" }, { status: 409 });
+      }
+      // Changing the sign-in email on a password account needs the password.
+      if (hasPassword && (!currentPassword || !verifyPassword(currentPassword, fullUser!.passwordHash))) {
+        return NextResponse.json(
+          { error: "Enter your current password to change your email" },
+          { status: 400 }
+        );
+      }
+      patch.email = newEmail;
+    }
+  }
 
   if (newPassword) {
     if (newPassword.length < 8) {
@@ -77,8 +93,10 @@ export async function PATCH(req: Request) {
         { status: 400 }
       );
     }
-    const fullUser = getUserByEmail(user.email);
-    if (!fullUser || !verifyPassword(currentPassword, fullUser.passwordHash)) {
+    if (!fullUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+    if (hasPassword && !verifyPassword(currentPassword, fullUser.passwordHash)) {
       return NextResponse.json(
         { error: "Current password is required and was incorrect" },
         { status: 400 }

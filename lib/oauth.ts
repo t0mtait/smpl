@@ -36,6 +36,8 @@ export interface OAuthUserInfo {
   email: string;
   name: string;
   avatarUrl?: string;
+  /** Whether the provider has verified this email address. */
+  emailVerified: boolean;
 }
 
 export function getAppBaseUrl(reqHeaders?: Headers): string {
@@ -102,7 +104,7 @@ export async function exchangeGoogleCode(code: string, redirectUri: string): Pro
   });
 
   if (!userRes.ok) throw new Error("Failed to fetch Google profile");
-  const profile = (await userRes.json()) as { id: string; email: string; name?: string; picture?: string };
+  const profile = (await userRes.json()) as { id: string; email: string; name?: string; picture?: string; verified_email?: boolean };
 
   return {
     provider: "google",
@@ -110,5 +112,6 @@ export async function exchangeGoogleCode(code: string, redirectUri: string): Pro
     email: profile.email.toLowerCase(),
     name: profile.name || profile.email.split("@")[0],
     avatarUrl: profile.picture,
+    emailVerified: Boolean(profile.verified_email),
   };
 }

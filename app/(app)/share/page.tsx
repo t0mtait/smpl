@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { listItems } from "@/lib/db";
+import { getCachedItems } from "@/lib/queries";
 import { buildShareSnapshot } from "@/lib/share";
 import { ShareCard } from "@/components/ShareCard";
 
@@ -19,7 +19,7 @@ export const metadata = {
  */
 export default async function SharePage() {
   const user = await requireUser();
-  const items = listItems(user.id);
+  const items = getCachedItems(user.id);
   const purgatory = items.filter((i) => i.status === "purgatory").length;
   const snapshot = { ...buildShareSnapshot(user.id), inPurgatory: purgatory };
 

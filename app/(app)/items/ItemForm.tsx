@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { quarterToIso, today } from "@/lib/dates";
+import { isOffloadedItem } from "@/lib/domain";
 import { IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { compressImage } from "@/lib/image-compression";
@@ -187,6 +188,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
     subcategory: item?.subcategory ?? "",
     quality: item?.quality ?? "",
     description: item?.description ?? "",
+    location: item?.location ?? "",
     // An empty money field means "never recorded" — it must not become $0.
     purchasePrice:
       item?.purchasePrice === null || item?.purchasePrice === undefined
@@ -228,16 +230,18 @@ export default function ItemForm({ item, initialCategories }: Props) {
       subcategory: form.subcategory,
       quality: form.quality,
       description: form.description,
-      location: "",
+      location: form.location,
       purchaseDate,
       offloadedDate,
       purchasePrice: form.purchasePrice.trim() === "" ? null : Number(form.purchasePrice),
       currentValue: form.currentValue.trim() === "" ? null : Number(form.currentValue),
-      lastUsedAt: null,
+      // lastUsedAt and priority are not editable here, so they are never
+      // sent — the server keeps whatever is already stored.
       useFrequency: form.useFrequency,
-      priority: item?.priority ?? "auto",
-      photoPath: removePhoto && !photoFile ? null : (item?.photoPath ?? null),
     };
+    // Only an explicit null removes a photo; new photos go through the
+    // dedicated upload endpoint after the item is saved.
+    if (item && removePhoto && !photoFile) payload.photoPath = null;
     if (isPurgatory) {
       payload.purgatoryDate = purgatoryDate.trim() || null;
     }
@@ -387,6 +391,19 @@ export default function ItemForm({ item, initialCategories }: Props) {
               <option value="seasonal">Seasonal</option>
             </select>
           </div>
+          <div>
+            <label className="label" htmlFor="location">
+              Location
+              <span className="ml-1 font-normal text-muted">optional</span>
+            </label>
+            <input
+              id="location"
+              className="input"
+              value={form.location}
+              onChange={set("location")}
+              placeholder="e.g. Hall closet, Garage shelf"
+            />
+          </div>
           <div className="sm:col-span-2">
             <label className="label" htmlFor="description">
               Notes
@@ -458,7 +475,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
           )}
           <div>
             <label className="label" htmlFor="offloadedQuarter">
-              Date offloaded
+              {isOffloadedItem(item ?? { status: "owned" }) ? "Date offloaded" : "Planned replacement / Est. EOL"}
               <span className="ml-1 font-normal text-muted">optional</span>
             </label>
             <div className="grid grid-cols-2 gap-2">

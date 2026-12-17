@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { listItems, listUserCategories, listWishlist } from "@/lib/db";
+import { listAvoidedWishlistItems, listDisposals, listItems, listUserCategories, listWishlist } from "@/lib/db";
+import { isOffloadedItem } from "@/lib/domain";
+import { today } from "@/lib/dates";
 import { apiUser } from "@/lib/auth";
 import { formatCategory, formatQuarter } from "@/lib/format";
 import { createZip } from "@/lib/zip";
@@ -39,7 +41,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const type = url.searchParams.get("type");
   const format = url.searchParams.get("format");
-  const dateStr = new Date().toISOString().slice(0, 10);
+  const dateStr = today();
 
   const allItems = listItems(user.id);
   const wishlistItems = listWishlist(user.id);
@@ -53,6 +55,8 @@ export async function GET(req: Request) {
         user: { name: user.name, email: user.email },
         items: allItems,
         wishlist: wishlistItems,
+        wishlistAvoided: listAvoidedWishlistItems(user.id),
+        disposals: listDisposals(user.id),
         categories: userCategories,
       },
       null,
@@ -134,27 +138,31 @@ export async function GET(req: Request) {
       "ID",
       "Name",
       "Category",
+      "Subcategory",
       "Priority",
       "Price",
+      "Cooldown Days",
       "URL",
       "Notes",
+      "Created At",
     ];
     const rows = wishlistItems.map((w) => [
       w.id,
       w.name,
       formatCategory(w.category),
+      w.subcategory || "",
       w.priority,
       w.price != null ? w.price : "",
+      w.cooldownDays,
       w.url || "",
       w.notes || "",
+      w.createdAt,
     ]);
     return toCsv(headers, rows);
   };
 
   const buildOffloadedCsv = () => {
-    const offloaded = allItems.filter((i) =>
-      ["sold", "donated", "disposed", "closed"].includes(i.status)
-    );
+    const offloaded = allItems.filter(isOffloadedItem);
     const headers = [
       "ID",
       "Name",
@@ -164,6 +172,7 @@ export async function GET(req: Request) {
       "Quality",
       "Status",
       "Return Amount",
+      "Purchase Price",
       "Acquired",
       "Offloaded",
       "Location",
@@ -177,7 +186,8 @@ export async function GET(req: Request) {
       i.subcategory || "",
       i.quality || "",
       i.status,
-      i.currentValue != null ? i.currentValue : "",
+      i.disposalAmount != null ? i.disposalAmount : "",
+      i.purchasePrice != null ? i.purchasePrice : "",
       formatQuarter(i.purchaseDate),
       formatQuarter(i.offloadedDate),
       i.location || "",

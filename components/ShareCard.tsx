@@ -56,7 +56,7 @@ export function ShareCard({
       try {
         await navigator.share({
           title: "smpl.",
-          text: `I own ${formatShareNumber(snapshot.itemsOwned)} items, have let go of ${formatShareNumber(snapshot.itemsOffloaded)} things, and got ${formatShareMoney(snapshot.lifetimeRecovered)} back.`,
+          text: `I own ${formatShareNumber(snapshot.itemsOwned)} items, have let go of ${formatShareNumber(snapshot.itemsOffloaded)} things, and got ${formatShareMoney(snapshot.lifetimeRecovered, snapshot.currency)} back.`,
           url: link,
         });
         return;

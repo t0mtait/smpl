@@ -22,6 +22,10 @@ const PUBLIC_PREFIXES = [
   "/api/auth/",
   "/api/analytics",
   "/api/reminders/cooldown",
+  // Gated inside the route handlers by CRON_SECRET / admin session, so
+  // external cron jobs can call them without a cookie.
+  "/api/backup",
+  "/api/storage/cleanup",
   "/api/stripe/webhook",
   "/welcome",
   "/manifest.webmanifest",

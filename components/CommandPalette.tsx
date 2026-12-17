@@ -43,29 +43,13 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // Global keydown listeners for Cmd+K and /
+  // Global keydown listener for Cmd+K / Ctrl+K
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Toggle on Cmd+K or Ctrl+K
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpen((prev) => !prev);
-        return;
-      }
-
-      // Open on / when not focused in an input/textarea/editable
-      if (
-        e.key === "/" &&
-        !open &&
-        !(
-          document.activeElement instanceof HTMLInputElement ||
-          document.activeElement instanceof HTMLTextAreaElement ||
-          document.activeElement instanceof HTMLSelectElement ||
-          (document.activeElement as HTMLElement)?.isContentEditable
-        )
-      ) {
-        e.preventDefault();
-        setOpen(true);
         return;
       }
 
@@ -294,7 +278,7 @@ export function CommandPalette() {
       role="dialog"
       aria-modal="true"
       aria-label="Command palette"
-      className="fixed inset-0 z-50 flex items-start justify-center p-3 pt-16 sm:pt-24 bg-black/50 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-start justify-center p-3 pt-16 sm:pt-24 bg-black/50 backdrop-blur-sm animate-fade"
       onClick={() => setOpen(false)}
     >
       <div
@@ -386,7 +370,7 @@ export function CommandPalette() {
               <span>select</span>
             </span>
           </div>
-          <span>Tip: Press <kbd className="font-semibold text-ink">/</kbd> anywhere to search</span>
+          <span>Tip: Press <kbd className="font-semibold text-ink">⌘K</kbd> / <kbd className="font-semibold text-ink">Ctrl+K</kbd> anywhere</span>
         </div>
       </div>
     </div>

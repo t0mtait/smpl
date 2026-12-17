@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ShareSnapshot, formatShareMoney, formatShareNumber } from "@/lib/share-types";
 
 /**
@@ -26,7 +27,7 @@ export function PublicShareCard({ snapshot }: { snapshot: ShareSnapshot }) {
         </p>
         <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">
           of {formatShareNumber(snapshot.itemsTracked)} things I tracked — and got{" "}
-          {formatShareMoney(snapshot.lifetimeRecovered)} back.
+          {formatShareMoney(snapshot.lifetimeRecovered, snapshot.currency)} back.
         </p>
       </div>
 
@@ -34,7 +35,7 @@ export function PublicShareCard({ snapshot }: { snapshot: ShareSnapshot }) {
         <div>
           <dt className="text-xs uppercase tracking-widest text-muted">Recovered</dt>
           <dd className="mt-1 text-2xl font-semibold tracking-tight text-ink">
-            {formatShareMoney(snapshot.lifetimeRecovered)}
+            {formatShareMoney(snapshot.lifetimeRecovered, snapshot.currency)}
           </dd>
         </div>
         <div>
@@ -53,9 +54,9 @@ export function PublicShareCard({ snapshot }: { snapshot: ShareSnapshot }) {
 
       <div className="mt-6 rounded-xl bg-wash/60 px-4 py-3 text-sm text-muted">
         Track your own stuff and let some of it go —{" "}
-        <a href="/" className="font-medium text-accent underline underline-offset-2">
+        <Link href="/" className="font-medium text-accent underline underline-offset-2">
           try smpl. free
-        </a>
+        </Link>
         .
       </div>
     </div>

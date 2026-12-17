@@ -32,7 +32,7 @@ export async function generateMetadata({
   const s = { ...buildShareSnapshot(user.id), inPurgatory: purgatory };
 
   const title = `${formatShareNumber(s.itemsOffloaded)} things let go of`;
-  const description = `Tracking ${formatShareNumber(s.itemsTracked)} things and actually letting ${formatShareNumber(s.itemsOffloaded)} of them go — ${formatShareMoney(s.lifetimeRecovered)} recovered so far.`;
+  const description = `Tracking ${formatShareNumber(s.itemsTracked)} things and actually letting ${formatShareNumber(s.itemsOffloaded)} of them go — ${formatShareMoney(s.lifetimeRecovered, s.currency)} recovered so far.`;
 
   return {
     title,

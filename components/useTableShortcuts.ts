@@ -20,7 +20,9 @@ export function useTableShortcuts(
         tag === "SELECT" ||
         target?.isContentEditable;
 
-      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !isFormField) {
+      const dialogOpen = Boolean(document.querySelector('[role="dialog"]'));
+
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !isFormField && !dialogOpen) {
         e.preventDefault();
         searchInputRef.current?.focus();
         searchInputRef.current?.select();

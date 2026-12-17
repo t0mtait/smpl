@@ -1,5 +1,6 @@
 import { listDisposals, listItems } from "./db.ts";
-import type { Item, Disposal } from "./db.ts";
+import type { Item, Disposal } from "./db/types.ts";
+import { TERMINAL_STATUSES, isActiveOwnedItem } from "./domain.ts";
 import { currentQuarter, daysSinceDate, quarterToOrder, orderToQuarter } from "./dates.ts";
 
 export interface Stats {
@@ -52,7 +53,7 @@ function monthKey(date: string): string {
 }
 
 export function computeStats(items: Item[], disposals: Disposal[], now: Date = new Date()): Stats {
-  const owned = items.filter((i) => i.status === "owned");
+  const owned = items.filter(isActiveOwnedItem);
   const sold = items.filter((i) => i.status === "sold");
   const donated = items.filter((i) => i.status === "donated");
   const disposed = items.filter((i) => i.status === "disposed");
@@ -76,8 +77,10 @@ export function computeStats(items: Item[], disposals: Disposal[], now: Date = n
     (d) => d.disposition === "sold" && d.amount === null
   ).length;
 
-  const goneCount = items.length - owned.length;
-  const declutterRate = items.length === 0 ? 0 : Math.round((goneCount / items.length) * 100);
+  // Only items that actually left count as decluttered. Purgatory items are
+  // still in the house, so they are not "gone" yet.
+  const offloadedCount = sold.length + donated.length + disposed.length + closed.length;
+  const declutterRate = items.length === 0 ? 0 : Math.round((offloadedCount / items.length) * 100);
 
   // Categories
   const catMap = new Map<string, { count: number; value: number }>();
@@ -118,17 +121,29 @@ export function computeStats(items: Item[], disposals: Disposal[], now: Date = n
     }
   }
 
-  const TERMINAL_SET = new Set(["sold", "donated", "disposed", "closed"]);
+  const TERMINAL_SET = new Set<string>(TERMINAL_STATUSES);
 
   const timeline = items.map((item) => {
-    const acqOrder = quarterToOrder(item.purchaseDate);
+    // An item acquired "in the future" is still owned now: clamp to this quarter.
+    const rawAcq = quarterToOrder(item.purchaseDate);
+    const acqOrder = rawAcq === null ? null : Math.min(rawAcq, curOrder);
     let offloadOrder: number | null = null;
     if (TERMINAL_SET.has(item.status)) {
       const dispDate = dispMap.get(item.id);
-      offloadOrder = quarterToOrder(item.offloadedDate) ?? (dispDate ? quarterToOrder(dispDate) : null);
+      // A terminal item with no recorded date is treated as gone as of now.
+      offloadOrder =
+        quarterToOrder(item.offloadedDate) ?? (dispDate ? quarterToOrder(dispDate) : null) ?? curOrder;
     }
-    const val = item.currentValue ?? item.purchasePrice ?? 0;
-    return { acqOrder, offloadOrder, val };
+    // Items in purgatory leave the "possessions" count from the quarter they
+    // entered purgatory, so the latest quarter equals the Owned figure.
+    let purgatoryOrder: number | null = null;
+    if (item.status === "purgatory") {
+      purgatoryOrder = quarterToOrder(item.purgatoryDate) ?? curOrder;
+      purgatoryOrder = Math.min(purgatoryOrder, curOrder);
+    }
+    // Unknown value is not fabricated: it counts as 0, like totalValueOwned.
+    const val = item.currentValue ?? 0;
+    return { acqOrder, offloadOrder, purgatoryOrder, val };
   });
 
   let currentQuarterAcquired = 0;
@@ -154,6 +169,7 @@ export function computeStats(items: Item[], disposals: Disposal[], now: Date = n
         const effectiveOffload = Math.min(t.offloadOrder, curOrder);
         if (effectiveOffload <= ord) return false;
       }
+      if (t.purgatoryOrder !== null && t.purgatoryOrder <= ord) return false;
       return true;
     });
     const count = active.length;

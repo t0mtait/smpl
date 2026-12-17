@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import type { Disposition, Item } from "@/lib/db";
 import { getCurrencySymbol, STATUS_LABELS, STATUS_STYLES } from "@/lib/format";
+import { isOffloadedItem } from "@/lib/domain";
 import { StatusTag } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { useUndoToast } from "@/components/UndoToast";
 import { handleFormQuickSave } from "@/lib/keyboard";
 import { today } from "@/lib/dates";
 import {
@@ -14,11 +15,9 @@ import {
   IconCash,
   IconFlame,
   IconHeart,
-  IconPencil,
   IconRecycle,
   IconTrash,
   IconUndo,
-  IconX,
 } from "@/components/icons";
 
 const CHANNELS = ["eBay", "Facebook Marketplace", "Craigslist", "Poshmark", "OfferUp", "Buy Nothing", "Other"];
@@ -34,6 +33,7 @@ const OUTCOMES: { value: Disposition; label: string; icon: React.ReactNode }[] =
 export default function ItemActions({ item }: { item: Item }) {
   const currencySymbol = getCurrencySymbol();
   const router = useRouter();
+  const { showUndoToast } = useUndoToast();
   const [open, setOpen] = useState(false);
   const [disposition, setDisposition] = useState<Disposition>("sold");
   const [amount, setAmount] = useState(item.currentValue === null ? "" : String(item.currentValue));
@@ -43,6 +43,9 @@ export default function ItemActions({ item }: { item: Item }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const isPurgatory = item.status === "purgatory";
+  const isOffloaded = isOffloadedItem(item);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,21 +67,33 @@ export default function ItemActions({ item }: { item: Item }) {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError(data.error ?? "Could not record disposal");
-        setBusy(false);
         return;
       }
       setOpen(false);
       router.refresh();
     } catch {
       setError("Network error.");
+    } finally {
       setBusy(false);
     }
   };
 
   const restore = async () => {
     setBusy(true);
-    await fetch(`/api/items/${item.id}`, { method: "PUT" });
-    router.refresh();
+    setError(null);
+    try {
+      const res = await fetch(`/api/items/${item.id}`, { method: "PUT" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "Could not restore this item.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Network error while restoring.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const remove = async () => {
@@ -104,14 +119,165 @@ export default function ItemActions({ item }: { item: Item }) {
 
   const moveToPurgatory = async () => {
     setBusy(true);
-    await fetch(`/api/items/${item.id}/purgatory`, { method: "POST" });
-    router.refresh();
+    setError(null);
+    try {
+      const res = await fetch(`/api/items/${item.id}/purgatory`, { method: "POST" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "Could not move this item to Purgatory.");
+        return;
+      }
+      router.refresh();
+      showUndoToast({
+        message: `Moved "${item.name}" to Purgatory`,
+        onUndo: async () => {
+          await fetch(`/api/items/${item.id}/purgatory`, { method: "DELETE" });
+          router.refresh();
+        },
+      });
+    } catch {
+      setError("Network error while moving to Purgatory.");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  if (item.status === "purgatory") {
+  const deleteDialog = (
+    <ConfirmDialog
+      open={confirmDelete}
+      title="Delete item permanently?"
+      message={
+        <>
+          Are you sure you want to permanently delete <strong className="text-ink">{item.name}</strong>
+          {isOffloaded || isPurgatory
+            ? " and all of its recorded history? It will be completely removed and won't count in your stats."
+            : " and all of its recorded history? This action cannot be undone."}
+        </>
+      }
+      confirmLabel="Delete permanently"
+      busy={busy}
+      onConfirm={remove}
+      onCancel={() => setConfirmDelete(false)}
+    />
+  );
+
+  const errorBanner = error ? (
+    <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">
+      {error}
+    </div>
+  ) : null;
+
+  const offloadForm = open ? (
+    <form onSubmit={submit} onKeyDown={handleFormQuickSave} className="space-y-5 p-6">
+      <div>
+        <span className="label">Outcome</span>
+        <div className="flex flex-wrap gap-2">
+          {OUTCOMES.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => setDisposition(o.value)}
+              aria-pressed={disposition === o.value}
+              className={`btn border ${
+                disposition === o.value
+                  ? "border-brand bg-brand text-brand-fg"
+                  : "border-line bg-card text-ink-soft hover:border-line-strong"
+              }`}
+            >
+              {o.icon}
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div>
+          <label className="label" htmlFor="amount">
+            Amount ({currencySymbol})
+            {disposition === "sold" ? (
+              <span className="ml-1 font-normal text-muted">optional</span>
+            ) : null}
+          </label>
+          <input
+            id="amount"
+            type="number"
+            min="0"
+            step="0.01"
+            className="input"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            disabled={disposition !== "sold"}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="disposedAt">
+            Date
+          </label>
+          <input
+            id="disposedAt"
+            type="date"
+            className="input"
+            value={disposedAt}
+            onChange={(e) => setDisposedAt(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="channel">
+            Where
+          </label>
+          <select
+            id="channel"
+            className="input"
+            value={channel}
+            onChange={(e) => setChannel(e.target.value)}
+            disabled={disposition !== "sold"}
+          >
+            <option value="">—</option>
+            {CHANNELS.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="sm:col-span-3">
+          <label className="label" htmlFor="notes">
+            Notes
+          </label>
+          <input
+            id="notes"
+            className="input"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="who bought it, where it went…"
+          />
+        </div>
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          className="btn-moss"
+          disabled={busy}
+          title="Record outcome (⌘+Enter / Ctrl+Enter)"
+        >
+          {busy ? "Saving…" : "Record it"}
+          <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-accent-fg/25 bg-accent-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
+            ⌘↵
+          </kbd>
+        </button>
+        <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  ) : null;
+
+  if (isPurgatory) {
     return (
-      <section className="card p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
           <div>
             <div className="flex items-center gap-2">
               <span className="flex h-6 w-6 items-center justify-center rounded-md bg-clay-soft text-clay">
@@ -120,37 +286,29 @@ export default function ItemActions({ item }: { item: Item }) {
               <StatusTag status={{ label: "Purgatory", style: STATUS_STYLES.purgatory }} />
             </div>
             <p className="mt-2 text-[13px] text-muted">
-              Staged in Purgatory to get rid of. You can restore it to inventory, offload it, or delete it permanently.
+              Staged in Purgatory to get rid of. Restore it, record how it left, or delete it permanently.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button className="btn-secondary" onClick={restore} disabled={busy}>
               <IconUndo width={15} height={15} />
               Restore to inventory
             </button>
-            <Link href="/purgatory" className="btn-clay">
-              <IconFlame width={15} height={15} />
-              Offload in Purgatory
-            </Link>
+            {!open ? (
+              <button className="btn-clay" onClick={() => setOpen(true)} disabled={busy}>
+                <IconFlame width={15} height={15} />
+                Offload
+              </button>
+            ) : null}
             <button className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
               <IconTrash width={15} height={15} />
               Delete permanently
             </button>
           </div>
         </div>
-        <ConfirmDialog
-          open={confirmDelete}
-          title="Delete item permanently?"
-          message={
-            <>
-              Are you sure you want to permanently delete <strong className="text-ink">{item.name}</strong>? It will be completely removed as if it was made by mistake, and won&apos;t count as offloaded or kept.
-            </>
-          }
-          confirmLabel="Delete permanently"
-          busy={busy}
-          onConfirm={remove}
-          onCancel={() => setConfirmDelete(false)}
-        />
+        {error ? <div className="px-6 pb-4">{errorBanner}</div> : null}
+        {offloadForm}
+        {deleteDialog}
       </section>
     );
   }
@@ -176,19 +334,8 @@ export default function ItemActions({ item }: { item: Item }) {
             </button>
           </div>
         </div>
-        <ConfirmDialog
-          open={confirmDelete}
-          title="Delete item permanently?"
-          message={
-            <>
-              Are you sure you want to permanently delete <strong className="text-ink">{item.name}</strong> and all of its recorded history? It will be completely removed and won&apos;t count in your stats.
-            </>
-          }
-          confirmLabel="Delete permanently"
-          busy={busy}
-          onConfirm={remove}
-          onCancel={() => setConfirmDelete(false)}
-        />
+        {error ? <div className="mt-4">{errorBanner}</div> : null}
+        {deleteDialog}
       </section>
     );
   }
@@ -199,7 +346,7 @@ export default function ItemActions({ item }: { item: Item }) {
         <h2 className="display text-lg">Offload or Stage</h2>
         <div className="flex items-center gap-2">
           <button className="btn-secondary" onClick={moveToPurgatory} disabled={busy}>
-            <IconX width={15} height={15} />
+            <IconFlame width={15} height={15} />
             Move to Purgatory
           </button>
           {!open ? (
@@ -211,143 +358,17 @@ export default function ItemActions({ item }: { item: Item }) {
         </div>
       </div>
 
-      {open ? (
-        <form onSubmit={submit} onKeyDown={handleFormQuickSave} className="space-y-5 p-6">
-          {error ? (
-            <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">
-              {error}
-            </div>
-          ) : null}
+      {error ? <div className="px-6 pt-4">{errorBanner}</div> : null}
+      {offloadForm}
 
-          <div>
-            <span className="label">Outcome</span>
-            <div className="flex flex-wrap gap-2">
-              {OUTCOMES.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  onClick={() => setDisposition(o.value)}
-                  aria-pressed={disposition === o.value}
-                  className={`btn border ${
-                    disposition === o.value
-                      ? "border-brand bg-brand text-brand-fg"
-                      : "border-line bg-card text-ink-soft hover:border-line-strong"
-                  }`}
-                >
-                  {o.icon}
-                  {o.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className="label" htmlFor="amount">
-                Amount ({currencySymbol})
-                {disposition === "sold" ? (
-                  <span className="ml-1 font-normal text-muted">optional</span>
-                ) : null}
-              </label>
-              <input
-                id="amount"
-                type="number"
-                min="0"
-                step="0.01"
-                className="input"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                disabled={disposition !== "sold"}
-              />
-            </div>
-            <div>
-              <label className="label" htmlFor="disposedAt">
-                Date
-              </label>
-              <input
-                id="disposedAt"
-                type="date"
-                className="input"
-                value={disposedAt}
-                onChange={(e) => setDisposedAt(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="label" htmlFor="channel">
-                Where
-              </label>
-              <select
-                id="channel"
-                className="input"
-                value={channel}
-                onChange={(e) => setChannel(e.target.value)}
-                disabled={disposition !== "sold"}
-              >
-                <option value="">—</option>
-                {CHANNELS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="sm:col-span-3">
-              <label className="label" htmlFor="notes">
-                Notes
-              </label>
-              <input
-                id="notes"
-                className="input"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="who bought it, where it went…"
-              />
-            </div>
-          </div>
-
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              className="btn-moss"
-              disabled={busy}
-              title="Record outcome (⌘+Enter / Ctrl+Enter)"
-            >
-              {busy ? "Saving…" : "Record it"}
-              <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-moss-fg/25 bg-moss-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
-                ⌘↵
-              </kbd>
-            </button>
-            <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>
-              Cancel
-            </button>
-          </div>
-        </form>
-      ) : null}
-
-      <div className="flex items-center justify-between gap-3 border-t border-line px-6 py-4">
-        <Link href={`/items/${item.id}/edit`} className="btn-secondary">
-          <IconPencil width={15} height={15} />
-          Edit details
-        </Link>
+      <div className="flex items-center justify-end gap-3 border-t border-line px-6 py-4">
         <button className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
           <IconTrash width={15} height={15} />
           Delete permanently
         </button>
       </div>
 
-      <ConfirmDialog
-        open={confirmDelete}
-        title="Delete item permanently?"
-        message={
-          <>
-            Are you sure you want to permanently delete <strong className="text-ink">{item.name}</strong> and all of its recorded history? This action cannot be undone.
-          </>
-        }
-        confirmLabel="Delete permanently"
-        busy={busy}
-        onConfirm={remove}
-        onCancel={() => setConfirmDelete(false)}
-      />
+      {deleteDialog}
     </section>
   );
 }

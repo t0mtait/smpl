@@ -120,8 +120,18 @@ function parseItemFields(body: Record<string, unknown>): ParsedItemFields {
   if ("purchaseDate" in body) out.purchaseDate = normalizeDateInput(body.purchaseDate);
   if ("offloadedDate" in body) out.offloadedDate = normalizeDateInput(body.offloadedDate);
   if ("purgatoryDate" in body) out.purgatoryDate = normalizeDateInput(body.purgatoryDate);
-  if ("purchasePrice" in body) out.purchasePrice = parseMoneyInput(body.purchasePrice);
-  if ("currentValue" in body) out.currentValue = parseMoneyInput(body.currentValue);
+  // Blank / null money means "unknown" (null). A malformed value is ignored
+  // rather than silently wiped to unknown, and is never coerced to 0.
+  for (const key of ["purchasePrice", "currentValue"] as const) {
+    if (!(key in body)) continue;
+    const raw = body[key];
+    if (raw === null || raw === undefined || raw === "") {
+      out[key] = null;
+    } else {
+      const parsed = parseMoneyInput(raw);
+      if (parsed !== null) out[key] = parsed;
+    }
+  }
   if ("lastUsedAt" in body) out.lastUsedAt = normalizeDateInput(body.lastUsedAt);
   const status = oneOf(body.status, VALID_ITEM_STATUSES);
   if (status) out.status = status;

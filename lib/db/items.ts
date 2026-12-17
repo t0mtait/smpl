@@ -3,6 +3,7 @@ import { extractTag } from "./migrations.ts";
 import { scheduleAutoBackup } from "../backup.ts";
 import { today, quarterToIso } from "../dates.ts";
 import { normalizeCategory } from "../format.ts";
+import { isOffloadedItem } from "../domain.ts";
 import type {
   Disposal,
   Disposition,
@@ -357,11 +358,16 @@ export function restoreItem(ownerId: number, id: number): Item | null {
     const existing = getItem(ownerId, id);
     if (!existing) return false;
     d.prepare("DELETE FROM disposals WHERE item_id = ?").run(id);
+    // A planned end-of-life date on a still-owned item is user data; only a
+    // real offload date (terminal status) is cleared on restore.
+    const wasOffloaded = isOffloadedItem(existing);
     d.prepare(
       `UPDATE items
-       SET status = 'owned', purgatory_date = NULL, offloaded_date = NULL, updated_at = datetime('now')
+       SET status = 'owned', purgatory_date = NULL,
+           offloaded_date = CASE WHEN ? = 1 THEN NULL ELSE offloaded_date END,
+           updated_at = datetime('now')
        WHERE id = ? AND owner_id = ?`
-    ).run(id, ownerId);
+    ).run(wasOffloaded ? 1 : 0, id, ownerId);
     return true;
   });
   if (!ok) return null;

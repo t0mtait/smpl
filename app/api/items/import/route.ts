@@ -4,6 +4,8 @@ import { getDb } from "@/lib/db";
 import { scheduleAutoBackup } from "@/lib/backup";
 import { parseInventoryCsv, type ParsedCsvRow } from "@/lib/csv-import";
 import { today } from "@/lib/dates";
+import { normalizeCategory } from "@/lib/format";
+import { MAX_IMPORT_ROWS, parseImportItemsPayload } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +42,11 @@ export async function POST(req: Request) {
         const result = parseInventoryCsv(body.csvText);
         itemsToImport = result.rows;
       } else if (Array.isArray(body.items)) {
-        itemsToImport = body.items;
+        const parsed = parseImportItemsPayload(body.items);
+        if (!parsed.ok) {
+          return NextResponse.json({ error: parsed.error }, { status: 400 });
+        }
+        itemsToImport = parsed.items as unknown as ParsedCsvRow[];
       } else {
         return NextResponse.json(
           { error: "Expected either 'items' array, 'csvText' string, or multipart file" },
@@ -57,6 +63,12 @@ export async function POST(req: Request) {
 
   if (itemsToImport.length === 0) {
     return NextResponse.json({ error: "No items to import" }, { status: 400 });
+  }
+  if (itemsToImport.length > MAX_IMPORT_ROWS) {
+    return NextResponse.json(
+      { error: `Too many rows (max ${MAX_IMPORT_ROWS} per import)` },
+      { status: 400 }
+    );
   }
 
   const db = getDb();
@@ -82,7 +94,7 @@ export async function POST(req: Request) {
     for (const row of itemsToImport) {
       const name = (row.name || "Untitled item").trim();
       const brand = (row.brand || "").trim();
-      const category = (row.category || "misc").trim();
+      const category = normalizeCategory(row.category);
       const subcategory = (row.subcategory || "").trim();
       const quality = (row.quality || "").trim();
       const description = (row.description || "").trim();

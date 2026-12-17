@@ -25,6 +25,12 @@ export async function GET(_req: Request, { params }: Ctx) {
   const { name } = await params;
   // basename() defeats any path traversal attempt in the URL.
   const safe = path.basename(name);
+  // Defense in depth: files are named u<ownerId>-...; never serve another
+  // account's file even if some row somehow references it.
+  const prefixed = /^u(\d+)-/.exec(safe);
+  if (prefixed && Number(prefixed[1]) !== user.id) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
   // The filename alone is not authorization — confirm the signed-in account
   // owns the item this photo belongs to, or is the user's avatar.
   const isAvatar = user.avatarPath === safe || safe.startsWith(`u${user.id}-avatar-`);
