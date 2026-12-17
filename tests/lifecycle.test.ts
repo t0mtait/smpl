@@ -361,6 +361,44 @@ check("re-upgraded user sees all saved wishlist items", db.listWishlist(user.id)
 check("re-upgraded user sees all custom categories", db.listUserCategories(user.id).length === categoriesAfterDowngrade.length);
 
 /* -------------------------------------------------------------------------- */
+/* 9. DISPOSAL / OFFLOAD / WISHLIST UNDO SEMANTICS                            */
+/* -------------------------------------------------------------------------- */
+console.log("\n── 9. Disposal, offload, wishlist undo ──");
+{
+  const mk = (name: string) => db.createItem(user.id, {
+      name, category: "misc", description: "", location: "", purchaseDate: "2026-01-01",
+      purchasePrice: 50, currentValue: 40, status: "owned", lastUsedAt: null,
+      useFrequency: "monthly", photoPath: null, priority: "auto",
+    });
+  const a = mk("Offload sold");
+  const sold = db.offloadItem(user.id, a.id, 40, "2026-05-01", "", undefined);
+  check("offload with amount>0 defaults to sold", sold?.status === "sold");
+  check("offloaded_date stored", sold?.offloadedDate === "2026-05-01");
+  const restoredSold = db.restoreItem(user.id, a.id);
+  check("restore clears offloaded date", restoredSold?.offloadedDate == null);
+
+  const b = mk("Offload donated");
+  const don = db.offloadItem(user.id, b.id, 25, "2026-05-02", "", "donated");
+  check("donated offload keeps donated status", don?.status === "donated");
+  const dispList = db.listDisposals(user.id).filter((x) => x.itemId === b.id);
+  check("donation stores no amount", dispList.length === 1 && dispList[0].amount == null, JSON.stringify(dispList));
+
+  const w = db.createWishlistItem(user.id, { name: "Gadget", price: 80 } as Parameters<typeof db.createWishlistItem>[1]);
+  const before = db.getAvoidedTotals(user.id);
+  const removed = db.removeWishlistItem(user.id, w.id, { avoided: true });
+  const after = db.getAvoidedTotals(user.id);
+  check("skip counts as avoided", after.total === before.total + 80 && removed?.avoidedId != null);
+  const back = db.restoreWishlistItem(user.id, { ...w }, removed?.avoidedId ?? null);
+  check("restore keeps created_at", back.createdAt === w.createdAt, `${back.createdAt} vs ${w.createdAt}`);
+  check("restore drops avoided row", db.getAvoidedTotals(user.id).total === before.total);
+
+  const w2 = db.createWishlistItem(user.id, { name: "Gadget2", price: 10 } as Parameters<typeof db.createWishlistItem>[1]);
+  const t0 = db.getAvoidedTotals(user.id).total;
+  db.deleteWishlistItem(user.id, w2.id, { avoided: false });
+  check("avoided:false does not count", db.getAvoidedTotals(user.id).total === t0);
+}
+
+/* -------------------------------------------------------------------------- */
 /* SUMMARY                                                                    */
 /* -------------------------------------------------------------------------- */
 console.log(`\nQA Lifecycle Suite: ${passed} passed, ${failed} failed`);

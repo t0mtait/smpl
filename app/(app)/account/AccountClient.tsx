@@ -398,8 +398,9 @@ export default function AccountClient({ initialUser, initialCategories = [], str
       currency,
     };
 
+    const needsCurrent = initialUser.hasPassword !== false;
     if (newPassword || currentPassword) {
-      if (!currentPassword) {
+      if (needsCurrent && !currentPassword) {
         setProfileMsg({ type: "error", text: "Current password is required to set a new password." });
         setProfileBusy(false);
         return;
@@ -409,7 +410,7 @@ export default function AccountClient({ initialUser, initialCategories = [], str
         setProfileBusy(false);
         return;
       }
-      payload.currentPassword = currentPassword;
+      if (needsCurrent) payload.currentPassword = currentPassword;
       payload.newPassword = newPassword;
     }
 
@@ -544,6 +545,7 @@ export default function AccountClient({ initialUser, initialCategories = [], str
 
               {/* Bottom line: Current Password & New Password */}
               <div className="grid gap-3 sm:grid-cols-2">
+                {initialUser.hasPassword !== false && (
                 <div>
                   <label className="label text-xs mb-1" htmlFor="current-password">
                     Current Password
@@ -568,10 +570,11 @@ export default function AccountClient({ initialUser, initialCategories = [], str
                     </button>
                   </div>
                 </div>
+                )}
 
                 <div>
                   <label className="label text-xs mb-1" htmlFor="new-password">
-                    New Password
+                    {initialUser.hasPassword === false ? "Set a password (optional)" : "New Password"}
                   </label>
                   <div className="relative">
                     <input

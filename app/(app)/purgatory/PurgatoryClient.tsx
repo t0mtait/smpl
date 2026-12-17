@@ -1,5 +1,6 @@
 "use client";
 
+import { useUndoToast } from "@/components/UndoToast";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -349,9 +350,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
           category: editCategory.trim() || "uncategorized",
           subcategory: editSubcategory.trim(),
           quality: editQuality.trim(),
-          location: "",
           useFrequency: editUsage,
-          status: "purgatory",
           currentValue: editValue.trim() === "" ? null : Number(editValue),
           purchasePrice: editPrice.trim() === "" ? null : Number(editPrice),
           purchaseDate: editPurchaseDate.trim() || null,
@@ -568,12 +567,28 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
     }
   };
 
+  const { showUndoToast } = useUndoToast();
+
   const restore = async (item: Item) => {
     setBusyId(item.id);
     try {
       const res = await fetch(`/api/items/${item.id}/purgatory`, { method: "DELETE" });
       if (res.ok) {
         setItems((prev) => prev.filter((i) => i.id !== item.id));
+        showUndoToast({
+          message: `Restored “${item.name}” to inventory`,
+          onUndo: async () => {
+            const r = await fetch(`/api/items/${item.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: "purgatory", purgatoryDate: item.purgatoryDate }),
+            });
+            if (r.ok) {
+              const data = await r.json().catch(() => ({}));
+              setItems((prev) => [data.item ?? item, ...prev]);
+            }
+          },
+        });
       }
     } finally {
       setBusyId(null);

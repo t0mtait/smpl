@@ -1,7 +1,10 @@
 import Link from "next/link";
-import { buildCategoryHierarchy, getStats } from "@/lib/stats";
-import { listItems } from "@/lib/db";
+import { buildCategoryHierarchy } from "@/lib/stats";
 import { requireUser } from "@/lib/auth";
+import { getCachedAvoided, getCachedItems, getCachedStats, getCachedWishlist } from "@/lib/queries";
+import { isActiveOwnedItem, isPurgatoryItem, isWishlistReady } from "@/lib/domain";
+import { daysSinceDate } from "@/lib/dates";
+import { DashboardActionStrip } from "@/components/DashboardActionStrip";
 import { PossessionsOverTimeChart } from "@/components/PossessionsOverTimeChart";
 import { CategoryHierarchyChart } from "@/components/CategoryHierarchyChart";
 
@@ -9,12 +12,32 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const stats = getStats(user.id);
-  const allItems = listItems(user.id);
-  const categoryHierarchy = buildCategoryHierarchy(allItems);
+  const stats = getCachedStats(user.id);
+  const allItems = getCachedItems(user.id);
+  const categoryHierarchy = buildCategoryHierarchy(allItems.filter(isActiveOwnedItem));
+  const wishlistReady = getCachedWishlist(user.id).filter(isWishlistReady).length;
+  const purgatoryStale = allItems.filter(
+    (i) => isPurgatoryItem(i) && (daysSinceDate(i.purgatoryDate) ?? 0) >= 30,
+  ).length;
   const currency = user.currency || "USD";
 
   return (
+    <div className="space-y-4">
+    <DashboardActionStrip
+      wishlistReady={wishlistReady}
+      purgatoryStale={purgatoryStale}
+      avoidedTotal={getCachedAvoided(user.id).total}
+      currency={currency}
+      totalItems={allItems.length}
+      shareStats={{
+        ownedCount: stats.ownedItems,
+        totalOffloaded: stats.closedItems,
+        totalRecovered: stats.lifetimeSalesEarnings,
+        soldCount: stats.soldItems,
+        donatedCount: stats.donatedItems,
+        disposedCount: stats.disposedItems,
+      }}
+    />
     <div className="grid gap-4 lg:grid-cols-2 lg:min-h-[calc(100vh-8.5rem)] items-stretch">
       {/* ---------------- Left Column: 2 Equal-Height Quarterly Charts ---------------- */}
       <div className="grid grid-rows-2 gap-4 h-full">
@@ -63,6 +86,7 @@ export default async function DashboardPage() {
           <CategoryHierarchyChart hierarchy={categoryHierarchy} currency={currency} />
         </div>
       </section>
+    </div>
     </div>
   );
 }

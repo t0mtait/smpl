@@ -181,5 +181,22 @@ const now = new Date(2026, 10, 23);
   eq("uncategorized value is 25", uncat.value, 25);
 }
 
+/* ------------------------------ purgatory & hierarchy semantics ------------------------------ */
+{
+  const items: Item[] = [
+    makeItem({ id: 1, status: "owned", currentValue: 100 }),
+    makeItem({ id: 2, status: "owned", currentValue: 50 }),
+    makeItem({ id: 3, status: "purgatory", currentValue: 25 }),
+    makeItem({ id: 4, status: "sold", offloadedDate: "2026-11-01" }),
+  ];
+  const st = computeStats(items, [], now);
+  eq("declutterRate excludes purgatory", st.declutterRate, 25);
+  const last = st.quarterlyChange[st.quarterlyChange.length - 1];
+  eq("current quarter chart count equals ownedItems", last.itemsCount, st.ownedItems);
+  eq("current quarter chart value equals totalValueOwned", last.totalValue, st.totalValueOwned);
+  const h = buildCategoryHierarchy(items.filter((i) => i.status === "owned"));
+  eq("hierarchy on owned items totals 150", h.totalValue, 150);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

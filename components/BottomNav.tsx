@@ -23,7 +23,7 @@ export function BottomNav() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card/95 backdrop-blur lg:hidden shadow-lg"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card/95 backdrop-blur lg:hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
       aria-label="Mobile navigation"
     >
       {NAV_ITEMS.map((item) => {
