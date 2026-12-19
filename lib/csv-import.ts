@@ -267,7 +267,9 @@ export function parseInventoryCsv(csvText: string): ParseResult {
       subcategory,
       quality,
       status,
-      currentValue: currentValue !== null ? currentValue : purchasePrice,
+      // A column that was never present stays unknown. Falling back to the
+      // purchase price here would record a value the file never claimed.
+      currentValue,
       purchasePrice,
       purchaseDate,
       offloadedDate,

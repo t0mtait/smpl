@@ -28,11 +28,11 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "smpl. — stop impulse buys. Wait 30 days.",
   description:
-    "Put what you want to buy on a cooldown timer. If you still want it when the timer ends, it's a considered purchase. If not, see how much money you didn't spend. Free, private and ad-free.",
+    "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Free, open-source and ad-free.",
   openGraph: {
     title: "smpl. — stop impulse buys. Wait 30 days.",
     description:
-      "Put what you want to buy on a cooldown timer. If you still want it when the timer ends, it's a considered purchase. If not, see how much money you didn't spend. Free, private and ad-free.",
+      "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Free, open-source and ad-free.",
     url: "https://gosmpl.app",
     siteName: "smpl.",
     images: [
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "smpl. — Stop impulse buys. Wait 30 days.",
+        alt: "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own.",
       },
     ],
     locale: "en_US",
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "smpl. — stop impulse buys. Wait 30 days.",
     description:
-      "Put what you want to buy on a cooldown timer. If you still want it when the timer ends, it's a considered purchase. If not, see how much money you didn't spend. Free, private and ad-free.",
+      "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Free, open-source and ad-free.",
     images: ["/og-image.png"],
   },
 };
@@ -161,6 +161,7 @@ export default async function WelcomePage() {
             </h1>
             <p className="mt-5 max-w-lg text-[16px] sm:text-[17px] leading-relaxed text-muted space-y-1">
               <span className="block">Put it on a 30-day wishlist and see the money you didn&apos;t spend.</span>
+              <span className="block">Keep a calm, private home for everything you already own.</span>
               <span className="block">If you still want it when the timer ends, buy it on purpose. If not, keep the cash in your pocket.</span>
               <span className="block font-medium text-ink">Free. Private. No ads.</span>
             </p>
@@ -364,7 +365,7 @@ export default async function WelcomePage() {
                     <Check>Wishlist with impulse cooldown &amp; custom durations</Check>
                     <Check>Money-not-spent counter</Check>
                     <Check>Limited custom categories</Check>
-                    <Check>Open-source Docker self-hosting</Check>
+                    <Check>Self-hostable with Docker (MIT)</Check>
                   </ul>
                 </div>
                 <div className="mt-7">

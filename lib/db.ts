@@ -3,6 +3,7 @@
  * keeps `@/lib/db` (and the scripts/tests that import `lib/db.ts`) working.
  */
 export * from "./db/connection.ts";
+export * from "./db/migrations.ts";
 export * from "./db/types.ts";
 export * from "./db/users.ts";
 export * from "./db/items.ts";

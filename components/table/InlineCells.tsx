@@ -100,6 +100,7 @@ export function InlineCell({
   children,
   title,
   className = "",
+  editorClassName = "",
   ...editor
 }: {
   editing: boolean;
@@ -107,8 +108,10 @@ export function InlineCell({
   children: ReactNode;
   title?: string;
   className?: string;
+  /** Extra classes for the editor that opens in place of the cell. */
+  editorClassName?: string;
 } & Omit<InlineEditorProps, "className">) {
-  if (editing) return <InlineEditor {...editor} />;
+  if (editing) return <InlineEditor {...editor} className={editorClassName} />;
   return (
     <span
       role="button"

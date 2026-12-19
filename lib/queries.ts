@@ -10,6 +10,12 @@ import { currentUser } from "./auth.ts";
 import { getAvoidedTotals, listDisposals, listItems, listWishlist } from "./db.ts";
 import { computeStats } from "./stats.ts";
 
+// These reads pull in node:sqlite, so this module must never reach a client
+// bundle. A guard costs nothing and fails loudly instead of mysteriously.
+if (typeof window !== "undefined") {
+  throw new Error("lib/queries.ts is server-only.");
+}
+
 export const getCachedCurrentUser = cache(currentUser);
 export const getCachedItems = cache((userId: number) => listItems(userId));
 export const getCachedDisposals = cache((userId: number) => listDisposals(userId));

@@ -71,6 +71,27 @@ const config: Config = {
         "danger-line": v("danger-line"),
         "danger-line-strong": v("danger-line-strong"),
 
+        /* Chips — the muted editorial palette behind category and year
+           tags. Each is a text colour with a matching soft surface; a
+           component never mixes a chip text with a different chip's
+           surface. */
+        "chip-1": v("chip-1"),
+        "chip-1-soft": v("chip-1-soft"),
+        "chip-2": v("chip-2"),
+        "chip-2-soft": v("chip-2-soft"),
+        "chip-3": v("chip-3"),
+        "chip-3-soft": v("chip-3-soft"),
+        "chip-4": v("chip-4"),
+        "chip-4-soft": v("chip-4-soft"),
+        "chip-5": v("chip-5"),
+        "chip-5-soft": v("chip-5-soft"),
+        "chip-6": v("chip-6"),
+        "chip-6-soft": v("chip-6-soft"),
+        "chip-7": v("chip-7"),
+        "chip-7-soft": v("chip-7-soft"),
+        "chip-8": v("chip-8"),
+        "chip-8-soft": v("chip-8-soft"),
+
         /* Data ink */
         "chart-ink": v("chart-ink"),
       },

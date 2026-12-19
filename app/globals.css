@@ -24,6 +24,7 @@
      accent*   moss — "kept", "recommended", the go colour
      clay*     terracotta — disposals, warnings
      info / warn / danger*   status families
+     chip-1 .. chip-8   the muted palette behind category & year tags
      chart-ink   data ink for charts and marks
    ------------------------------------------------------------------ */
 
@@ -83,6 +84,27 @@
 
     --c-chart-ink: 111 110 102;
 
+    /* Chips — the muted editorial palette behind category and year tags.
+       Eight warm pairs, each tuned so the text still clears AA on its own
+       soft surface. They are deliberately low-saturation: a category tag
+       is a label, not a signal, so it must not shout over the data. */
+    --c-chip-1: 77 107 70;
+    --c-chip-1-soft: 234 241 230;
+    --c-chip-2: 154 91 63;
+    --c-chip-2-soft: 251 240 234;
+    --c-chip-3: 70 94 122;
+    --c-chip-3-soft: 236 241 246;
+    --c-chip-4: 125 101 16;
+    --c-chip-4-soft: 251 243 221;
+    --c-chip-5: 117 84 122;
+    --c-chip-5-soft: 243 238 245;
+    --c-chip-6: 43 106 102;
+    --c-chip-6-soft: 232 243 242;
+    --c-chip-7: 140 78 86;
+    --c-chip-7-soft: 248 236 237;
+    --c-chip-8: 106 103 94;
+    --c-chip-8-soft: 239 237 231;
+
     /* Shadow ink. Black in dark mode, warm ink in light mode, so the
        lift reads as depth rather than as a grey smear. */
     --c-shadow: 34 33 29;
@@ -140,6 +162,24 @@
     --c-danger-line-strong: 109 53 49;
 
     --c-chart-ink: 168 164 154;
+
+    /* Chips — same eight roles, re-tuned for the dark paper. */
+    --c-chip-1: 169 199 159;
+    --c-chip-1-soft: 33 43 30;
+    --c-chip-2: 224 161 132;
+    --c-chip-2-soft: 44 33 28;
+    --c-chip-3: 151 185 219;
+    --c-chip-3-soft: 28 36 46;
+    --c-chip-4: 217 188 114;
+    --c-chip-4-soft: 44 37 19;
+    --c-chip-5: 194 160 199;
+    --c-chip-5-soft: 39 32 43;
+    --c-chip-6: 128 197 191;
+    --c-chip-6-soft: 26 42 41;
+    --c-chip-7: 220 152 158;
+    --c-chip-7-soft: 46 30 33;
+    --c-chip-8: 156 153 142;
+    --c-chip-8-soft: 44 43 39;
 
     --c-shadow: 0 0 0;
 

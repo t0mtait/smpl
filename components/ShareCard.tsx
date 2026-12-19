@@ -32,13 +32,15 @@ export function ShareCard({
           soldCount: snapshot.itemsSold,
           donatedCount: snapshot.itemsDonated,
           userName: displayName,
+          currency: snapshot.currency,
         }}
       />
 
       <p className="border-t border-line-soft pt-5 text-sm text-muted">
         Your image and share card show only these totals — never item names, prices or
-        photos. Anyone with a public link can see the totals; regenerate the link to turn
-        old ones off.
+        photos. Anyone with a public link can see the totals; use{" "}
+        <span className="font-medium text-ink">Regenerate link</span> below to turn the
+        old one off.
       </p>
     </div>
   );

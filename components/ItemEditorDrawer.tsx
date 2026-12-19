@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { isOffloadedItem } from "@/lib/domain";
@@ -56,6 +56,8 @@ export function ItemEditorDrawer({
   initialCategories,
 }: ItemEditorDrawerProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const { showUndoToast } = useUndoToast();
   const currencySymbol = getCurrencySymbol();
   const { userCategories, subOptions } = useUserCategories(initialCategories);
@@ -310,6 +312,9 @@ export function ItemEditorDrawer({
 
   const categoryChoices = userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES;
   const offloadLabel = isOffloaded ? "Date offloaded" : "Planned replacement / Est. EOL";
+  // The full item page sends the visitor back here, filters intact.
+  const query = searchParams.toString();
+  const returnTo = query ? `${pathname}?${query}` : pathname;
 
   return (
     <div
@@ -332,7 +337,7 @@ export function ItemEditorDrawer({
               Edit item
             </h2>
             <Link
-              href={`/items/${item.id}`}
+              href={`/items/${item.id}?returnTo=${encodeURIComponent(returnTo)}`}
               className="text-xs text-muted underline transition-colors hover:text-accent"
             >
               View full item page &rarr;

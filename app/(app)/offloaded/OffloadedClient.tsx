@@ -1,27 +1,48 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { quarterToOrder } from "@/lib/dates";
-import { CATEGORIES, formatCategory, formatMoney, formatQuarter, getCurrencySymbol, getItemStatusInfo, getYearStyle } from "@/lib/format";
-import { shouldAutoSelectInput } from "@/lib/device";
-import { ItemNameContent, CategoryTag, Pagination, StatusTag } from "@/components/ui";
+import { CATEGORIES, formatCategory, formatMoney, formatQuarter, getItemStatusInfo, getYearStyle } from "@/lib/format";
+import { CategoryTag, ItemNameContent, StatusTag } from "@/components/ui";
 import { BulkActionBar } from "@/components/BulkActionBar";
-import { useUserCategories } from "@/components/useUserCategories";
-import { useTableShortcuts } from "@/components/useTableShortcuts";
-import {
-  IconBox,
-  IconSearch,
-  IconSparkles,
-  IconTag,
-  IconTrash,
-  IconUndo,
-} from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
 import { ShareWinModal } from "@/components/ShareWinModal";
-import { handleFormQuickSave } from "@/lib/keyboard";
+import { useTableShortcuts } from "@/components/useTableShortcuts";
+import { useUserCategories } from "@/components/useUserCategories";
+import { IconBox, IconSearch, IconSparkles, IconTag, IconTrash, IconUndo } from "@/components/icons";
+import { useBulkSelection } from "@/components/table/useBulkSelection";
+import { BulkCategoryModal } from "@/components/table/BulkCategoryModal";
+import { InlineCell, InlineEditor } from "@/components/table/InlineCells";
+import { PageSizePagination, usePageSize } from "@/components/table/PageSizePagination";
+import { SortableTh } from "@/components/table/SortableTh";
+import { OffloadedMobileList } from "./OffloadedMobileList";
+
+type OffloadedSortKey = "name" | "brand" | "category" | "status" | "return" | "acquired" | "offloaded";
+
+const COLUMNS: { key: OffloadedSortKey; label: string; align: "left" | "right" }[] = [
+  { key: "name", label: "Item", align: "left" },
+  { key: "brand", label: "Brand", align: "left" },
+  { key: "category", label: "Category", align: "left" },
+  { key: "status", label: "Status", align: "left" },
+  { key: "return", label: "Return", align: "right" },
+  { key: "acquired", label: "Acquired", align: "right" },
+  { key: "offloaded", label: "Offloaded", align: "right" },
+];
+
+const STATUS_OPTIONS = [
+  { value: "sold", label: "Sold" },
+  { value: "donated", label: "Donated" },
+  { value: "disposed", label: "Disposed" },
+  { value: "closed", label: "Closed" },
+];
+
+/** Shared cell padding — the table itself only renders at sm and up. */
+const CELL = "px-4 py-2.5 align-middle";
+const CELL_R = "px-4 py-2.5 align-middle text-right";
+const QUARTER_CHIP = "inline-block rounded px-2 py-0.5 text-[11px] font-medium tabular";
 
 export default function OffloadedClient({
   initialItems,
@@ -38,41 +59,38 @@ export default function OffloadedClient({
   initialQuarterFilter?: "all" | "this_quarter";
   ownedCount?: number;
 }) {
-  const currencySymbol = getCurrencySymbol();
   const router = useRouter();
   const [items, setItems] = useState<Item[]>(initialItems);
-
-  useEffect(() => {
-    setItems(initialItems);
-  }, [initialItems]);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [quarterFilter, setQuarterFilter] = useState<"all" | "this_quarter">(initialQuarterFilter);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [deletingItem, setDeletingItem] = useState<Item | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
-
-  // Multi-select bulk actions
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [drawerItem, setDrawerItem] = useState<Item | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
-  const [bulkCategory, setBulkCategory] = useState<string>("misc");
-
-  // Inline cell editing state
   const [editingCell, setEditingCell] = useState<{ itemId: number; field: string } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [sort, setSort] = useState<{ key: OffloadedSortKey; direction: "asc" | "desc" }>({ key: "offloaded", direction: "desc" });
+  const { userCategories, subOptions } = useUserCategories();
 
-  type OffloadedSortKey = "name" | "brand" | "category" | "status" | "return" | "acquired" | "offloaded";
-  const [sort, setSort] = useState<{ key: OffloadedSortKey; direction: "asc" | "desc" }>({
-    key: "offloaded",
-    direction: "desc",
-  });
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, statusFilter, categoryFilter, quarterFilter]);
+
+  useTableShortcuts(searchInputRef, () => setEditingCell(null));
 
   const toggleSort = (key: OffloadedSortKey) => {
     setSort((curr) =>
@@ -82,7 +100,9 @@ export default function OffloadedClient({
     );
   };
 
-  useTableShortcuts(searchInputRef, () => setEditingCell(null));
+  const isEditing = (itemId: number, field: string) => editingCell?.itemId === itemId && editingCell.field === field;
+  const startEdit = (itemId: number, field: string) => setEditingCell({ itemId, field });
+  const cancelEdit = () => setEditingCell(null);
 
   const saveInline = async (id: number, patch: Record<string, unknown>) => {
     setEditingCell(null);
@@ -95,9 +115,7 @@ export default function OffloadedClient({
       });
       if (res.ok) {
         const data = await res.json();
-        setItems((prev) =>
-          prev.map((it) => (it.id === id ? { ...it, ...data.item } : it))
-        );
+        setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...data.item } : it)));
       } else {
         setSaveError("Failed to save changes.");
       }
@@ -106,152 +124,8 @@ export default function OffloadedClient({
     }
   };
 
-  // General edit popup state (matching Inventory)
-  const [editingItem, setEditingItem] = useState<Item | null>(null);
-  const editNameInputRef = useRef<HTMLInputElement>(null);
-  const [editName, setEditName] = useState("");
-  const [editBrand, setEditBrand] = useState("");
-  const [editCategory, setEditCategory] = useState("misc");
-  const [editSubcategory, setEditSubcategory] = useState("");
-  const [editQuality, setEditQuality] = useState("");
-  const [editUsage, setEditUsage] = useState("monthly");
-  const [editValue, setEditValue] = useState("");
-  const [editPrice, setEditPrice] = useState("");
-  const [editPurchaseDate, setEditPurchaseDate] = useState("");
-  const [editOffloadedDate, setEditOffloadedDate] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [editBusy, setEditBusy] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (editingItem) {
-      const timer = setTimeout(() => {
-        if (editNameInputRef.current && shouldAutoSelectInput()) {
-          editNameInputRef.current.focus();
-          editNameInputRef.current.select();
-        }
-      }, 50);
-      return () => clearTimeout(timer);
-    }
-  }, [editingItem]);
-
-  const { userCategories, subOptions } = useUserCategories();
-
-  useEffect(() => {
-    if (!editingItem) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (deletingItem) return;
-        setEditingItem(null);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [editingItem, deletingItem]);
-
-  const openEditModal = (item: Item) => {
-    setEditingItem(item);
-    setEditName(item.name);
-    setEditBrand(item.brand || "");
-    setEditCategory(item.category || "misc");
-    setEditSubcategory(item.subcategory || "");
-    setEditQuality(item.quality || "");
-    setEditUsage(
-      item.useFrequency === "daily" || item.useFrequency === "weekly"
-        ? "daily"
-        : item.useFrequency === "rare" || item.useFrequency === "never"
-        ? "rare"
-        : item.useFrequency === "seasonal"
-        ? "seasonal"
-        : "monthly"
-    );
-    setEditValue(item.currentValue === null ? "" : String(item.currentValue));
-    setEditPrice(item.purchasePrice === null ? "" : String(item.purchasePrice));
-    setEditPurchaseDate(item.purchaseDate || "");
-    setEditOffloadedDate(item.offloadedDate || "");
-    setEditDescription(item.description || "");
-    setEditError(null);
-  };
-
-  const handleEditSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingItem || !editName.trim()) return;
-    setEditBusy(true);
-    setEditError(null);
-
-    try {
-      const res = await fetch(`/api/items/${editingItem.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: editName.trim(),
-          brand: editBrand.trim(),
-          category: editCategory.trim() || "uncategorized",
-          subcategory: editSubcategory.trim(),
-          quality: editQuality.trim(),
-          useFrequency: editUsage,
-          currentValue: editValue.trim() === "" ? null : Number(editValue),
-          purchasePrice: editPrice.trim() === "" ? null : Number(editPrice),
-          purchaseDate: editPurchaseDate.trim() || null,
-          offloadedDate: editOffloadedDate.trim() || null,
-          description: editDescription.trim(),
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setEditError(data.error ?? "Failed to update item.");
-        setEditBusy(false);
-        return;
-      }
-
-      const data = await res.json();
-      setItems((prev) =>
-        prev.map((it) => (it.id === editingItem.id ? { ...it, ...data.item } : it))
-      );
-      setEditingItem(null);
-      setEditBusy(false);
-    } catch {
-      setEditError("Network error. Try again.");
-      setEditBusy(false);
-    }
-  };
-
-  const deleteItemPermanently = async (item: Item) => {
-    if (deleteBusy) return;
-    setDeleteBusy(true);
-    try {
-      const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
-      if (res.ok || res.status === 404) {
-        setItems((prev) => prev.filter((i) => i.id !== item.id));
-        setSelectedIds((prev) => {
-          if (!prev.has(item.id)) return prev;
-          const next = new Set(prev);
-          next.delete(item.id);
-          return next;
-        });
-        setEditingItem(null);
-        setDeletingItem(null);
-        router.refresh();
-      } else {
-        setSaveError("Failed to delete item.");
-      }
-    } catch {
-      setSaveError("Failed to delete item.");
-    } finally {
-      setDeleteBusy(false);
-    }
-  };
-
-  const categories = useMemo(() => {
-    const set = new Set(items.map((i) => i.category));
-    return [...set].sort();
-  }, [items]);
-
-  const curQuarterOrder = useMemo(
-    () => (currentQuarterLabel ? quarterToOrder(currentQuarterLabel) : null),
-    [currentQuarterLabel]
-  );
+  const categories = useMemo(() => [...new Set(items.map((i) => i.category))].sort(), [items]);
+  const curQuarterOrder = useMemo(() => (currentQuarterLabel ? quarterToOrder(currentQuarterLabel) : null), [currentQuarterLabel]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -278,14 +152,10 @@ export default function OffloadedClient({
     const dir = sort.direction === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => {
       switch (sort.key) {
-        case "name":
-          return a.name.localeCompare(b.name) * dir;
-        case "brand":
-          return (a.brand || "").localeCompare(b.brand || "") * dir;
-        case "category":
-          return a.category.localeCompare(b.category) * dir;
-        case "status":
-          return a.status.localeCompare(b.status) * dir;
+        case "name": return a.name.localeCompare(b.name) * dir;
+        case "brand": return (a.brand || "").localeCompare(b.brand || "") * dir;
+        case "category": return a.category.localeCompare(b.category) * dir;
+        case "status": return a.status.localeCompare(b.status) * dir;
         case "return": {
           const av = a.status === "sold" ? (saleAmounts[a.id] ?? -1) : -1;
           const bv = b.status === "sold" ? (saleAmounts[b.id] ?? -1) : -1;
@@ -305,89 +175,22 @@ export default function OffloadedClient({
     });
   }, [filtered, sort, saleAmounts, disposalDates]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [query, statusFilter, categoryFilter, quarterFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(sorted.length / 10));
+  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, totalPages);
-  const paginated = sorted.slice((safePage - 1) * 10, safePage * 10);
+  const paginated = useMemo(() => sorted.slice((safePage - 1) * pageSize, safePage * pageSize), [sorted, safePage, pageSize]);
+  const pageIds = useMemo(() => paginated.map((i) => i.id), [paginated]);
+  const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear, removeId } = useBulkSelection(pageIds);
 
-  const toggleSelectOne = (id: number) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const toggleSelectAllPage = () => {
-    const pageIds = paginated.map((i) => i.id);
-    const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id));
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (allSelected) {
-        pageIds.forEach((id) => next.delete(id));
-      } else {
-        pageIds.forEach((id) => next.add(id));
-      }
-      return next;
-    });
-  };
-
-  const clearSelection = () => setSelectedIds(new Set());
-
-  const executeBulkAction = async (
-    action: "restore" | "delete" | "category",
-    extra: Record<string, unknown> = {}
-  ) => {
-    if (selectedIds.size === 0) return;
-    setBulkBusy(true);
-    setBulkError(null);
-    try {
-      const ids = Array.from(selectedIds);
-      const res = await fetch("/api/items/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, itemIds: ids, ...extra }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Bulk action failed");
-      }
-
-      if (action === "restore" || action === "delete") {
-        setItems((prev) => prev.filter((i) => !selectedIds.has(i.id)));
-      } else if (action === "category" && typeof extra.category === "string") {
-        setItems((prev) =>
-          prev.map((i) =>
-            selectedIds.has(i.id) ? { ...i, category: extra.category as string, subcategory: "" } : i
-          )
-        );
-      }
-
-      clearSelection();
-      setConfirmBulkDelete(false);
-      setShowBulkCategoryModal(false);
-      if (action === "restore") {
-        router.refresh();
-      }
-    } catch (err: unknown) {
-      setBulkError(err instanceof Error ? err.message : "Bulk action failed");
-    } finally {
-      setBulkBusy(false);
-    }
-  };
-
-  const soldItems = useMemo(
-    () => items.filter((i) => i.status === "sold" && (saleAmounts[i.id] ?? 0) > 0),
-    [items]
-  );
-  const soldTotal = useMemo(
-    () => soldItems.reduce((sum, i) => sum + (saleAmounts[i.id] ?? 0), 0),
-    [soldItems, saleAmounts]
-  );
+  const categoryChoices = useMemo(() => (userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES), [userCategories]);
+  const categoryOptions = useMemo(() => categoryChoices.map((c) => ({ value: c, label: formatCategory(c) })), [categoryChoices]);
+  const optionsForCategory = (item: Item) =>
+    categoryOptions.some((o) => o.value === item.category)
+      ? categoryOptions
+      : [{ value: item.category, label: formatCategory(item.category) }, ...categoryOptions];
+  const optionsForSubcategory = (item: Item) => [
+    { value: "", label: "None" },
+    ...subOptions(item.category, item.subcategory).map((s) => ({ value: s, label: s })),
+  ];
 
   const restore = async (item: Item) => {
     setBusyId(item.id);
@@ -395,6 +198,7 @@ export default function OffloadedClient({
       const res = await fetch(`/api/items/${item.id}`, { method: "PUT" });
       if (res.ok) {
         setItems((prev) => prev.filter((i) => i.id !== item.id));
+        removeId(item.id);
         router.refresh();
       }
     } finally {
@@ -402,80 +206,95 @@ export default function OffloadedClient({
     }
   };
 
+  const deleteItemPermanently = async (item: Item) => {
+    if (deleteBusy) return;
+    setDeleteBusy(true);
+    try {
+      const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
+      if (res.ok || res.status === 404) {
+        setItems((prev) => prev.filter((i) => i.id !== item.id));
+        removeId(item.id);
+        setDrawerItem(null);
+        setDeletingItem(null);
+        router.refresh();
+      } else {
+        setSaveError("Failed to delete item.");
+      }
+    } catch {
+      setSaveError("Failed to delete item.");
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  const executeBulkAction = async (action: "restore" | "delete" | "category", extra: Record<string, unknown> = {}) => {
+    if (selectedIds.size === 0) return;
+    setBulkBusy(true);
+    setBulkError(null);
+    try {
+      const res = await fetch("/api/items/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, itemIds: Array.from(selectedIds), ...extra }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Bulk action failed");
+      }
+      if (action === "restore" || action === "delete") {
+        setItems((prev) => prev.filter((i) => !selectedIds.has(i.id)));
+      } else if (action === "category" && typeof extra.category === "string") {
+        setItems((prev) => prev.map((i) => (selectedIds.has(i.id) ? { ...i, category: extra.category as string, subcategory: "" } : i)));
+      }
+      clear();
+      setConfirmBulkDelete(false);
+      setShowBulkCategoryModal(false);
+      if (action === "restore") router.refresh();
+    } catch (err: unknown) {
+      setBulkError(err instanceof Error ? err.message : "Bulk action failed");
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const soldItems = useMemo(() => items.filter((i) => i.status === "sold" && (saleAmounts[i.id] ?? 0) > 0), [items, saleAmounts]);
+  const soldTotal = useMemo(() => soldItems.reduce((sum, i) => sum + (saleAmounts[i.id] ?? 0), 0), [soldItems, saleAmounts]);
+
   return (
     <div className="space-y-5">
+      {/* Search & filters */}
       <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
-        {/* Search & filters */}
         <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end xl:justify-between">
           <div className="min-w-[180px] flex-1 xl:max-w-[260px]">
-            <label className="label hidden sm:block" htmlFor="offload-q">
-              Search
-            </label>
+            <label className="label hidden sm:block" htmlFor="offload-q">Search</label>
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint">
-                <IconSearch width={15} height={15} />
-              </span>
-              <input
-                ref={searchInputRef}
-                id="offload-q"
-                className="input pl-9 text-xs sm:text-sm py-1.5 sm:py-2"
-                placeholder="Search offloaded items…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"><IconSearch width={15} height={15} /></span>
+              <input ref={searchInputRef} id="offload-q" className="input pl-9 text-xs sm:text-sm py-1.5 sm:py-2" placeholder="Search offloaded items…" value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
           </div>
 
-          {/* Status and Category filtering next to one another on mobile */}
           <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-3">
             <div className="sm:w-36">
-              <label className="label hidden sm:block" htmlFor="offload-status">
-                Status
-              </label>
-              <select
-                id="offload-status"
-                className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
+              <label className="label hidden sm:block" htmlFor="offload-status">Status</label>
+              <select id="offload-status" className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
                 <option value="all">All statuses</option>
                 <option value="sold">Sold</option>
                 <option value="donated">Donated</option>
-                <option value="disposed">Thrown out</option>
+                <option value="disposed">Disposed</option>
                 <option value="closed">Closed</option>
               </select>
             </div>
-
             <div className="sm:w-40">
-              <label className="label hidden sm:block" htmlFor="offload-cat">
-                Category
-              </label>
-              <select
-                id="offload-cat"
-                className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-              >
+              <label className="label hidden sm:block" htmlFor="offload-cat">Category</label>
+              <select id="offload-cat" className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
                 <option value="all">All categories</option>
-                {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {formatCategory(c)}
-                  </option>
-                ))}
+                {categories.map((c) => (<option key={c} value={c}>{formatCategory(c)}</option>))}
               </select>
             </div>
-
             {currentQuarterLabel && (
               <div className="col-span-2 sm:col-span-1 sm:w-40">
-                <label className="label hidden sm:block" htmlFor="offload-quarter">
-                  Quarter
-                </label>
-                <select
-                  id="offload-quarter"
-                  className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
-                  value={quarterFilter}
-                  onChange={(e) => setQuarterFilter(e.target.value === "this_quarter" ? "this_quarter" : "all")}
-                >
+                <label className="label hidden sm:block" htmlFor="offload-quarter">Quarter</label>
+                <select id="offload-quarter" className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2" value={quarterFilter} onChange={(e) => setQuarterFilter(e.target.value === "this_quarter" ? "this_quarter" : "all")}>
                   <option value="all">All time</option>
                   <option value="this_quarter">This Qtr ({currentQuarterLabel})</option>
                 </select>
@@ -483,17 +302,8 @@ export default function OffloadedClient({
             )}
           </div>
 
-          {/* Share milestone button */}
           <div className="flex items-center">
-            <button
-              type="button"
-              onClick={() => setShowShareModal(true)}
-              className="btn-secondary text-xs sm:text-sm flex items-center gap-1.5"
-              title="Share your declutter wins"
-            >
-              <IconSparkles width={15} height={15} />
-              Share win
-            </button>
+            <button type="button" onClick={() => setShowShareModal(true)} className="btn-secondary text-xs sm:text-sm flex items-center gap-1.5" title="Share your declutter wins"><IconSparkles width={15} height={15} />Share win</button>
           </div>
         </div>
       </header>
@@ -501,388 +311,83 @@ export default function OffloadedClient({
       {quarterFilter === "this_quarter" && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-accent-soft/45 px-4 py-2.5 rounded-xl border border-accent/40">
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-fg">
-              Active filter
-            </span>
-            <span className="text-ink-soft">
-              Showing items offloaded in{" "}
-              <strong className="text-ink font-semibold">this quarter ({currentQuarterLabel})</strong>
-            </span>
+            <span className="inline-flex items-center rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-fg">Active filter</span>
+            <span className="text-ink-soft">Showing items offloaded in <strong className="text-ink font-semibold">this quarter ({currentQuarterLabel})</strong></span>
           </div>
-          <button
-            type="button"
-            onClick={() => setQuarterFilter("all")}
-            className="text-accent hover:underline font-semibold"
-          >
-            Clear filter ×
-          </button>
+          <button type="button" onClick={() => setQuarterFilter("all")} className="text-accent hover:underline font-semibold">Clear filter ×</button>
         </div>
       )}
 
       {saveError && (
         <div className="card border-danger-line bg-danger-soft p-4 text-sm text-danger flex items-center justify-between gap-3">
           <span>{saveError}</span>
-          <button
-            type="button"
-            onClick={() => setSaveError(null)}
-            className="text-xs font-semibold hover:underline shrink-0"
-            aria-label="Dismiss error"
-          >
-            Dismiss
-          </button>
+          <button type="button" onClick={() => setSaveError(null)} className="text-xs font-semibold hover:underline shrink-0" aria-label="Dismiss error">Dismiss</button>
         </div>
       )}
 
-      {/* Items table */}
+      {/* A table on desktop, stacked cards on a phone */}
       {filtered.length === 0 ? (
         <div className="card">
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-            <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-paper text-ink-faint">
-              <IconBox width={22} height={22} />
-            </span>
-            <h3 className="display text-xl">
-              {items.length === 0 ? "No offloaded items yet" : "No matches found"}
-            </h3>
+            <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-paper text-ink-faint"><IconBox width={22} height={22} /></span>
+            <h3 className="display text-xl">{items.length === 0 ? "No offloaded items yet" : "No matches found"}</h3>
             <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted">
-              {items.length === 0
-                ? "When items leave your life through sale, donation, or disposal, they appear here."
-                : "Try adjusting your search or filters."}
+              {items.length === 0 ? "When items leave your life through sale, donation, or disposal, they appear here." : "Try adjusting your search or filters."}
             </p>
           </div>
         </div>
       ) : (
         <div className="card overflow-hidden">
-          <div className="relative overflow-x-auto">
-            <table className="w-full min-w-full sm:min-w-[960px] border-collapse text-left">
+          <div className="hidden sm:block relative overflow-x-auto">
+            <table className="w-full min-w-[960px] border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-card">
                 <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                  <th
-                    scope="col"
-                    className="w-10 px-3 sm:px-4 py-2.5 align-middle text-center"
-                  >
-                    <input
-                      type="checkbox"
-                      aria-label="Select all items on this page"
-                      checked={
-                        paginated.length > 0 &&
-                        paginated.every((i) => selectedIds.has(i.id))
-                      }
-                      onChange={toggleSelectAllPage}
-                      className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer"
-                    />
+                  <th scope="col" className="w-10 px-4 py-2.5 align-middle text-center">
+                    <input type="checkbox" aria-label="Select all items on this page" checked={allPageSelected} onChange={toggleAllPage} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
                   </th>
-                  {(
-                    [
-                      { key: "name", label: "Item", cls: "px-3 sm:px-4 text-left" },
-                      { key: "brand", label: "Brand", cls: "hidden sm:table-cell px-4 text-left" },
-                      { key: "category", label: "Category", cls: "px-3 sm:px-4 text-left" },
-                      { key: "status", label: "Status", cls: "hidden sm:table-cell px-4 text-left" },
-                      { key: "return", label: "Return", cls: "px-3 sm:px-4 text-right" },
-                      { key: "acquired", label: "Acquired", cls: "hidden sm:table-cell px-4 text-right" },
-                      { key: "offloaded", label: "Offloaded", cls: "hidden sm:table-cell px-4 text-right" },
-                    ] as const
-                  ).map((col) => {
-                    const active = sort.key === col.key;
-                    return (
-                      <th
-                        key={col.key}
-                        scope="col"
-                        aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}
-                        className={`whitespace-nowrap py-2.5 align-middle ${col.cls}`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => toggleSort(col.key)}
-                          className={`inline-flex items-center gap-1.5 rounded transition-colors hover:text-ink ${
-                            active ? "text-ink" : "text-muted"
-                          }`}
-                        >
-                          {col.label}
-                          <span
-                            aria-hidden="true"
-                            className={`text-[9px] leading-none ${active ? "opacity-100" : "opacity-0"}`}
-                          >
-                            {sort.direction === "asc" ? "▲" : "▼"}
-                          </span>
-                        </button>
-                      </th>
-                    );
-                  })}
-                  <th scope="col" className="hidden sm:table-cell px-4 py-2.5 align-middle text-right">Actions</th>
+                  {COLUMNS.map((col) => (
+                    <SortableTh key={col.key} label={col.label} active={sort.key === col.key} direction={sort.direction} onSort={() => toggleSort(col.key)} align={col.align} className="px-4" />
+                  ))}
+                  <th scope="col" className="px-4 py-2.5 align-middle text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {paginated.map((item) => {
                   const statusInfo = getItemStatusInfo(item);
                   return (
-                    <tr
-                      key={item.id}
-                      onClick={() => {
-                        if (typeof window !== "undefined" && window.innerWidth < 640) {
-                          openEditModal(item);
-                        }
-                      }}
-                      className="h-[52px] sm:h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 dark:even:bg-shell/70 hover:bg-wash dark:hover:bg-wash/40 cursor-pointer sm:cursor-default"
-                    >
-                      <td
-                        className="w-10 px-3 sm:px-4 py-2 sm:py-2.5 align-middle text-center"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${item.name}`}
-                          checked={selectedIds.has(item.id)}
-                          onChange={() => toggleSelectOne(item.id)}
-                          className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer"
-                        />
+                    <tr key={item.id} className="h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
+                      <td className={`${CELL} w-10 text-center`} onClick={(e) => e.stopPropagation()}>
+                        <input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => toggleOne(item.id)} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
                       </td>
-                      <th scope="row" className="px-3 sm:px-4 py-2 sm:py-2.5 align-middle text-left font-normal">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditModal(item);
-                          }}
-                          className="font-medium text-ink hover:text-accent transition-colors text-left inline-block cursor-pointer"
-                          title="Click to edit item"
-                        >
-                          <ItemNameContent item={item} />
-                        </button>
+                      <th scope="row" className={`${CELL} text-left font-normal`}>
+                        <button type="button" onClick={() => setDrawerItem(item)} className="font-medium text-ink hover:text-accent transition-colors text-left inline-block cursor-pointer" title="Click to edit item"><ItemNameContent item={item} /></button>
                       </th>
-                      {/* Brand: inline editable on desktop */}
-                      <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle text-[13px] text-ink-soft">
-                        {editingCell?.itemId === item.id && editingCell?.field === "brand" ? (
-                          <input
-                            type="text"
-                            autoFocus
-                            defaultValue={item.brand}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                saveInline(item.id, { brand: e.currentTarget.value.trim() });
-                              }
-                              if (e.key === "Escape") setEditingCell(null);
-                            }}
-                            onBlur={(e) =>
-                              saveInline(item.id, { brand: e.currentTarget.value.trim() })
-                            }
-                            className="input py-0.5 px-2 text-xs h-7 max-w-[120px]"
-                          />
+                      <td className={`${CELL} text-[13px] text-ink-soft`}>
+                        <InlineCell editing={isEditing(item.id, "brand")} onStartEdit={() => startEdit(item.id, "brand")} type="text" value={item.brand || ""} onSave={(v) => saveInline(item.id, { brand: v.trim() })} onCancel={cancelEdit} title="Click to edit brand">{item.brand || <span className="text-muted/60">—</span>}</InlineCell>
+                      </td>
+                      <td className={`${CELL} whitespace-nowrap`}>
+                        {isEditing(item.id, "category") ? (
+                          <InlineEditor type="select" value={item.category} options={optionsForCategory(item)} onSave={(v) => saveInline(item.id, { category: v })} onCancel={cancelEdit} />
+                        ) : isEditing(item.id, "subcategory") ? (
+                          <InlineEditor type="select" value={item.subcategory || ""} options={optionsForSubcategory(item)} onSave={(v) => saveInline(item.id, { subcategory: v })} onCancel={cancelEdit} />
                         ) : (
-                          <span
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingCell({ itemId: item.id, field: "brand" });
-                            }}
-                            className="inline-block py-1 px-1.5 -mx-1.5 rounded hover:bg-wash cursor-pointer transition-colors"
-                            title="Click to edit brand"
-                          >
-                            {item.brand || <span className="text-muted/60">—</span>}
-                          </span>
+                          <CategoryTag category={item.category} subcategory={item.subcategory} showSubcategory onCategoryClick={(e) => { e.stopPropagation(); startEdit(item.id, "category"); }} onSubcategoryClick={(e) => { e.stopPropagation(); startEdit(item.id, "subcategory"); }} />
                         )}
                       </td>
-
-                      {/* Category & Subcategory: inline editable */}
-                      <td className="px-3 sm:px-4 py-2 sm:py-2.5 align-middle whitespace-nowrap">
-                        {editingCell?.itemId === item.id && editingCell?.field === "category" ? (
-                          <select
-                            autoFocus
-                            defaultValue={item.category}
-                            onChange={(e) => saveInline(item.id, { category: e.target.value })}
-                            onBlur={() => setEditingCell(null)}
-                            className="input py-0.5 px-2 text-xs h-7"
-                          >
-                            {(userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES).map((c) => (
-                              <option key={c} value={c}>
-                                {formatCategory(c)}
-                              </option>
-                            ))}
-                          </select>
-                        ) : editingCell?.itemId === item.id && editingCell?.field === "subcategory" ? (
-                          <select
-                            autoFocus
-                            defaultValue={item.subcategory || ""}
-                            onChange={(e) => saveInline(item.id, { subcategory: e.target.value })}
-                            onBlur={() => setEditingCell(null)}
-                            className="input py-0.5 px-2 text-xs h-7 max-w-[160px]"
-                          >
-                            <option value="">None</option>
-                            {subOptions(item.category, item.subcategory).map((s) => (
-                              <option key={s} value={s}>
-                                {s}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <CategoryTag
-                            category={item.category}
-                            subcategory={item.subcategory}
-                            showSubcategory
-                            onCategoryClick={(e) => {
-                              e.stopPropagation();
-                              setEditingCell({ itemId: item.id, field: "category" });
-                            }}
-                            onSubcategoryClick={(e) => {
-                              e.stopPropagation();
-                              setEditingCell({ itemId: item.id, field: "subcategory" });
-                            }}
-                          />
-                        )}
+                      <td className={CELL}>
+                        <InlineCell editing={isEditing(item.id, "status")} onStartEdit={() => startEdit(item.id, "status")} type="select" value={item.status} options={STATUS_OPTIONS} onSave={(v) => saveInline(item.id, { status: v })} onCancel={cancelEdit} title="Click to edit status"><StatusTag status={statusInfo} /></InlineCell>
                       </td>
-
-                      {/* Status: inline editable on desktop */}
-                      <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle">
-                        {editingCell?.itemId === item.id && editingCell?.field === "status" ? (
-                          <select
-                            autoFocus
-                            defaultValue={item.status}
-                            onChange={(e) => saveInline(item.id, { status: e.target.value })}
-                            onBlur={() => setEditingCell(null)}
-                            className="input py-0.5 px-2 text-xs h-7"
-                          >
-                            <option value="sold">Sold</option>
-                            <option value="donated">Donated</option>
-                            <option value="disposed">Disposed</option>
-                            <option value="closed">Closed</option>
-                          </select>
-                        ) : (
-                          <span
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingCell({ itemId: item.id, field: "status" });
-                            }}
-                            className="inline-block cursor-pointer hover:opacity-80 transition-opacity"
-                            title="Click to edit status"
-                          >
-                            <StatusTag status={statusInfo} />
-                          </span>
-                        )}
+                      <td className={`${CELL_R} tabular text-[13px] font-medium text-ink`}>{item.status === "sold" ? formatMoney(saleAmounts[item.id] ?? null) : "—"}</td>
+                      <td className={`${CELL_R} tabular text-[13px]`}>
+                        <InlineCell editing={isEditing(item.id, "acquired")} onStartEdit={() => startEdit(item.id, "acquired")} type="text" value={item.purchaseDate || ""} placeholder="YYYY-MM-DD or Q1 2024" onSave={(v) => saveInline(item.id, { purchaseDate: v.trim() || null })} onCancel={cancelEdit} title="Click to edit acquired date">{item.purchaseDate ? <span className={`${QUARTER_CHIP} ${getYearStyle(item.purchaseDate)}`}>{formatQuarter(item.purchaseDate)}</span> : <span className="text-muted/60">—</span>}</InlineCell>
                       </td>
-
-                      <td className="tabular px-3 sm:px-4 py-2 sm:py-2.5 align-middle text-right text-[13px] font-medium text-ink">
-                        {item.status === "sold" ? formatMoney(saleAmounts[item.id] ?? null) : "—"}
+                      <td className={`${CELL_R} tabular text-[13px]`}>
+                        <InlineCell editing={isEditing(item.id, "offloaded")} onStartEdit={() => startEdit(item.id, "offloaded")} type="text" value={item.offloadedDate || ""} placeholder="YYYY-MM-DD or Q1 2024" onSave={(v) => saveInline(item.id, { offloadedDate: v.trim() || null })} onCancel={cancelEdit} title="Click to edit offloaded date">{item.offloadedDate ? <span className={`${QUARTER_CHIP} ${getYearStyle(item.offloadedDate)}`}>{formatQuarter(item.offloadedDate)}</span> : <span className="text-muted/60">—</span>}</InlineCell>
                       </td>
-
-                      {/* Acquired: inline editable on desktop */}
-                      <td className="hidden sm:table-cell tabular px-4 py-2 sm:py-2.5 align-middle text-right text-[13px]">
-                        {editingCell?.itemId === item.id && editingCell?.field === "acquired" ? (
-                          <input
-                            type="text"
-                            autoFocus
-                            placeholder="YYYY-MM-DD or Q1 2024"
-                            defaultValue={item.purchaseDate || ""}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                saveInline(item.id, {
-                                  purchaseDate: e.currentTarget.value.trim() || null,
-                                });
-                              }
-                              if (e.key === "Escape") setEditingCell(null);
-                            }}
-                            onBlur={(e) =>
-                              saveInline(item.id, {
-                                purchaseDate: e.currentTarget.value.trim() || null,
-                              })
-                            }
-                            className="input py-0.5 px-2 text-xs h-7 tabular text-right max-w-[120px]"
-                          />
-                        ) : (
-                          <span
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingCell({ itemId: item.id, field: "acquired" });
-                            }}
-                            className="inline-block py-1 px-1.5 -mx-1.5 rounded hover:bg-wash cursor-pointer transition-colors"
-                            title="Click to edit acquired date"
-                          >
-                            {item.purchaseDate ? (
-                              <span
-                                className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium tabular ${getYearStyle(
-                                  item.purchaseDate
-                                )}`}
-                              >
-                                {formatQuarter(item.purchaseDate)}
-                              </span>
-                            ) : (
-                              <span className="text-muted/60">—</span>
-                            )}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Offloaded: inline editable on desktop */}
-                      <td className="hidden sm:table-cell tabular px-4 py-2 sm:py-2.5 align-middle text-right text-[13px]">
-                        {editingCell?.itemId === item.id && editingCell?.field === "offloaded" ? (
-                          <input
-                            type="text"
-                            autoFocus
-                            placeholder="YYYY-MM-DD or Q1 2024"
-                            defaultValue={item.offloadedDate || ""}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                saveInline(item.id, {
-                                  offloadedDate: e.currentTarget.value.trim() || null,
-                                });
-                              }
-                              if (e.key === "Escape") setEditingCell(null);
-                            }}
-                            onBlur={(e) =>
-                              saveInline(item.id, {
-                                offloadedDate: e.currentTarget.value.trim() || null,
-                              })
-                            }
-                            className="input py-0.5 px-2 text-xs h-7 tabular text-right max-w-[120px]"
-                          />
-                        ) : (
-                          <span
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingCell({ itemId: item.id, field: "offloaded" });
-                            }}
-                            className="inline-block py-1 px-1.5 -mx-1.5 rounded hover:bg-wash cursor-pointer transition-colors"
-                            title="Click to edit offloaded date"
-                          >
-                            {item.offloadedDate ? (
-                              <span
-                                className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium tabular ${getYearStyle(
-                                  item.offloadedDate
-                                )}`}
-                              >
-                                {formatQuarter(item.offloadedDate)}
-                              </span>
-                            ) : (
-                              <span className="text-muted/60">—</span>
-                            )}
-                          </span>
-                        )}
-                      </td>
-                      <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle text-right">
+                      <td className={CELL_R}>
                         <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            className="btn-secondary px-2.5 py-1 text-[12px]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              restore(item);
-                            }}
-                            disabled={busyId === item.id}
-                            title="Restore back to inventory"
-                          >
-                            <IconUndo width={13} height={13} />
-                            Restore
-                          </button>
-                          <button
-                            type="button"
-                            className="btn border border-line text-muted hover:border-danger hover:bg-danger-soft hover:text-danger px-2.5 py-1 text-[12px]"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeletingItem(item);
-                            }}
-                            disabled={busyId === item.id}
-                            title="Delete item permanently"
-                          >
-                            <IconTrash width={13} height={13} />
-                            <span className="sr-only">Delete item permanently</span>
-                          </button>
+                          <button type="button" className="btn-secondary px-2.5 py-1 text-[12px]" onClick={(e) => { e.stopPropagation(); restore(item); }} disabled={busyId === item.id} title="Restore back to inventory"><IconUndo width={13} height={13} />Restore</button>
+                          <button type="button" className="btn border border-line text-muted hover:border-danger hover:bg-danger-soft hover:text-danger px-2.5 py-1 text-[12px]" onClick={(e) => { e.stopPropagation(); setDeletingItem(item); }} disabled={busyId === item.id} title="Delete item permanently"><IconTrash width={13} height={13} /><span className="sr-only">Delete item permanently</span></button>
                         </div>
                       </td>
                     </tr>
@@ -891,294 +396,46 @@ export default function OffloadedClient({
               </tbody>
             </table>
           </div>
-          <Pagination
-            currentPage={safePage}
-            totalItems={filtered.length}
-            pageSize={10}
-            onPageChange={setPage}
+
+          <OffloadedMobileList
+            items={paginated}
+            selectedIds={selectedIds}
+            saleAmounts={saleAmounts}
+            busyId={busyId}
+            onToggle={toggleOne}
+            onOpen={setDrawerItem}
+            onRestore={restore}
+            onDelete={setDeletingItem}
           />
+
+          <PageSizePagination currentPage={safePage} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} />
         </div>
       )}
 
-      {/* ---------------- General Edit Modal (matching Inventory) ---------------- */}
-      {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-          <form
-            onSubmit={handleEditSubmit}
-            onKeyDown={handleFormQuickSave}
-            className="card animate-rise w-full max-w-lg space-y-4 p-6 shadow-xl max-h-[90vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <div>
-                <h2 className="display text-xl">Edit item</h2>
-                <Link
-                  href={`/items/${editingItem.id}?returnTo=/offloaded`}
-                  className="text-xs text-muted hover:text-accent underline transition-colors"
-                >
-                  View full item page &rarr;
-                </Link>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingItem(null)}
-                className="text-xs text-muted hover:text-ink"
-              >
-                Close
-              </button>
-            </div>
-
-            {editError && (
-              <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">
-                {editError}
-              </div>
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-                <div>
-                  <label className="label" htmlFor="edit-item-name">
-                    Name *
-                  </label>
-                  <input
-                    ref={editNameInputRef}
-                    id="edit-item-name"
-                    className="input"
-                    required
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="edit-item-brand">
-                    Brand
-                  </label>
-                  <input
-                    id="edit-item-brand"
-                    className="input"
-                    value={editBrand}
-                    onChange={(e) => setEditBrand(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-                <div>
-                  <label className="label" htmlFor="edit-item-cat">
-                    Category
-                  </label>
-                  <select
-                    id="edit-item-cat"
-                    className="input"
-                    value={editCategory}
-                    onChange={(e) => {
-                      setEditCategory(e.target.value);
-                      setEditSubcategory("");
-                    }}
-                  >
-                    {(userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES).map((c) => (
-                      <option key={c} value={c}>
-                        {formatCategory(c)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="edit-item-subcat">
-                    Subcategory
-                  </label>
-                  <select
-                    id="edit-item-subcat"
-                    className="input"
-                    value={editSubcategory}
-                    onChange={(e) => setEditSubcategory(e.target.value)}
-                  >
-                    <option value="">None</option>
-                    {subOptions(editCategory, editSubcategory).map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-                <div>
-                  <label className="label" htmlFor="edit-item-quality">
-                    Quality
-                  </label>
-                  <select
-                    id="edit-item-quality"
-                    className="input"
-                    value={editQuality}
-                    onChange={(e) => setEditQuality(e.target.value)}
-                  >
-                    <option value="">— None —</option>
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="edit-item-usage">
-                    Usage
-                  </label>
-                  <select
-                    id="edit-item-usage"
-                    className="input"
-                    value={editUsage}
-                    onChange={(e) => setEditUsage(e.target.value)}
-                  >
-                    <option value="daily">Heavy</option>
-                    <option value="monthly">Occasional</option>
-                    <option value="rare">Rare</option>
-                    <option value="seasonal">Seasonal</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-                <div>
-                  <label className="label" htmlFor="edit-item-value">
-                    Value ({currencySymbol})
-                  </label>
-                  <input
-                    id="edit-item-value"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="input"
-                    value={editValue}
-                    onChange={(e) => setEditValue(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="edit-item-price">
-                    Paid ({currencySymbol})
-                  </label>
-                  <input
-                    id="edit-item-price"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    className="input"
-                    value={editPrice}
-                    onChange={(e) => setEditPrice(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:col-span-2">
-                <div>
-                  <label className="label" htmlFor="edit-item-date">
-                    Acquisition date
-                  </label>
-                  <input
-                    id="edit-item-date"
-                    className="input"
-                    placeholder="YYYY-MM-DD or Q1 2024"
-                    value={editPurchaseDate}
-                    onChange={(e) => setEditPurchaseDate(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label className="label" htmlFor="edit-item-offloaded-date">
-                    Offloaded date
-                  </label>
-                  <input
-                    id="edit-item-offloaded-date"
-                    className="input"
-                    placeholder="YYYY-MM-DD or Q4 2026"
-                    value={editOffloadedDate}
-                    onChange={(e) => setEditOffloadedDate(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="label" htmlFor="edit-item-desc">
-                  Notes / Description
-                </label>
-                <textarea
-                  id="edit-item-desc"
-                  rows={2}
-                  className="input"
-                  value={editDescription}
-                  onChange={(e) => setEditDescription(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 mt-1 border-t border-line-soft">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDeletingItem(editingItem)}
-                  className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
-                >
-                  <IconTrash width={14} height={14} />
-                  Delete item
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const target = editingItem;
-                    setEditingItem(null);
-                    await restore(target);
-                  }}
-                  disabled={editBusy || busyId === editingItem.id}
-                  className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
-                  title="Restore to inventory"
-                >
-                  <IconUndo width={14} height={14} />
-                  Restore
-                </button>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingItem(null)}
-                  className="btn-secondary text-xs sm:text-sm py-2 px-3.5 flex-1 sm:flex-initial"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={editBusy}
-                  className="btn-primary text-xs sm:text-sm py-2 px-4 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
-                  title="Save changes (⌘+Enter / Ctrl+Enter)"
-                >
-                  {editBusy ? "Saving…" : "Save changes"}
-                  <kbd className="ml-1 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
-                    ⌘↵
-                  </kbd>
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
+      {/* The same slide-over editor Inventory uses */}
+      <ItemEditorDrawer
+        item={drawerItem}
+        onClose={() => setDrawerItem(null)}
+        onSaved={(saved) => {
+          setItems((prev) => prev.map((it) => (it.id === saved.id ? { ...it, ...saved } : it)));
+          setDrawerItem((cur) => (cur && cur.id === saved.id ? { ...cur, ...saved } : cur));
+        }}
+        onRemoved={(id) => {
+          setItems((prev) => prev.filter((it) => it.id !== id));
+          removeId(id);
+          setDrawerItem(null);
+          router.refresh();
+        }}
+        onDuplicated={(dup) => setItems((prev) => [dup, ...prev])}
+      />
 
       <ConfirmDialog
         open={Boolean(deletingItem)}
         title="Delete item permanently?"
-        message={
-          deletingItem ? (
-            <>
-              Are you sure you want to delete <strong className="text-ink">{deletingItem.name}</strong>? It will be completely removed as if it was made by mistake, and won&apos;t count in your offloaded or sales history.
-            </>
-          ) : ""
-        }
+        message={deletingItem ? (<>Are you sure you want to delete <strong className="text-ink">{deletingItem.name}</strong>? It will be completely removed as if it was made by mistake, and won&apos;t count in your offloaded or sales history.</>) : ""}
         confirmLabel="Delete permanently"
         busy={deleteBusy}
-        onConfirm={() => {
-          if (deletingItem) deleteItemPermanently(deletingItem);
-        }}
+        onConfirm={() => { if (deletingItem) deleteItemPermanently(deletingItem); }}
         onCancel={() => setDeletingItem(null)}
       />
 
@@ -1195,117 +452,33 @@ export default function OffloadedClient({
         }}
       />
 
-      {bulkError && (
-        <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">
-          {bulkError}
-        </div>
-      )}
+      {bulkError && <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">{bulkError}</div>}
 
-      {/* ---------------- Floating Bulk Action Bar ---------------- */}
-      <BulkActionBar selectedCount={selectedIds.size} onClear={clearSelection}>
-        <button
-          type="button"
-          onClick={() => executeBulkAction("restore")}
-          disabled={bulkBusy}
-          className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-          title="Restore selected items to inventory"
-        >
-          <IconUndo width={14} height={14} className="shrink-0" />
-          <span>Restore</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowBulkCategoryModal(true)}
-          disabled={bulkBusy}
-          className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-          title="Change category for selected items"
-        >
-          <IconTag width={14} height={14} className="shrink-0" />
-          <span>Category</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setConfirmBulkDelete(true)}
-          disabled={bulkBusy}
-          className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-          title="Delete selected items permanently"
-        >
-          <IconTrash width={14} height={14} className="shrink-0" />
-          <span>Delete</span>
-        </button>
+      {/* Floating bulk action bar */}
+      <BulkActionBar selectedCount={selectedIds.size} onClear={clear}>
+        <button type="button" onClick={() => executeBulkAction("restore")} disabled={bulkBusy} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Restore selected items to inventory"><IconUndo width={14} height={14} className="shrink-0" /><span>Restore</span></button>
+        <button type="button" onClick={() => setShowBulkCategoryModal(true)} disabled={bulkBusy} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Change category for selected items"><IconTag width={14} height={14} className="shrink-0" /><span>Category</span></button>
+        <button type="button" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy} className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Delete selected items permanently"><IconTrash width={14} height={14} className="shrink-0" /><span>Delete</span></button>
       </BulkActionBar>
 
       <ConfirmDialog
         open={confirmBulkDelete}
         title={`Delete ${selectedIds.size} item${selectedIds.size === 1 ? "" : "s"} permanently?`}
-        message={
-          <>
-            Are you sure you want to permanently delete <strong>{selectedIds.size}</strong> selected item
-            {selectedIds.size === 1 ? "" : "s"}? Their photos and histories will be permanently removed.
-          </>
-        }
+        message={<>Are you sure you want to permanently delete <strong>{selectedIds.size}</strong> selected item{selectedIds.size === 1 ? "" : "s"}? Their photos and histories will be permanently removed.</>}
         confirmLabel="Delete selected"
         busy={bulkBusy}
         onConfirm={() => executeBulkAction("delete")}
         onCancel={() => setConfirmBulkDelete(false)}
       />
 
-      {showBulkCategoryModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-          onClick={() => setShowBulkCategoryModal(false)}
-        >
-          <div
-            className="card w-full max-w-sm border border-line bg-card p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="display text-lg">Change Category</h3>
-            <p className="mt-1 text-xs text-muted">
-              Select a new category for the {selectedIds.size} selected item{selectedIds.size === 1 ? "" : "s"}.
-            </p>
-
-            <div className="mt-4">
-              <label className="label" htmlFor="bulk-cat-select">
-                New Category
-              </label>
-              <select
-                id="bulk-cat-select"
-                value={bulkCategory}
-                onChange={(e) => setBulkCategory(e.target.value)}
-                className="input text-sm"
-              >
-                {(userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES).map((c) => (
-                  <option key={c} value={c}>
-                    {formatCategory(c)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="mt-5 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowBulkCategoryModal(false)}
-                className="btn border border-line text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={bulkBusy}
-                onClick={() => executeBulkAction("category", { category: bulkCategory })}
-                className="btn-primary text-xs"
-              >
-                {bulkBusy ? "Updating…" : "Apply Category"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <BulkCategoryModal
+        open={showBulkCategoryModal}
+        count={selectedIds.size}
+        categories={categoryChoices}
+        busy={bulkBusy}
+        onApply={(category) => executeBulkAction("category", { category })}
+        onCancel={() => setShowBulkCategoryModal(false)}
+      />
     </div>
   );
 }

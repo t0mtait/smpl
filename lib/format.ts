@@ -145,6 +145,16 @@ export function formatQuarter(value: string | null | undefined): string {
 }
 
 /**
+ * The chip palette: eight muted Warm Paper pairs, each a text colour with
+ * a matching soft surface. Chips are labels, not signals, so they stay
+ * low-saturation and never use a stock Tailwind colour.
+ */
+export function chipStyle(n: number): string {
+  const i = ((n - 1) % 8) + 1;
+  return `bg-chip-${i}-soft text-chip-${i}`;
+}
+
+/**
  * Return conditional color styling for a year string / date.
  * Different colors depending on the year (Q value doesn't matter).
  */
@@ -153,25 +163,10 @@ export function getYearStyle(value: string | null | undefined): string {
   const m = /(\d{4})/.exec(value);
   if (!m) return "";
   const year = parseInt(m[1], 10);
-  const styles: Record<number, string> = {
-    2026: "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
-    2025: "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
-    2024: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
-    2023: "bg-amber-700/10 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200",
-    2022: "bg-rose-700/10 text-rose-800 dark:bg-rose-400/15 dark:text-rose-200",
-    2021: "bg-teal-700/10 text-teal-800 dark:bg-teal-400/15 dark:text-teal-200",
-    2020: "bg-orange-700/10 text-orange-800 dark:bg-orange-400/15 dark:text-orange-200",
-    2019: "bg-indigo-700/10 text-indigo-800 dark:bg-indigo-400/15 dark:text-indigo-200",
-    2018: "bg-fuchsia-700/10 text-fuchsia-800 dark:bg-fuchsia-400/15 dark:text-fuchsia-200",
-  };
-  if (styles[year]) return styles[year];
-  const palette = [
-    "bg-lime-700/10 text-lime-800 dark:bg-lime-400/15 dark:text-lime-200",
-    "bg-cyan-700/10 text-cyan-800 dark:bg-cyan-400/15 dark:text-cyan-200",
-    "bg-pink-700/10 text-pink-800 dark:bg-pink-400/15 dark:text-pink-200",
-    "bg-yellow-700/10 text-yellow-800 dark:bg-yellow-400/15 dark:text-yellow-200",
-  ];
-  return palette[Math.abs(year) % palette.length];
+  // Recent years walk the palette in order; older ones wrap around.
+  const offset = 2026 - year;
+  if (offset >= 0) return chipStyle(offset + 1);
+  return chipStyle((Math.abs(year) % 8) + 1);
 }
 
 export function relativeDays(days: number | null): string {
@@ -325,48 +320,42 @@ export function formatCategory(category: string | null | undefined): string {
 }
 
 export const CATEGORY_STYLES: Record<string, string> = {
-  clothing: "bg-rose-700/10 text-rose-800 dark:bg-rose-400/15 dark:text-rose-200",
-  electronics: "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
-  home: "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
-  kitchen: "bg-amber-700/10 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200",
-  sports: "bg-lime-700/10 text-lime-800 dark:bg-lime-400/15 dark:text-lime-200",
-  hobbies: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
-  tools: "bg-orange-700/10 text-orange-800 dark:bg-orange-400/15 dark:text-orange-200",
-  misc: "bg-stone-700/10 text-stone-800 dark:bg-stone-400/15 dark:text-stone-200",
+  clothing: chipStyle(7),
+  electronics: chipStyle(3),
+  home: chipStyle(1),
+  kitchen: chipStyle(4),
+  sports: chipStyle(6),
+  hobbies: chipStyle(5),
+  tools: chipStyle(2),
+  misc: chipStyle(8),
   // Legacy aliases
-  furniture: "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
-  appliance: "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
-  computer: "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
-  phone: "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
-  console: "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
-  hobby: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
-  toys: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
-  books: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
-  entertainment: "bg-purple-700/10 text-purple-800 dark:bg-purple-400/15 dark:text-purple-200",
-  camping: "bg-lime-700/10 text-lime-800 dark:bg-lime-400/15 dark:text-lime-200",
-  health: "bg-lime-700/10 text-lime-800 dark:bg-lime-400/15 dark:text-lime-200",
-  vehicle: "bg-orange-700/10 text-orange-800 dark:bg-orange-400/15 dark:text-orange-200",
-  documents: "bg-stone-700/10 text-stone-800 dark:bg-stone-400/15 dark:text-stone-200",
-  jewelry: "bg-stone-700/10 text-stone-800 dark:bg-stone-400/15 dark:text-stone-200",
-  christmas: "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
-  uncategorized: "bg-stone-700/10 text-stone-800 dark:bg-stone-400/15 dark:text-stone-200",
+  furniture: chipStyle(1),
+  appliance: chipStyle(1),
+  computer: chipStyle(3),
+  phone: chipStyle(3),
+  console: chipStyle(3),
+  hobby: chipStyle(5),
+  toys: chipStyle(5),
+  books: chipStyle(5),
+  entertainment: chipStyle(5),
+  camping: chipStyle(6),
+  health: chipStyle(6),
+  vehicle: chipStyle(2),
+  documents: chipStyle(8),
+  jewelry: chipStyle(8),
+  christmas: chipStyle(1),
+  uncategorized: chipStyle(8),
 };
 
 const CATEGORY_PALETTE = [
-  "bg-sky-700/10 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200",
-  "bg-amber-700/10 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200",
-  "bg-emerald-700/10 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200",
-  "bg-rose-700/10 text-rose-800 dark:bg-rose-400/15 dark:text-rose-200",
-  "bg-violet-700/10 text-violet-800 dark:bg-violet-400/15 dark:text-violet-200",
-  "bg-orange-700/10 text-orange-800 dark:bg-orange-400/15 dark:text-orange-200",
-  "bg-cyan-700/10 text-cyan-800 dark:bg-cyan-400/15 dark:text-cyan-200",
-  "bg-fuchsia-700/10 text-fuchsia-800 dark:bg-fuchsia-400/15 dark:text-fuchsia-200",
-  "bg-lime-700/10 text-lime-800 dark:bg-lime-400/15 dark:text-lime-200",
-  "bg-indigo-700/10 text-indigo-800 dark:bg-indigo-400/15 dark:text-indigo-200",
-  "bg-yellow-700/10 text-yellow-800 dark:bg-yellow-400/15 dark:text-yellow-200",
-  "bg-pink-700/10 text-pink-800 dark:bg-pink-400/15 dark:text-pink-200",
-  "bg-teal-700/10 text-teal-800 dark:bg-teal-400/15 dark:text-teal-200",
-  "bg-blue-700/10 text-blue-800 dark:bg-blue-400/15 dark:text-blue-200",
+  chipStyle(3),
+  chipStyle(4),
+  chipStyle(1),
+  chipStyle(7),
+  chipStyle(5),
+  chipStyle(2),
+  chipStyle(6),
+  chipStyle(8),
 ];
 
 export function getCategoryStyle(category: string | null | undefined): string {
