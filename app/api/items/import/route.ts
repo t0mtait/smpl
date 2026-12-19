@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { apiUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { scheduleAutoBackup } from "@/lib/backup";
-import { parseInventoryCsv, type ParsedCsvRow } from "@/lib/csv-import";
+import { parseInventoryCsv } from "@/lib/csv-import";
 import { today } from "@/lib/dates";
 import { normalizeCategory } from "@/lib/format";
 import { MAX_IMPORT_ROWS, parseImportItemsPayload } from "@/lib/validation";
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   }
 
-  let itemsToImport: ParsedCsvRow[] = [];
+  let rows: Record<string, unknown>[] = [];
 
   const contentType = req.headers.get("content-type") || "";
 
@@ -35,18 +35,14 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
-      itemsToImport = result.rows;
+      rows = result.rows.map((r) => ({ ...r }) as Record<string, unknown>);
     } else {
       const body = await req.json();
       if (typeof body.csvText === "string") {
         const result = parseInventoryCsv(body.csvText);
-        itemsToImport = result.rows;
+        rows = result.rows.map((r) => ({ ...r }) as Record<string, unknown>);
       } else if (Array.isArray(body.items)) {
-        const parsed = parseImportItemsPayload(body.items);
-        if (!parsed.ok) {
-          return NextResponse.json({ error: parsed.error }, { status: 400 });
-        }
-        itemsToImport = parsed.items as unknown as ParsedCsvRow[];
+        rows = (body.items as unknown[]).map((r) => (r ?? {}) as Record<string, unknown>);
       } else {
         return NextResponse.json(
           { error: "Expected either 'items' array, 'csvText' string, or multipart file" },
@@ -61,15 +57,28 @@ export async function POST(req: Request) {
     );
   }
 
-  if (itemsToImport.length === 0) {
+  // A row without a name cannot become an item.
+  const named = rows.filter(
+    (row) => typeof row.name === "string" && row.name.trim().length > 0
+  );
+
+  if (named.length === 0) {
     return NextResponse.json({ error: "No items to import" }, { status: 400 });
   }
-  if (itemsToImport.length > MAX_IMPORT_ROWS) {
+  if (named.length > MAX_IMPORT_ROWS) {
     return NextResponse.json(
       { error: `Too many rows (max ${MAX_IMPORT_ROWS} per import)` },
       { status: 400 }
     );
   }
+
+  // Every row goes through the same validator — CSV, pasted text and JSON
+  // alike — so a file upload and an API payload can never disagree.
+  const parsed = parseImportItemsPayload(named);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+  const itemsToImport = parsed.items;
 
   const db = getDb();
   const insertItemStmt = db.prepare(
@@ -91,22 +100,26 @@ export async function POST(req: Request) {
   try {
     db.exec("BEGIN");
 
-    for (const row of itemsToImport) {
-      const name = (row.name || "Untitled item").trim();
-      const brand = (row.brand || "").trim();
+    for (let i = 0; i < itemsToImport.length; i++) {
+      const row = itemsToImport[i];
+      const name = row.name || "Untitled item";
+      const brand = row.brand || "";
       const category = normalizeCategory(row.category);
-      const subcategory = (row.subcategory || "").trim();
-      const quality = (row.quality || "").trim();
-      const description = (row.description || "").trim();
-      const location = (row.location || "").trim();
-      const status = row.status || "owned";
-      const purchaseDate = row.purchaseDate || null;
-      const offloadedDate = row.offloadedDate || (status !== "owned" && status !== "purgatory" ? todayStr : null);
+      const subcategory = row.subcategory || "";
+      const quality = row.quality || "";
+      const description = row.description || "";
+      const location = row.location || "";
+      const status = row.status;
+      const purchaseDate = row.purchaseDate ?? null;
+      const offloadedDate = row.offloadedDate ?? (status !== "owned" && status !== "purgatory" ? todayStr : null);
       const purgatoryDate = status === "purgatory" ? todayStr : null;
       const purchasePrice = row.purchasePrice ?? null;
-      const currentValue = row.currentValue ?? purchasePrice;
-      const useFrequency = row.useFrequency || "monthly";
-      const priority = row.priority || "auto";
+      // An unknown value stays unknown. It is never back-filled from the
+      // purchase price: "never recorded" and "still worth what I paid" are
+      // different facts, and only one of them is true.
+      const currentValue = row.currentValue ?? null;
+      const useFrequency = row.useFrequency;
+      const priority = row.priority;
 
       const res = insertItemStmt.run(
         user.id,

@@ -26,6 +26,14 @@
     { "fg": "clay", "bg": "card", "min": 4.5, "label": "clay text on card" },
     { "fg": "clay", "bg": "clay-soft", "min": 4.5, "label": "clay text on clay surface" },
     { "fg": "chart-ink", "bg": "card", "min": 4.5, "label": "chart label on card" },
-    { "fg": "chart-ink", "bg": "paper", "min": 4.5, "label": "chart label on page" }
+    { "fg": "chart-ink", "bg": "paper", "min": 4.5, "label": "chart label on page" },
+    { "fg": "chip-1", "bg": "chip-1-soft", "min": 4.5, "label": "chip 1 text on chip 1 surface" },
+    { "fg": "chip-2", "bg": "chip-2-soft", "min": 4.5, "label": "chip 2 text on chip 2 surface" },
+    { "fg": "chip-3", "bg": "chip-3-soft", "min": 4.5, "label": "chip 3 text on chip 3 surface" },
+    { "fg": "chip-4", "bg": "chip-4-soft", "min": 4.5, "label": "chip 4 text on chip 4 surface" },
+    { "fg": "chip-5", "bg": "chip-5-soft", "min": 4.5, "label": "chip 5 text on chip 5 surface" },
+    { "fg": "chip-6", "bg": "chip-6-soft", "min": 4.5, "label": "chip 6 text on chip 6 surface" },
+    { "fg": "chip-7", "bg": "chip-7-soft", "min": 4.5, "label": "chip 7 text on chip 7 surface" },
+    { "fg": "chip-8", "bg": "chip-8-soft", "min": 4.5, "label": "chip 8 text on chip 8 surface" }
   ]
 }

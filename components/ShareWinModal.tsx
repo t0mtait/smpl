@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatMoney } from "@/lib/format";
+import { formatShareMoney } from "@/lib/share-types";
 import { IconCheck, IconCopy, IconExport, IconSparkles, IconX } from "./icons";
 
 /** Canvas font stacks, resolved from the loaded next/font CSS variables. */
@@ -26,6 +26,8 @@ export interface ShareWinStats {
   ownedCount?: number;
   disposedCount?: number;
   userName?: string;
+  /** The owner's currency, so the exported PNG never guesses a symbol. */
+  currency?: string;
 }
 
 interface ShareWinModalProps {
@@ -78,7 +80,7 @@ export function ShareWinContent({
     }
   };
 
-  const formattedRecovered = formatMoney(stats.totalRecovered);
+  const formattedRecovered = formatShareMoney(stats.totalRecovered, stats.currency ?? "USD");
   const ownedCount = stats.ownedCount ?? 0;
 
   // Render high-res social image (1200x630) to canvas

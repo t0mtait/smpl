@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { Pagination } from "@/components/ui";
 
 export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
@@ -46,6 +46,7 @@ export function PageSizePagination({
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
 }) {
+  const sizeSelectId = useId();
   if (totalItems === 0) return null;
   return (
     <div>
@@ -57,9 +58,9 @@ export function PageSizePagination({
       />
       {totalItems > PAGE_SIZE_OPTIONS[0] ? (
         <div className="flex items-center justify-end gap-2 px-4 pb-3 text-xs text-muted">
-          <label htmlFor="page-size-select">Rows per page</label>
+          <label htmlFor={sizeSelectId}>Rows per page</label>
           <select
-            id="page-size-select"
+            id={sizeSelectId}
             value={pageSize}
             onChange={(e) => {
               onPageSizeChange(Number(e.target.value));

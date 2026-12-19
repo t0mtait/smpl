@@ -107,7 +107,8 @@ export async function POST(req: Request) {
         }
 
         if (user) {
-          updateUserSubscription(user.id, "free", null, null, customerId, null);
+          const state = parseStripeSubscriptionState(sub);
+          updateUserSubscription(user.id, state.plan, state.interval, state.renewsAt, customerId, null);
         }
         break;
       }

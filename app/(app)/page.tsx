@@ -15,7 +15,12 @@ export default async function DashboardPage() {
   const stats = getCachedStats(user.id);
   const allItems = getCachedItems(user.id);
   const categoryHierarchy = buildCategoryHierarchy(allItems.filter(isActiveOwnedItem));
-  const wishlistReady = getCachedWishlist(user.id).filter(isWishlistReady).length;
+  const readyItems = getCachedWishlist(user.id).filter(isWishlistReady);
+  const wishlistReady = readyItems.length;
+  const topReadyItem = readyItems[0]
+    ? { name: readyItems[0].name, price: readyItems[0].price ?? null }
+    : null;
+  const avoided = getCachedAvoided(user.id);
   const purgatoryStale = allItems.filter(
     (i) => isPurgatoryItem(i) && (daysSinceDate(i.purgatoryDate) ?? 0) >= 30,
   ).length;
@@ -25,8 +30,10 @@ export default async function DashboardPage() {
     <div className="space-y-4">
     <DashboardActionStrip
       wishlistReady={wishlistReady}
+      topReadyItem={topReadyItem}
       purgatoryStale={purgatoryStale}
-      avoidedTotal={getCachedAvoided(user.id).total}
+      avoidedTotal={avoided.total}
+      avoidedCount={avoided.count}
       currency={currency}
       totalItems={allItems.length}
       shareStats={{
@@ -36,6 +43,7 @@ export default async function DashboardPage() {
         soldCount: stats.soldItems,
         donatedCount: stats.donatedItems,
         disposedCount: stats.disposedItems,
+        currency,
       }}
     />
     <div className="grid gap-4 lg:grid-cols-2 lg:min-h-[calc(100vh-8.5rem)] items-stretch">

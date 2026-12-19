@@ -396,6 +396,20 @@ console.log("\n── 9. Disposal, offload, wishlist undo ──");
   const t0 = db.getAvoidedTotals(user.id).total;
   db.deleteWishlistItem(user.id, w2.id, { avoided: false });
   check("avoided:false does not count", db.getAvoidedTotals(user.id).total === t0);
+
+  // A disposal records the outcome and clears the purgatory date in one go.
+  const c = mk("Dispose item");
+  db.moveItemToPurgatory(user.id, c.id);
+  const disposed = db.disposeItem(user.id, c.id, "disposed", "2026-06-01", null, "Curbside", "gone");
+  check("dispose sets the status", disposed?.status === "disposed", disposed?.status);
+  check("dispose sets the offloaded date", disposed?.offloadedDate === "2026-06-01", String(disposed?.offloadedDate));
+  check("dispose clears the purgatory date", disposed?.purgatoryDate == null, String(disposed?.purgatoryDate));
+  const disposeRows = db.listDisposals(user.id).filter((x) => x.itemId === c.id);
+  check("dispose records one disposal row", disposeRows.length === 1, String(disposeRows.length));
+  check("a disposal with no amount stores null, not 0", disposeRows[0].amount == null, String(disposeRows[0].amount));
+  const restoredDispose = db.restoreItem(user.id, c.id);
+  check("restore clears the purgatory date", restoredDispose?.purgatoryDate == null, String(restoredDispose?.purgatoryDate));
+  check("restore clears the offloaded date", restoredDispose?.offloadedDate == null, String(restoredDispose?.offloadedDate));
 }
 
 /* -------------------------------------------------------------------------- */

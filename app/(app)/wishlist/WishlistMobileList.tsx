@@ -1,0 +1,150 @@
+"use client";
+
+import type { WishlistItem } from "@/lib/db";
+import { daysSinceDate } from "@/lib/dates";
+import { sanitizeExternalUrl } from "@/lib/domain";
+import { formatMoney } from "@/lib/format";
+import { CategoryTag } from "@/components/ui";
+import { IconCheck, IconExternalLink, IconTrash } from "@/components/icons";
+
+/**
+ * The phone layout of the wishlist: a stacked card list instead of the
+ * table. Same rows, same actions — only the presentation differs, so both
+ * views call the same handlers.
+ */
+
+const DEFAULT_COOLDOWN_DAYS = 30;
+
+/** The hostname of a store link, for the compact link chip. */
+export function getDomain(urlStr: string): string {
+  try {
+    const u = new URL(urlStr.startsWith("http") ? urlStr : `https://${urlStr}`);
+    return u.hostname.replace(/^www\./, "");
+  } catch {
+    return "Store";
+  }
+}
+
+export default function WishlistMobileList({
+  items,
+  selectedIds,
+  onToggleOne,
+  onSkip,
+  onConvert,
+  onEdit,
+}: {
+  items: WishlistItem[];
+  selectedIds: Set<number>;
+  onToggleOne: (id: number) => void;
+  onSkip: (item: WishlistItem) => void;
+  onConvert: (item: WishlistItem) => void;
+  onEdit: (item: WishlistItem) => void;
+}) {
+  return (
+    <ul className="sm:hidden divide-y divide-line-soft">
+      {items.map((item) => {
+        const daysWaiting = daysSinceDate(item.createdAt.slice(0, 10)) ?? 0;
+        const cooldown = item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS;
+        const remaining = Math.max(0, cooldown - daysWaiting);
+        const href = sanitizeExternalUrl(item.url);
+
+        return (
+          <li key={item.id} className="flex items-start gap-3 px-4 py-3">
+            <input
+              type="checkbox"
+              aria-label={`Select ${item.name}`}
+              checked={selectedIds.has(item.id)}
+              onChange={() => onToggleOne(item.id)}
+              className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-line text-brand focus:ring-accent"
+            />
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <button
+                  type="button"
+                  onClick={() => onEdit(item)}
+                  className="text-left font-medium text-ink transition-colors hover:text-accent"
+                  title="Click to edit item"
+                >
+                  {item.name}
+                </button>
+                {item.url &&
+                  (href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent"
+                      title={`Visit ${item.url}`}
+                    >
+                      <IconExternalLink width={11} height={11} />
+                      <span className="max-w-[120px] truncate">{getDomain(item.url)}</span>
+                    </a>
+                  ) : (
+                    <span className="max-w-[140px] truncate text-[11px] text-muted" title={item.url}>
+                      {item.url}
+                    </span>
+                  ))}
+              </div>
+
+              {item.notes && (
+                <p className="mt-0.5 line-clamp-2 text-[11px] text-muted" title={item.notes}>
+                  {item.notes}
+                </p>
+              )}
+
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <span className="tabular text-[13px] font-medium text-ink">
+                  {item.price !== null ? formatMoney(item.price) : <span className="text-muted">—</span>}
+                </span>
+                <CategoryTag category={item.category} subcategory={item.subcategory} showSubcategory />
+                {remaining === 0 ? (
+                  <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                    Cooldown done
+                  </span>
+                ) : (
+                  <span className="rounded bg-wash px-1.5 py-0.5 text-[11px] text-muted">
+                    {remaining}d left
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-col gap-1">
+              <button
+                type="button"
+                onClick={() => onSkip(item)}
+                className="btn-secondary px-2 py-1 text-[11px] text-danger"
+                title="Skip — counts as money not spent"
+              >
+                Skip
+              </button>
+              <button
+                type="button"
+                onClick={() => onConvert(item)}
+                className="btn-secondary px-2 py-1 text-[11px] text-accent"
+                title="I bought this: move to owned inventory"
+              >
+                <span className="inline-flex items-center justify-center gap-1">
+                  <IconCheck width={11} height={11} />
+                  Bought
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onEdit(item)}
+                className="btn-secondary px-2 py-1 text-[11px]"
+                title="Edit item"
+              >
+                <span className="inline-flex items-center justify-center gap-1">
+                  <IconTrash width={11} height={11} />
+                  Edit
+                </span>
+              </button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

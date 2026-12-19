@@ -9,11 +9,11 @@ export const metadata: Metadata = {
     template: "%s | smpl.",
   },
   description:
-    "Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend. Free, private, and ad-free.",
+    "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Free, open-source and ad-free.",
   openGraph: {
     title: "smpl. — Stop impulse buying. Wait 30 days.",
     description:
-      "Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend. Free, private, and ad-free.",
+      "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Free, open-source and ad-free.",
     url: "https://gosmpl.app",
     siteName: "smpl.",
     images: [
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "smpl. — Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend.",
+        alt: "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own.",
       },
     ],
     locale: "en_US",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "smpl. — Stop impulse buying. Wait 30 days.",
     description:
-      "Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend. Free, private, and ad-free.",
+      "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Free, open-source and ad-free.",
     images: ["/og-image.png"],
   },
   icons: {

@@ -200,6 +200,8 @@ export interface ImportRow {
   lastUsedAt: string | null;
   useFrequency: Frequency;
   priority: PriorityValue;
+  /** Present only when the source row carried a proceeds column. */
+  saleProceeds?: number | null;
 }
 
 /** Validate and sanitise the `items` array of /api/items/import. */
@@ -218,12 +220,13 @@ export function parseImportItemsPayload(
       skipped++;
       continue;
     }
-    const f = parseItemFields(raw as Record<string, unknown>);
+    const record = raw as Record<string, unknown>;
+    const f = parseItemFields(record);
     if (!f.name) {
       skipped++;
       continue;
     }
-    items.push({
+    const item: ImportRow = {
       name: f.name,
       brand: f.brand ?? "",
       category: f.category ?? "misc",
@@ -239,7 +242,11 @@ export function parseImportItemsPayload(
       lastUsedAt: f.lastUsedAt ?? null,
       useFrequency: f.useFrequency ?? "unknown",
       priority: f.priority ?? "auto",
-    });
+    };
+    // Keep sale proceeds on the row they belong to. A later skip must not
+    // slide one item's proceeds onto the next.
+    if ("saleProceeds" in record) item.saleProceeds = parseMoneyInput(record.saleProceeds);
+    items.push(item);
   }
   return { ok: true, items, skipped };
 }
