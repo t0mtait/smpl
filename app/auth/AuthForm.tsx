@@ -132,6 +132,14 @@ function AuthFormInner({ mode, googleEnabled = false }: Props) {
           />
         </div>
 
+        {isRegister ? null : (
+          <p className="text-right text-[13px]">
+            <Link href="/auth/forgot" className="font-medium text-ink hover:text-accent">
+              Forgot password
+            </Link>
+          </p>
+        )}
+
         <button type="submit" className="btn-primary w-full" disabled={busy}>
           {busy ? "Just a moment…" : isRegister ? "Create account" : "Sign in"}
         </button>

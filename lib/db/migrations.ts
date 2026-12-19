@@ -324,9 +324,37 @@ function migrateV2(d: DatabaseSync): void {
   }
 }
 
+/** v3: hashed, single-use password reset tokens. */
+function migrateV3(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    d.exec(`
+      CREATE TABLE IF NOT EXISTS password_resets (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        token_hash TEXT    NOT NULL UNIQUE,
+        expires_at TEXT    NOT NULL,
+        used_at    TEXT,
+        created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+      );
+    `);
+    d.exec("CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);");
+    d.exec("PRAGMA user_version = 3;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
+  { version: 3, run: migrateV3 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

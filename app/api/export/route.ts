@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
-import { listAvoidedWishlistItems, listDisposals, listItems, listUserCategories, listWishlist } from "@/lib/db";
+import {
+  getAvoidedTotals,
+  listAvoidedWishlistItems,
+  listDisposals,
+  listItems,
+  listUserCategories,
+  listWishlist,
+} from "@/lib/db";
 import { isOffloadedItem } from "@/lib/domain";
 import { today } from "@/lib/dates";
 import { apiUser } from "@/lib/auth";
 import { formatCategory, formatQuarter } from "@/lib/format";
 import { createZip } from "@/lib/zip";
+import { canDownloadExport, exportKindFromQuery } from "@/lib/account-privacy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,17 +38,20 @@ export async function GET(req: Request) {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  // Export is paywalled: Pro members only
-  if (user.plan !== "premium") {
-    return NextResponse.json(
-      { error: "Exporting data to CSV and JSON is a Pro feature. Please upgrade to Pro to download your data." },
-      { status: 403 }
-    );
-  }
-
   const url = new URL(req.url);
   const type = url.searchParams.get("type");
   const format = url.searchParams.get("format");
+  const kind = exportKindFromQuery(type, format);
+  // A person's own JSON is available on every plan. CSV and the zip stay on Pro.
+  if (!canDownloadExport(user.plan, kind)) {
+    return NextResponse.json(
+      {
+        error:
+          "Spreadsheets and the zip archive are a Pro feature. Download your data as JSON from Account, on any plan.",
+      },
+      { status: 403 }
+    );
+  }
   const dateStr = today();
 
   const allItems = listItems(user.id);
@@ -48,16 +59,26 @@ export async function GET(req: Request) {
   const userCategories = listUserCategories(user.id);
 
   // Builders for individual data representations
+  const photoUrl = (photoPath: string | null | undefined): string | null => {
+    if (!photoPath) return null;
+    const name = photoPath.split("/").pop();
+    return name ? `/api/photos/${encodeURIComponent(name)}` : null;
+  };
+
   const buildJson = () =>
     JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
-        user: { name: user.name, email: user.email },
+        user: { name: user.name, email: user.email, avatarUrl: photoUrl(user.avatarPath) },
         items: allItems,
         wishlist: wishlistItems,
         wishlistAvoided: listAvoidedWishlistItems(user.id),
+        avoidedTotals: getAvoidedTotals(user.id),
         disposals: listDisposals(user.id),
         categories: userCategories,
+        photos: allItems
+          .filter((i) => i.photoPath)
+          .map((i) => ({ itemId: i.id, path: i.photoPath, url: photoUrl(i.photoPath) })),
       },
       null,
       2

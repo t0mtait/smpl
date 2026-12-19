@@ -21,8 +21,8 @@ Read this entire specification before modifying code. Execute in the **Phased Ex
 8. **Verification gate:** Before finishing, every check in **Section 9 (Verification Checklist)** must pass with exit code `0`.
 
 ### Explicitly Out of Scope (Do NOT Implement)
-- Do **not** build email-reminder settings toggles, automated email cron runners, or Purgatory email reminders.
-- Do **not** build password reset ("Forgot password") or self-service account deletion flows.
+- Cooldown email opt-out, the daily reminder call, password reset, and account deletion shipped with GOSMPL-1, GOSMPL-2, and GOSMPL-3. Do not remove them. Still do **not** build Purgatory email reminders.
+- Do **not** remove the JSON download that every plan can use, or the typed account-deletion confirmation.
 - Do **not** remove or alter existing Stripe price IDs (`STRIPE_PRICES`) or remove the 3 billing interval options on `/account` (except removing `"Coming Soon!"` filler and hiding *"Switch to Free Trial"* for already-Pro users).
 - Do **not** drop the `offloaded_date` DB column or delete user data stored in it (clarify its label/semantics instead).
 - Do **not** introduce an external database, ORM, or third-party component library.

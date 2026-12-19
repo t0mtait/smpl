@@ -6,5 +6,11 @@ export async function register() {
     } catch (err) {
       console.warn("[Startup] Database restore check encountered an error:", err);
     }
+    try {
+      const { startReminderCron } = await import("./lib/reminder-cron");
+      startReminderCron();
+    } catch (err) {
+      console.warn("[Startup] Cooldown reminder schedule failed:", err);
+    }
   }
 }

@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import type { User } from "@/lib/db";
 import { UserAvatar } from "@/components/UserAvatar";
 import { SignOutButton } from "@/components/SignOutButton";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { IconCheck, IconEye, IconEyeOff, IconExport, IconLock } from "@/components/icons";
+import { IconCheck, IconEye, IconEyeOff } from "@/components/icons";
 import { SUPPORTED_CURRENCIES } from "@/lib/format";
 
 export interface ProfilePayload {
@@ -24,10 +24,10 @@ interface ProfileSectionProps {
   user: User;
   /** False only for OAuth-only accounts that have never set a password. */
   hasPassword: boolean;
-  isPro: boolean;
   profileBusy: boolean;
   avatarBusy: boolean;
   onSave: (payload: ProfilePayload) => Promise<ProfileResult>;
+  onToggleReminders: (emailReminders: boolean) => Promise<ProfileResult>;
   onUploadAvatar: (file: File) => Promise<ProfileResult>;
   onRemoveAvatar: () => Promise<ProfileResult>;
 }
@@ -37,10 +37,10 @@ type Message = { type: "success" | "error"; text: string };
 export default function ProfileSection({
   user,
   hasPassword,
-  isPro,
   profileBusy,
   avatarBusy,
   onSave,
+  onToggleReminders,
   onUploadAvatar,
   onRemoveAvatar,
 }: ProfileSectionProps) {
@@ -58,6 +58,31 @@ export default function ProfileSection({
   const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false);
   const [profileMsg, setProfileMsg] = useState<Message | null>(null);
   const [avatarMsg, setAvatarMsg] = useState<Message | null>(null);
+  const [reminders, setReminders] = useState(user.emailReminders);
+  const [reminderBusy, setReminderBusy] = useState(false);
+
+  useEffect(() => {
+    setReminders(user.emailReminders);
+  }, [user.emailReminders]);
+
+  const handleToggleReminders = async (next: boolean) => {
+    setReminders(next);
+    setReminderBusy(true);
+    setProfileMsg(null);
+    const result = await onToggleReminders(next);
+    setReminderBusy(false);
+    if (result.ok) {
+      setProfileMsg({
+        type: "success",
+        text: next
+          ? "We'll email you when a cooldown ends."
+          : "Cooldown emails are off.",
+      });
+    } else {
+      setReminders(!next);
+      setProfileMsg({ type: "error", text: result.error });
+    }
+  };
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
@@ -298,32 +323,23 @@ export default function ProfileSection({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            {isPro ? (
-              <a
-                href="/api/export"
-                download
-                className="btn-secondary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 hover:border-line-strong transition-colors"
-                title="Download folder containing all CSV spreadsheets and JSON archive"
-              >
-                <IconExport width={13} height={13} />
-                <span>Export data</span>
-              </a>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  const el = document.getElementById("subscription");
-                  el?.scrollIntoView({ behavior: "smooth" });
-                }}
-                className="btn-secondary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 text-muted hover:text-ink transition-colors"
-                title="Pro feature: download folder with all CSV spreadsheets and JSON archive"
-              >
-                <IconLock width={13} height={13} />
-                <span>Export data (Pro)</span>
-              </button>
-            )}
+          <label className="flex items-start gap-2.5 pt-1 text-xs text-ink">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={reminders}
+              disabled={reminderBusy}
+              onChange={(e) => void handleToggleReminders(e.target.checked)}
+            />
+            <span>
+              <span className="font-medium">Email me when a cooldown ends</span>
+              <span className="mt-0.5 block text-muted">
+                One email per wishlist item, after its wait is over. On by default.
+              </span>
+            </span>
+          </label>
 
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-2">
               <SignOutButton className="btn-secondary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 text-danger hover:bg-danger-soft hover:border-danger-line transition-colors" />
               <button

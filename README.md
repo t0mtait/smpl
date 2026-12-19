@@ -108,9 +108,36 @@ The container runs on port `5011` by default with persistent SQLite data and upl
 | `SMPL_DATA_DIR` (or `DECLUTTER_DATA_DIR`) | `./data` | Directory where SQLite database and file uploads are stored |
 | `SMPL_FORCE_SECURE_COOKIE` (or `DECLUTTER_FORCE_SECURE_COOKIE`) | *unset* | Force `Secure` flag on session cookies (useful behind reverse proxies) |
 | `SMPL_INSECURE_COOKIE` (or `DECLUTTER_INSECURE_COOKIE`) | *unset* | Explicitly disable `Secure` cookie flag (for non-HTTPS testing) |
-| `CRON_SECRET` | *unset* | Shared secret (`Authorization: Bearer <secret>` or `x-cron-secret`) that lets cron jobs call operator endpoints: `/api/backup`, `/api/storage/cleanup`, `/api/analytics` |
+| `CRON_SECRET` | *unset* | Shared secret (`Authorization: Bearer <secret>` or `x-cron-secret`) that lets cron jobs call operator endpoints: `/api/backup`, `/api/storage/cleanup`, `/api/analytics`, `/api/reminders/cooldown` |
+| `REMINDER_CRON_HOUR_UTC` | `8` | Hour (0–23 UTC) for the in-process daily cooldown reminder. The call runs at minute 15. |
+| `REMINDER_CRON_DISABLED` | *unset* | Set to `1` to stop the in-process daily call. Use this when an external cron makes the same request. |
+| `RESEND_API_KEY` | *unset* | Sends cooldown and password-reset email through [Resend](https://resend.com). |
+| `EMAIL_WEBHOOK_URL` | *unset* | Alternative to Resend: POST reminder and reset messages as JSON to this URL. |
+| `EMAIL_FROM` | `smpl. <reminders@gosmpl.app>` | From address for outbound mail. |
 | `ADMIN_USER_ID` | `1` | The account allowed to use operator endpoints from a browser session (the first account, for single-owner installs) |
 | `SMPL_BACKUP_MIN_INTERVAL_MS` | `300000` | Minimum gap between automatic cloud backups (R2/S3) |
+
+### Cooldown reminder emails
+
+People turn this on or off in Account (“Email me when a cooldown ends”). It stays on until they switch it off.
+
+The hosted app sends those emails itself. When `CRON_SECRET` is set, the server process calls `POST /api/reminders/cooldown` once a day at 08:15 UTC (change the hour with `REMINDER_CRON_HOUR_UTC`). Mail goes out only when `RESEND_API_KEY` or `EMAIL_WEBHOOK_URL` is set. Each wishlist item is emailed once.
+
+A self-hosted install can make that same call from cron instead:
+
+```bash
+curl -fsS -X POST \
+  -H "Authorization: Bearer $CRON_SECRET" \
+  http://127.0.0.1:5011/api/reminders/cooldown
+```
+
+```cron
+15 8 * * * curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://127.0.0.1:5011/api/reminders/cooldown
+```
+
+Set `REMINDER_CRON_DISABLED=1` if you add that crontab, so the process does not also call the endpoint.
+
+Password reset uses the same mail settings. Without a provider, the forgot-password page says email is not configured.
 
 ---
 

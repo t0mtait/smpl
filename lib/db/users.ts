@@ -299,3 +299,114 @@ export function deleteSession(tokenHash: string): void {
 export function purgeExpiredSessions(): void {
   getDb().prepare("DELETE FROM sessions WHERE expires_at <= ?").run(new Date().toISOString());
 }
+
+export function deleteSessionsForUser(userId: number): void {
+  getDb().prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+}
+
+export function listOAuthProviders(userId: number): string[] {
+  const rows = getDb()
+    .prepare("SELECT provider FROM oauth_accounts WHERE user_id = ? ORDER BY id")
+    .all(userId) as { provider: string }[];
+  return rows.map((r) => String(r.provider));
+}
+
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+
+function hashResetToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+/**
+ * Issue a single-use reset token. Any earlier unused token for this account
+ * is removed, so only the latest email works.
+ */
+export function createPasswordResetToken(
+  userId: number,
+  now = Date.now()
+): { token: string; expiresAt: string } {
+  const token = crypto.randomBytes(32).toString("base64url");
+  const expiresAt = new Date(now + PASSWORD_RESET_TTL_MS).toISOString();
+  withTransaction((d) => {
+    d.prepare("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL").run(userId);
+    d.prepare(
+      "INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)"
+    ).run(userId, hashResetToken(token), expiresAt);
+  });
+  return { token, expiresAt };
+}
+
+export type ResetConsumeResult =
+  | { ok: true; userId: number }
+  | { ok: false; reason: "invalid" | "expired" | "used" };
+
+/**
+ * Set a new password from a reset token, then drop every session for that
+ * account. The token cannot be used again.
+ */
+export function consumePasswordResetToken(
+  token: string,
+  newPasswordHash: string,
+  now = new Date()
+): ResetConsumeResult {
+  if (!token || !newPasswordHash) return { ok: false, reason: "invalid" };
+  return withTransaction((d) => {
+    const row = d
+      .prepare("SELECT id, user_id, expires_at, used_at FROM password_resets WHERE token_hash = ?")
+      .get(hashResetToken(token)) as
+      | { id: number; user_id: number; expires_at: string; used_at: string | null }
+      | undefined;
+    if (!row) return { ok: false, reason: "invalid" };
+    if (row.used_at) return { ok: false, reason: "used" };
+    if (row.expires_at <= now.toISOString()) return { ok: false, reason: "expired" };
+    const usedAt = now.toISOString();
+    d.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(newPasswordHash, row.user_id);
+    d.prepare("UPDATE password_resets SET used_at = ? WHERE id = ?").run(usedAt, row.id);
+    d.prepare("DELETE FROM sessions WHERE user_id = ?").run(row.user_id);
+    return { ok: true, userId: Number(row.user_id) };
+  });
+}
+
+export interface DeletedAccount {
+  userId: number;
+  /** Item photos and the avatar, so the caller can remove the files. */
+  photoPaths: string[];
+}
+
+/**
+ * Remove one account and the rows that belong to it. Other accounts are
+ * not touched. Photo files are left for the caller: this only returns their
+ * paths, because the database layer does not talk to object storage.
+ */
+export function deleteUserAccount(userId: number): DeletedAccount | null {
+  const existing = getUserById(userId);
+  if (!existing) return null;
+
+  const photoPaths = withTransaction((d) => {
+    const itemPhotos = d
+      .prepare(
+        "SELECT photo_path FROM items WHERE owner_id = ? AND photo_path IS NOT NULL AND photo_path != ''"
+      )
+      .all(userId) as { photo_path: string }[];
+    const avatar = d.prepare("SELECT avatar_path FROM users WHERE id = ?").get(userId) as
+      | { avatar_path: string | null }
+      | undefined;
+    const paths = new Set<string>();
+    for (const row of itemPhotos) paths.add(String(row.photo_path));
+    if (avatar?.avatar_path) paths.add(String(avatar.avatar_path));
+
+    d.prepare(
+      "DELETE FROM disposals WHERE item_id IN (SELECT id FROM items WHERE owner_id = ?)"
+    ).run(userId);
+    d.prepare("DELETE FROM items WHERE owner_id = ?").run(userId);
+    d.prepare("DELETE FROM wishlist_items WHERE owner_id = ?").run(userId);
+    d.prepare("DELETE FROM wishlist_avoided WHERE owner_id = ?").run(userId);
+    d.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
+    d.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+    d.prepare("DELETE FROM users WHERE id = ?").run(userId);
+    return [...paths];
+  });
+
+  scheduleAutoBackup();
+  return { userId, photoPaths };
+}

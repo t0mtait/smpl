@@ -9,6 +9,7 @@ import { compressImage } from "@/lib/image-compression";
 import ProfileSection, { type ProfilePayload, type ProfileResult } from "./ProfileSection";
 import CategoriesSection, { type UserCategoryData } from "./CategoriesSection";
 import SubscriptionSection from "./SubscriptionSection";
+import PrivacySection from "./PrivacySection";
 
 export type { UserCategoryData } from "./CategoriesSection";
 
@@ -131,6 +132,29 @@ export default function AccountClient({ initialUser, initialCategories = [], str
     }
   };
 
+  const handleToggleReminders = async (emailReminders: boolean): Promise<ProfileResult> => {
+    try {
+      const res = await fetch("/api/user/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailReminders }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || "Failed to update reminders");
+      }
+      const data = (await res.json()) as { user?: User };
+      if (data.user) setUser(data.user);
+      router.refresh();
+      return { ok: true };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Failed to update reminders",
+      };
+    }
+  };
+
   const handleUploadAvatar = async (file: File): Promise<ProfileResult> => {
     setAvatarBusy(true);
     try {
@@ -242,10 +266,10 @@ export default function AccountClient({ initialUser, initialCategories = [], str
       <ProfileSection
         user={user}
         hasPassword={initialUser.hasPassword !== false}
-        isPro={isPro}
         profileBusy={profileBusy}
         avatarBusy={avatarBusy}
         onSave={handleSaveProfile}
+        onToggleReminders={handleToggleReminders}
         onUploadAvatar={handleUploadAvatar}
         onRemoveAvatar={handleRemoveAvatar}
       />
@@ -274,6 +298,8 @@ export default function AccountClient({ initialUser, initialCategories = [], str
           setConfirmCancelSub={setConfirmCancelSub}
         />
       </div>
+
+      <PrivacySection isPro={isPro} />
 
       <ConfirmDialog
         open={confirmCancelSub}
