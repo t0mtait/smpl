@@ -28,7 +28,7 @@ A few architectural and design decisions:
 2. **Offline-First Typography & Assets:** Zero CDNs or external fonts. Inter and Fraunces are bundled offline via `next/font/local`.
 3. **Try Before Signup:** Guests can start a cooldown right on the landing page in `localStorage`, and items sync automatically on first sign-in.
 4. **30-Day Purgatory & Inventory:** A calm home for what you already own, plus a 30-day Purgatory timer for items you're unsure about keeping.
-5. **Data Ownership & Portability:** Everything can be exported to CSV or JSON, and you can import existing spreadsheets in 1 click.
+5. **Data Ownership & Portability:** Every account can download its data as JSON. Pro adds spreadsheet and zip export, and you can import existing spreadsheets in one click.
 
 The project is open source (MIT). You can run it via Docker Compose on any basic VPS or homelab box:
 
@@ -109,7 +109,7 @@ To help break this cycle, I built a calm web app called **smpl.** (https://gosmp
 Two features that made a huge psychological difference:
 
 1. **The 30-Day Wishlist Cooldown**: Whenever I feel the urge to buy something non-essential, I add it to the wishlist. It locks it into a 30-day cooldown ring. 8 times out of 10, after 2 weeks the dopamine rush fades and I delete it, saving real money.
-2. **Sales & Donation Recovery Tracking**: When an item sits unused for months, the app scores it and highlights it. When I sell or donate it, I record it. Watching my "Cash Recovered" counter tick up turned decluttering from feeling like a loss into an asset recovery win.
+2. **Purgatory, then a record of what left**: When an item sits unused, move it to Purgatory for 30 days. If you still don't need it, sell or donate it and record that. Watching the cash recovered counter tick up turned decluttering from feeling like a loss into an asset recovery win.
 
 We also just added a 1-click spreadsheet importer, so if you already have an Excel or Notion list of items, you can drop your CSV right in.
 

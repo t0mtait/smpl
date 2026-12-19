@@ -175,7 +175,7 @@ export default function SubscriptionSection({
                   </li>
                   <li className="flex items-center gap-1.5">
                     <IconExport width={14} height={14} className="text-accent shrink-0" />
-                    <span>Complete CSV, JSON &amp; ZIP data export</span>
+                    <span>Spreadsheet and zip export</span>
                   </li>
                   <li className="flex items-center gap-1.5">
                     <IconSparkles width={14} height={14} className="text-accent shrink-0" />

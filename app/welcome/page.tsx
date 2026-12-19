@@ -365,6 +365,7 @@ export default async function WelcomePage() {
                     <Check>Wishlist with impulse cooldown &amp; custom durations</Check>
                     <Check>Money-not-spent counter</Check>
                     <Check>Limited custom categories</Check>
+                    <Check>Download your data as JSON</Check>
                     <Check>Self-hostable with Docker (MIT)</Check>
                   </ul>
                 </div>
@@ -388,7 +389,7 @@ export default async function WelcomePage() {
                   <ul className="mt-5 space-y-2.5">
                     <Check>Everything in Free</Check>
                     <Check>Unlimited custom categories &amp; subcategories</Check>
-                    <Check>Complete CSV &amp; JSON data exporting</Check>
+                    <Check>Spreadsheet and zip export</Check>
                     <Check>Priority support for calm indie software</Check>
                   </ul>
                 </div>
@@ -422,7 +423,7 @@ export default async function WelcomePage() {
             </Link>
             <p className="inline-flex items-center gap-2 text-[13px] text-muted">
               <IconSearch width={14} height={14} />
-              iOS &amp; Android apps coming soon (in development)
+              Add it to your home screen from the phone browser
             </p>
           </div>
         </section>

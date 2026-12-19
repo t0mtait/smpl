@@ -46,7 +46,7 @@ To hit 10 real users, you only need:
 ---
 
 ### Day 4 (Thursday): Niche Community Sharing (r/declutter & r/nobuy)
-- [ ] **01:00 PM ET:** Post the story in `r/declutter` or `r/nobuy` using the impulse buffer and declutter scoring angle.
+- [ ] **01:00 PM ET:** Post the story in `r/declutter` or `r/nobuy` using the 30-day wishlist cooldown and the purgatory timer.
 - [ ] Focus on the emotional relief of the 30-day wishlist cooldown and the zero-guilt purgatory box.
 
 ---
@@ -68,7 +68,7 @@ To hit 10 real users, you only need:
 > 
 > I had the exact same frustration, so I built a calm web app called smpl. (https://gosmpl.app). It gives you a 30-day wishlist cooldown to curb impulse buys, a 30-day Purgatory timer for things you're unsure about keeping, and a 1-click CSV importer if you already have a list.
 > 
-> The core app (including the full wishlist cooldown and money-not-spent tracker) is completely free. Would love to gift you a free lifetime Pro upgrade (unlimited custom categories & full CSV/JSON exports) if you want to try it out!"
+> The core app (including the full wishlist cooldown, the money-not-spent tracker, and a JSON download of your data) is completely free. Would love to gift you a free lifetime Pro upgrade (unlimited custom categories, plus spreadsheet and zip export) if you want to try it out!"
 
 ### Template B: For someone struggling with impulse buying (r/nobuy / r/frugal)
 > **Subject:** Free 30-day impulse buffer tool

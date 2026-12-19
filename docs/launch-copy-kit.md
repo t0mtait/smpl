@@ -3,7 +3,7 @@
 > **Product**: smpl. (gosmpl.app)  
 > **Tagline**: Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend.  
 > **Value Proposition**: A calm, intentional impulse-cooldown and personal inventory companion that helps you wait 30 days before buying, track the money you didn't spend, and keep a clean home for what you already own.  
-> **Pricing**: Free forever tier (unlimited items, free 30-day Wishlist cooldown & money-not-spent tracker, 30-day purgatory, possession analytics). Pro at $4.29/month or $34.99/year with a 14-day zero-risk free trial (unlimited custom categories & subcategories, full CSV/JSON backups).
+> **Pricing**: Free forever tier (unlimited items, free 30-day Wishlist cooldown & money-not-spent tracker, 30-day purgatory, possession analytics, JSON download). Pro at $4.29/month or $34.99/year with a 14-day zero-risk free trial (unlimited custom categories & subcategories, spreadsheet and zip export).
 
 ---
 
@@ -32,7 +32,7 @@ I built smpl. around three principles:
 
 smpl. is built on Next.js and SQLite, runs with zero ads, and never sells user data. 
 
-The 30-day Wishlist cooldown, money-not-spent counter, core inventory tracker, analytics, and 30-day Purgatory are 100% free forever. For folks who want unlimited custom categories & subcategories and full CSV/JSON data exporting, our Pro plan has a 14-day free trial.
+The 30-day Wishlist cooldown, money-not-spent counter, core inventory tracker, analytics, 30-day Purgatory, and a JSON download of your data are free forever. Pro adds unlimited custom categories and subcategories, plus spreadsheet and zip export, and it has a 14-day free trial.
 
 I'd love to hear your thoughts, feedback, and what features you’d love to see next!
 ```
@@ -66,7 +66,7 @@ Tech stack:
 - Automated daily backups (raw SQLite snapshot + structured JSON dump)
 - Zero ad tracking or third-party behavioral analytics scripts
 
-The 30-day wishlist cooldown, money-not-spent tracker, and core inventory app are free forever. Pro ($4.29/mo) unlocks unlimited custom categories & subcategories and full CSV/JSON exports.
+The 30-day wishlist cooldown, money-not-spent tracker, core inventory, and a JSON download are free forever. Pro ($4.29/mo) unlocks unlimited custom categories and subcategories, plus spreadsheet and zip export. Docker self-hosting is in the repo.
 
 Would love any feedback on the UI or the cooldown flow!
 ```
@@ -154,7 +154,7 @@ If you’re doing a no-buy year or want to see where your money is quietly tied 
   • Zero ad tracking scripts  
   • No data selling  
   • Local SQLite speed  
-  • Full CSV & JSON backups anytime  
+  • JSON download on every plan; spreadsheet and zip export on Pro  
   Your stuff stays yours.
 
 - **Tweet 7 (CTA)**:  
@@ -179,7 +179,7 @@ If you’re doing a no-buy year or want to see where your money is quietly tied 
 - **Visual**: Quick cuts of opening cluttered closet, camera shelf, kitchen drawer.
 - **Audio / Voiceover**:  
   *"I spent one afternoon cataloging everything in my apartment to see how much money was quietly sitting unused."*
-- **B-Roll**: Showing the smpl. dashboard status donut ("Kept vs. Purgatory vs. Offloaded") and total owned value.
+- **B-Roll**: Showing the smpl. dashboard: owned value, items in purgatory, and what has already left the house.
 - **Audio / Voiceover**:  
   *"I found $1,800 in stuff I hadn't touched in over 90 days. I staged them in 30-day purgatory, sold the ones I didn't miss, and made $620 cash in two weeks. Less clutter, clearer numbers."*
 
@@ -215,7 +215,7 @@ Founder, smpl.
 ### The 3 Golden Moments of Conversion
 1. **The First Avoided Impulse Purchase**: When a user skips a wishlist item after cooling off: *"You just saved $85! Share your win or keep building your streak."*
 2. **The Category Ceiling**: When a user adds their 5th custom category: *"You’ve unlocked 5 categories! Need unlimited organization? Start your 14-day Pro trial."*
-3. **Full Backup & Export**: When a user wants a full CSV/JSON archive of their inventory and wishlist history, Pro unlocks 1-click exports anytime.
+3. **Spreadsheet export**: JSON download is free. When someone wants the spreadsheet or the zip archive, Pro unlocks that export.
 
 ### Reassurance Guarantee
 Always reinforce: **Downgrading never loses data.** All wishlist candidates, priorities, custom categories, subcategories, and inventory history remain safely stored forever.

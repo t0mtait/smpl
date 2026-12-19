@@ -598,7 +598,7 @@ export function MobileAppShowcase() {
             </Link>
             <p className="inline-flex items-center gap-2 text-xs text-muted">
               <IconSearch width={14} height={14} className="shrink-0" />
-              iOS &amp; Android apps coming soon (in development)
+              Add it to your home screen from the phone browser
             </p>
           </div>
         </div>
@@ -716,15 +716,15 @@ const FAQS = [
   },
   {
     q: "Is my personal inventory data private?",
-    a: "Completely. We do not sell data, track you with advertising scripts, or share your inventory. Everything is strictly scoped to your private account. Pro members can export their entire inventory, wishlist, and history as CSV or JSON archives anytime.",
+    a: "Completely. We do not sell data, track you with advertising scripts, or share your inventory. Everything is strictly scoped to your private account. Every plan can download its data as JSON. Pro adds spreadsheet and zip export.",
   },
   {
     q: "What is included in the Free tier vs. Pro?",
-    a: "Free includes unlimited items, the full wishlist cooldown with custom durations, the money-not-spent counter, purgatory, analytics and limited custom categories. Pro ($4.29/mo or $34.99/yr, with a 14-day free trial) adds unlimited custom categories and subcategories and complete CSV & JSON exporting.",
+    a: "Free includes unlimited items, the full wishlist cooldown with custom durations, the money-not-spent counter, purgatory, analytics, a JSON download of your data, and limited custom categories. Pro ($4.29/mo or $34.99/yr, with a 14-day free trial) adds unlimited custom categories and subcategories, plus spreadsheet and zip export.",
   },
   {
     q: "Is there a free trial for Pro?",
-    a: "Yes. Pro has a 14-day free trial: unlimited custom categories & subcategories and full CSV & JSON exporting. You can cancel anytime with a single click.",
+    a: "Yes. Pro has a 14-day free trial: unlimited custom categories and subcategories, plus spreadsheet and zip export. You can cancel anytime with a single click.",
   },
   {
     q: "If I downgrade from Pro to Free, do I lose my wishlist or category data?",
@@ -736,7 +736,7 @@ const FAQS = [
   },
   {
     q: "How do I install smpl. on my phone?",
-    a: "Native iOS and Android apps are currently in active development. In the meantime, smpl. is built as a Progressive Web App (PWA) that works smoothly on any mobile browser. Simply open gosmpl.app in Safari on iOS and tap 'Share → Add to Home Screen', or tap the menu in Chrome on Android and select 'Install app' to use it full-screen just like a native app.",
+    a: "smpl. is a web app. There is no separate iOS or Android app. On a phone, open gosmpl.app in Safari and tap Share, then Add to Home Screen, or in Chrome open the menu and choose Install app. It then opens full screen.",
   },
 ];
 
