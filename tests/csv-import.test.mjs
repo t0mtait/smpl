@@ -58,5 +58,23 @@ eq("item 0 price matches", parsed.rows[0].currentValue, 350);
 eq("item 1 name matches", parsed.rows[1].name, "Vintage, Lamp");
 eq("item 1 category normalized", parsed.rows[1].category, "home");
 
+// A blank value is unknown. It is not copied from the purchase price.
+const valueRules = parseInventoryCsv(`Name,Purchase Price,Value
+Lamp,40,
+Freebie,0,0
+Gift,25,
+`);
+eq("blank value stays null", valueRules.rows[0].currentValue, null);
+eq("blank value keeps the purchase price", valueRules.rows[0].purchasePrice, 40);
+eq("explicit zero value stays zero", valueRules.rows[1].currentValue, 0);
+eq("explicit zero purchase price stays zero", valueRules.rows[1].purchasePrice, 0);
+eq("empty value cell stays null", valueRules.rows[2].currentValue, null);
+
+const noValueColumn = parseInventoryCsv(`Name,Purchase Price
+Chair,80
+`);
+eq("a missing value column stays null", noValueColumn.rows[0].currentValue, null);
+eq("a missing value column keeps the purchase price", noValueColumn.rows[0].purchasePrice, 80);
+
 console.log(`CSV import tests: ${passed} passed, ${failed} failed.`);
 if (failed > 0) process.exit(1);

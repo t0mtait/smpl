@@ -5,6 +5,11 @@ import type { Dispatch, FormEvent, SetStateAction } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { IconChevronDown, IconPlus } from "@/components/icons";
 import { formatCategory, getCategoryStyle } from "@/lib/format";
+import {
+  FREE_CATEGORY_LIMIT,
+  FREE_SUBCATEGORY_LIMIT,
+  FREE_SUBCATEGORY_LIMIT_ERROR,
+} from "@/lib/plan-limits";
 
 export interface UserCategoryData {
   category: string;
@@ -99,8 +104,8 @@ export default function CategoriesSection({
     }
 
     // Free tier limitation check
-    if (!isPro && catObj && catObj.subcategories.length >= 2) {
-      onError("Free plan is limited to 2 subcategories per category. Upgrade to Pro for unlimited subcategories.");
+    if (!isPro && catObj && catObj.subcategories.length >= FREE_SUBCATEGORY_LIMIT) {
+      onError(FREE_SUBCATEGORY_LIMIT_ERROR);
       return;
     }
 
@@ -208,7 +213,7 @@ export default function CategoriesSection({
             <h2 className="display text-lg">Categories</h2>
             {!isPro ? (
               <span className="rounded-full bg-wash px-2 py-0.5 text-[10px] font-medium text-muted">
-                Free: {categories.length}/5
+                Free: {categories.length}/{FREE_CATEGORY_LIMIT}
               </span>
             ) : (
               <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-bold text-accent">
@@ -220,15 +225,15 @@ export default function CategoriesSection({
           <form onSubmit={handleAddCategory} className="flex items-center gap-1.5">
             <input
               type="text"
-              placeholder={!isPro && categories.length >= 5 ? "Limit (5/5)" : "New category…"}
+              placeholder={!isPro && categories.length >= FREE_CATEGORY_LIMIT ? `Limit (${FREE_CATEGORY_LIMIT}/${FREE_CATEGORY_LIMIT})` : "New category…"}
               value={newCatName}
               onChange={(e) => setNewCatName(e.target.value)}
-              disabled={!isPro && categories.length >= 5}
+              disabled={!isPro && categories.length >= FREE_CATEGORY_LIMIT}
               className="input py-1 px-2.5 text-xs h-8 w-36 sm:w-44 disabled:opacity-50"
             />
             <button
               type="submit"
-              disabled={busy || !newCatName.trim() || (!isPro && categories.length >= 5)}
+              disabled={busy || !newCatName.trim() || (!isPro && categories.length >= FREE_CATEGORY_LIMIT)}
               className="btn-primary text-xs h-8 px-2.5 shrink-0 disabled:opacity-50"
             >
               <IconPlus width={12} height={12} />
@@ -237,7 +242,7 @@ export default function CategoriesSection({
           </form>
         </div>
 
-        {!isPro && categories.length > 5 && (
+        {!isPro && categories.length > FREE_CATEGORY_LIMIT && (
           <p className="mt-2 text-[11px] text-muted shrink-0">
             All your {categories.length} custom categories and subcategories are safely stored. Creating new categories is paused until you upgrade to Pro or reduce below the free limit.
           </p>
@@ -429,8 +434,8 @@ export default function CategoriesSection({
                       })}
 
                       {/* Add Subcategory Inline Input */}
-                      {(!isPro && c.subcategories.length >= 2) ? (
-                        <span className="text-xs sm:text-[10px] text-muted italic">Max 2 reached</span>
+                      {(!isPro && c.subcategories.length >= FREE_SUBCATEGORY_LIMIT) ? (
+                        <span className="text-xs sm:text-[10px] text-muted italic">Max {FREE_SUBCATEGORY_LIMIT} reached</span>
                       ) : (
                         <div className="inline-flex items-center gap-1.5">
                           <input

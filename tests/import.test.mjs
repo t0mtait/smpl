@@ -123,6 +123,7 @@ function row(overrides = {}) {
       row({ Name: "Paid thing", "Paid ALL-IN": 250 }),
       row({ Name: "Sold for nothing", Status: "Sold", "Paid ALL-IN": 100, Received: 0 }),
       row({ Name: "Listed thing", Status: "Listed", "Paid ALL-IN": 100, Received: 300 }),
+      row({ Name: "Worth nothing now", "Paid ALL-IN": 40, Received: 0 }),
     ],
     SHEET,
     NOW
@@ -136,11 +137,14 @@ function row(overrides = {}) {
   check("a missing price says so", items[1].description.includes("Paid amount not recorded"));
 
   eq("a known price is kept", items[2].purchasePrice, 250);
-  eq("a known price stands in for the value", items[2].currentValue, 250);
+  eq("a missing value stays unknown", items[2].currentValue, null);
+  check("a missing value says so", items[2].description.includes("Current value not recorded"));
 
   eq("a $0 sale keeps its $0 proceeds", items[3].disposal.amount, 0);
 
   eq("a listed item takes the asking price", items[4].currentValue, 300);
+  eq("an explicit zero value stays zero", items[5].currentValue, 0);
+  eq("an explicit zero value keeps the purchase price", items[5].purchasePrice, 40);
   eq("a listed item is marked get rid of", items[4].priority, "get_rid");
   eq("a listed item is still owned", items[4].status, "owned");
 }
@@ -286,9 +290,16 @@ if (fs.existsSync(REAL_XLSX)) {
     "a free item never gets a $0 value",
     items.filter((i) => i.purchasePrice === 0).every((i) => i.currentValue !== 0)
   );
+  eq(
+    "only the listed asking prices are stored as a current value",
+    items.filter((i) => i.status === "owned" && i.currentValue !== null).length,
+    4
+  );
   check(
-    "no owned item has a $0 value",
-    items.filter((i) => i.status === "owned").every((i) => i.currentValue !== 0)
+    "a paid owned item does not inherit its purchase price as the value",
+    items
+      .filter((i) => i.status === "owned" && i.purchasePrice !== null && i.purchasePrice > 0)
+      .some((i) => i.currentValue === null)
   );
   check(
     "the $0 sale is preserved",

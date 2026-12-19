@@ -6,9 +6,9 @@
  * 2. User authentication & session management (correct password, wrong password, session resolution)
  * 3. Item creation & field persistence (name, category, subcategory, price, value, usage)
  * 4. Item management (update fields, stage to purgatory, restore, offload with return, delete)
- * 5. Free tier restrictions (trying to access Pro features: Export, AI Advisor, Wishlist, Category limits)
+ * 5. Free plan: JSON download stays open, spreadsheet and zip export stay closed, category caps match Account
  * 6. Subscription upgrade to Pro (trial, monthly, yearly plan transitions)
- * 7. Pro tier access (export generation, AI Advisor analysis, wishlist operations, unlimited categories)
+ * 7. Pro plan: spreadsheet and zip export open, wishlist still works, categories are uncapped
  * 8. Downgrade / cancellation back to Free tier
  *
  * Runs automatically via `npm test` as part of QA before every release.
@@ -16,6 +16,13 @@
 
 import { hashPassword, verifyPassword } from "../lib/password.ts";
 import * as db from "../lib/db.ts";
+import { canDownloadExport } from "../lib/account-privacy.ts";
+import {
+  FREE_CATEGORY_LIMIT,
+  FREE_SUBCATEGORY_LIMIT,
+  categoryAddBlocked,
+  subcategoryAddBlocked,
+} from "../lib/plan-limits.ts";
 
 let passed = 0;
 let failed = 0;
@@ -200,29 +207,29 @@ check("deleteItem returns true", deleted === true);
 check("deleted item cannot be found", db.getItem(user.id, tempItem.id) === null);
 
 /* -------------------------------------------------------------------------- */
-/* 5. TRYING TO ACCESS PRO FEATURES AS A FREE USER                             */
+/* 5. FREE PLAN: JSON STAYS OPEN, SPREADSHEETS DO NOT, CATEGORY CAPS          */
 /* -------------------------------------------------------------------------- */
-console.log("\n── 5. Free User Pro Feature Restrictions ──");
+console.log("\n── 5. Free plan export and category limits ──");
 
 const currentUserFree = db.getUserByEmail(email)!;
 check("user is verified on free plan", currentUserFree.plan === "free");
 
-// Pro Feature Gate 1: Export access check
-const canExportAsFree = currentUserFree.plan === "premium";
-check("free user is blocked from data export (403)", !canExportAsFree);
+check("free user can download their JSON", canDownloadExport(currentUserFree.plan, "json"));
+check("free user is blocked from the zip export", !canDownloadExport(currentUserFree.plan, "zip"));
+check("free user is blocked from a spreadsheet export", !canDownloadExport(currentUserFree.plan, "csv"));
 
-// Pro Feature Gate 2: AI Advisor access check
-const canAccessAdvisorAsFree = currentUserFree.plan === "premium";
-check("free user is blocked from AI Advisor recommendations (403)", !canAccessAdvisorAsFree);
-
-// Pro Feature Gate 3: Wishlist access check
-const canAccessWishlistAsFree = currentUserFree.plan === "premium";
-check("free user is blocked from Wishlist cooldown tracker (403)", !canAccessWishlistAsFree);
-
-// Pro Feature Gate 4: Category customization limits on free tier
 const freeCategories = db.listUserCategories(user.id);
-const freeCatCount = freeCategories.length;
-check("free tier has limited categories count", freeCatCount <= 5);
+check("free tier starts within the account category cap", freeCategories.length <= FREE_CATEGORY_LIMIT);
+check(
+  "a category past the account cap is refused",
+  categoryAddBlocked("free", FREE_CATEGORY_LIMIT)
+);
+check(
+  "a subcategory past the account cap is refused",
+  subcategoryAddBlocked("free", FREE_SUBCATEGORY_LIMIT)
+);
+check("pro has no category cap", !categoryAddBlocked("premium", FREE_CATEGORY_LIMIT + 20));
+check("pro has no subcategory cap", !subcategoryAddBlocked("premium", FREE_SUBCATEGORY_LIMIT + 20));
 
 /* -------------------------------------------------------------------------- */
 /* 6. TOGGLE USER TO PRO USER (SUBSCRIPTION UPGRADE)                          */
@@ -247,41 +254,18 @@ check("switched interval to yearly", proYearlyUser?.subscriptionInterval === "ye
 check("user remains on premium plan", proYearlyUser?.plan === "premium");
 
 /* -------------------------------------------------------------------------- */
-/* 7. TRY TO ACCESS PRO FEATURES AGAIN AS A PRO USER                          */
+/* 7. PRO EXPORT, AND THE WISHLIST THAT EVERY PLAN ALREADY HAS                */
 /* -------------------------------------------------------------------------- */
-console.log("\n── 7. Access Pro Features as Pro User ──");
+console.log("\n── 7. Pro export and wishlist ──");
 
 const currentUserPro = db.getUserByEmail(email)!;
 check("user is verified on premium plan", currentUserPro.plan === "premium");
 
-// Pro Feature 1: Data Export unlocked
-const canExportAsPro = currentUserPro.plan === "premium";
-check("pro user has access to data export", canExportAsPro);
+check("pro user can download the zip", canDownloadExport(currentUserPro.plan, "zip"));
+check("pro user can download a spreadsheet", canDownloadExport(currentUserPro.plan, "csv"));
 const exportedItems = db.listItems(user.id);
 check("pro user can export complete items archive", exportedItems.length > 0);
 
-// Pro Feature 2: AI Advisor unlocked
-const canAccessAdvisorAsPro = currentUserPro.plan === "premium";
-check("pro user has access to AI Advisor", canAccessAdvisorAsPro);
-// Create an idle item to score
-db.createItem(user.id, {
-  name: "Camping Tent",
-  category: "outdoor",
-  description: "",
-  location: "",
-  purchaseDate: "2023-01-01",
-  purchasePrice: 250,
-  currentValue: 120,
-  status: "owned",
-  lastUsedAt: "2024-01-01",
-  useFrequency: "rare",
-  photoPath: null,
-  priority: "auto",
-});
-
-// Pro Feature 3: Wishlist unlocked
-const canAccessWishlistAsPro = currentUserPro.plan === "premium";
-check("pro user has access to Wishlist & cooldown tracker", canAccessWishlistAsPro);
 const wishItem = db.createWishlistItem(user.id, {
   name: "Breville Barista Espresso Machine",
   priority: 85,
@@ -315,7 +299,7 @@ const savedWishItem = db.createWishlistItem(user.id, {
 });
 check("saved wishlist item created for downgrade test", Boolean(savedWishItem && savedWishItem.id > 0));
 
-// Pro Feature 4: Unlimited custom categories & subcategories unlocked
+// Categories are uncapped on Pro. The database keeps them; the cap lives in the account handler.
 db.addUserCategory(user.id, "photography");
 db.addUserSubcategory(user.id, "photography", "Lenses");
 db.addUserSubcategory(user.id, "photography", "Lighting");
@@ -335,9 +319,8 @@ check("downgraded user subscriptionInterval is null", downgradedUser?.subscripti
 
 const userAfterCancel = db.getUserByEmail(email)!;
 check("cancelled user returns to free tier restrictions", userAfterCancel.plan === "free");
-check("export is re-locked after cancellation", userAfterCancel.plan !== "premium");
-check("AI advisor is re-locked after cancellation", userAfterCancel.plan !== "premium");
-check("wishlist is re-locked after cancellation", userAfterCancel.plan !== "premium");
+check("zip export closes again after cancellation", !canDownloadExport(userAfterCancel.plan, "zip"));
+check("json download stays open after cancellation", canDownloadExport(userAfterCancel.plan, "json"));
 
 // Data preservation verification: ensure no user data is lost on downgrade
 const wishlistAfterDowngrade = db.listWishlist(user.id);

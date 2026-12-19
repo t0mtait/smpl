@@ -19,10 +19,10 @@
  *    - SHOULD NOT allow requests exceeding rate limits.
  *
  * 4. Plan Tiers & Entitlements (Free vs Pro):
- *    - Free users SHOULD NOT access AI Advisor, Wishlist, Data Export, or exceed category limits.
- *    - Pro users SHOULD access AI Advisor, Wishlist, Data Export, and unlimited categories.
- *    - Downgrading to Free SHOULD NOT lose any user data (all categories, items, and wishlist items preserved).
- *    - Re-upgraded users SHOULD regain immediate access to all preserved data.
+ *    - Free users can download JSON. Spreadsheet and zip export stay closed.
+ *    - The category and subcategory caps match the account screen.
+ *    - Pro opens spreadsheet and zip export and has no category cap.
+ *    - The wishlist is not a paid feature. Downgrading keeps wishlist items, categories, and inventory.
  *
  * 5. Input Validation, Currency & Business Logic:
  *    - SHOULD enforce valid currency formats (3-letter ISO) and reject malformed ones.
@@ -42,6 +42,13 @@ import { formatMoney, isUnknownMoney, getCurrencySymbol, SUPPORTED_CURRENCIES } 
 import { createZip } from "../lib/zip.ts";
 import { cleanupOrphanedPhotos } from "../lib/storage.ts";
 import { computeStats } from "../lib/stats.ts";
+import { canDownloadExport } from "../lib/account-privacy.ts";
+import {
+  FREE_CATEGORY_LIMIT,
+  FREE_SUBCATEGORY_LIMIT,
+  categoryAddBlocked,
+  subcategoryAddBlocked,
+} from "../lib/plan-limits.ts";
 
 let passed = 0;
 let failed = 0;
@@ -338,35 +345,39 @@ async function run(): Promise<void> {
   // Free user: Bob
   eq("Bob plan is free", bob.plan, "free");
 
-  // Pro feature access checks
-  const canAccessAdvisor = (userPlan: string) => userPlan === "premium";
-  const canAccessWishlist = (userPlan: string) => userPlan === "premium";
-  const canExportData = (userPlan: string) => userPlan === "premium";
-
-  check("Free user SHOULD NOT access AI Advisor", !canAccessAdvisor(bob.plan));
-  check("Free user SHOULD NOT access Wishlist", !canAccessWishlist(bob.plan));
-  check("Free user SHOULD NOT access Data Export", !canExportData(bob.plan));
+  check("Free user can download JSON", canDownloadExport(bob.plan, "json"));
+  check("Free user is blocked from the zip export", !canDownloadExport(bob.plan, "zip"));
+  check("Free user is blocked from a spreadsheet export", !canDownloadExport(bob.plan, "csv"));
+  check(
+    "Free category cap matches the account screen",
+    categoryAddBlocked("free", FREE_CATEGORY_LIMIT) && FREE_CATEGORY_LIMIT === 5
+  );
+  check(
+    "Free subcategory cap matches the account screen",
+    subcategoryAddBlocked("free", FREE_SUBCATEGORY_LIMIT) && FREE_SUBCATEGORY_LIMIT === 2
+  );
 
   // Category limits on Free tier
   const bobCats = db.listUserCategories(bob.id);
   check("Bob has seeded default categories (5)", bobCats.length >= 5);
+  check("Bob is already at the free category cap", categoryAddBlocked(bob.plan, bobCats.length));
 
   // Upgrade Bob to Pro
   const upgradedBob = db.updateUserSubscription(bob.id, "premium", "trial", "2026-12-10");
   check("Upgraded user plan is premium", upgradedBob?.plan === "premium");
   eq("Upgraded user interval is trial", upgradedBob?.subscriptionInterval, "trial");
 
-  check("Pro user SHOULD access AI Advisor", canAccessAdvisor(upgradedBob!.plan));
-  check("Pro user SHOULD access Wishlist", canAccessWishlist(upgradedBob!.plan));
-  check("Pro user SHOULD access Data Export", canExportData(upgradedBob!.plan));
+  check("Pro user can download the zip", canDownloadExport(upgradedBob!.plan, "zip"));
+  check("Pro user can download a spreadsheet", canDownloadExport(upgradedBob!.plan, "csv"));
+  check("Pro has no category cap", !categoryAddBlocked(upgradedBob!.plan, bobCats.length));
 
-  // Pro user can add 6th, 7th categories
+  // Stored categories survive past the free cap. The cap is the handler, not a delete.
   db.addUserCategory(bob.id, "Pro Category 6");
   db.addUserCategory(bob.id, "Pro Category 7");
   const bobCatsPro = db.listUserCategories(bob.id);
   check("Pro user SHOULD be able to add unlimited categories (>5)", bobCatsPro.length >= 7);
 
-  // Pro user converts wishlist item
+  // Wishlist is free. Converting one does not depend on the plan.
   const bobWish = db.createWishlistItem(bob.id, {
     name: "Bob Mechanical Keyboard",
     category: "tech",
@@ -381,9 +392,12 @@ async function run(): Promise<void> {
   // Downgrade Bob back to Free
   const downgradedBob = db.updateUserSubscription(bob.id, "free", null, null);
   check("Downgraded user plan is free", downgradedBob?.plan === "free");
-  check("Downgraded user SHOULD NOT access AI Advisor", !canAccessAdvisor(downgradedBob!.plan));
-  check("Downgraded user SHOULD NOT access Wishlist", !canAccessWishlist(downgradedBob!.plan));
-  check("Downgraded user SHOULD NOT access Data Export", !canExportData(downgradedBob!.plan));
+  check("Downgraded user keeps JSON download", canDownloadExport(downgradedBob!.plan, "json"));
+  check("Downgraded user loses the zip export", !canDownloadExport(downgradedBob!.plan, "zip"));
+  check(
+    "Downgraded user is over the category cap and cannot add another",
+    categoryAddBlocked(downgradedBob!.plan, db.listUserCategories(bob.id).length)
+  );
 
   // DATA PRESERVATION GUARANTEE:
   // Downgrading must NEVER delete user categories or inventory items
@@ -394,7 +408,8 @@ async function run(): Promise<void> {
   // Re-upgrade to Pro
   const reUpgraded = db.updateUserSubscription(bob.id, "premium", "monthly", "2026-12-26");
   check("Re-upgraded user plan is premium", reUpgraded?.plan === "premium");
-  check("Re-upgraded user immediately regains full access", canExportData(reUpgraded!.plan));
+  check("Re-upgraded user regains the zip export", canDownloadExport(reUpgraded!.plan, "zip"));
+  check("Re-upgraded user can add categories again", !categoryAddBlocked(reUpgraded!.plan, bobCatsPro.length));
 
   /* -------------------------------------------------------------------------- */
   /* 5. MONEY SEMANTICS & CURRENCY INTEGRITY                                     */

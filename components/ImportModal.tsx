@@ -238,7 +238,8 @@ export function ImportModal({ isOpen, onClose, onSuccess }: ImportModalProps) {
                   {fileName ? fileName : "Click to choose a CSV file, or drag and drop"}
                 </p>
                 <p className="text-xs text-muted mt-1">
-                  Supports columns: Name, Brand, Category, Value, Purchase Price, Location, Notes
+                  Supports columns: Name, Brand, Category, Value, Purchase Price, Location, Notes.
+                  A blank Value stays unknown. It is not copied from the purchase price. 0 means free.
                 </p>
               </div>
             ) : (

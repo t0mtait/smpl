@@ -33,28 +33,19 @@
  *     "Listed" and a blank status record no cadence at all -> unknown
  *
  *   Last used
- *     The workbook has no last-used column. For rows that declare a
- *     cadence, the last-used date is set to one cadence window ago (daily
- *     3d, monthly 60d, rare 180d) — the same windows the scorer reasons
- *     with. Leaving it empty would tell the app the item was never used,
- *     which the source directly contradicts. The description says the date
- *     was inferred, so it is never mistaken for a recorded fact.
- *     Rows with no cadence keep a null last-used date: there is genuinely
- *     no usage record for them.
+ *     The workbook has no last-used column. The importer does not invent a
+ *     date from the cadence. last_used_at stays null.
  *
  *   Money
  *     "Paid ALL-IN" -> purchase_price. A missing cell stays null ("never
- *     recorded"); an explicit 0 stays 0 ("genuinely free"). The two are not
- *     the same and the difference changes the score.
+ *     recorded"); an explicit 0 stays 0 ("genuinely free").
  *
  *     "Received" -> the sale proceeds on sold rows, the asking price on
  *     listed rows, and nothing anywhere else.
  *
- *     current_value -> the asking price when the source records one, else
- *     the amount paid as a conservative proxy, else null. An item acquired
- *     for $0 keeps an unknown value: it was free, which says nothing about
- *     what it is worth now, and a $0 value would trigger the scorer's
- *     "no resale value" signal on an item that was never priced.
+ *     current_value -> the asking price when an owned row records one,
+ *     including an explicit 0. A missing Received stays null. The amount
+ *     paid is not copied in. A blank value means unknown.
  *
  *   Source-only fields
  *     Brand, Quality, Subcategory, Acquisition, EOL and Notes have no
@@ -154,10 +145,6 @@ const STATUS_TO_FREQUENCY: Record<string, MappedFrequency> = {
   "Rare Use": "rare",
 };
 
-/**
- * How long an item of a given cadence may sit unused before it looks idle.
- * These are the same windows the scorer reasons with.
- */
 /** Source category/subcategory -> the app's category vocabulary. */
 const SUBCATEGORY_TO_CATEGORY: Record<string, Record<string, string>> = {
   Clothing: { _default: "clothing" },
@@ -362,13 +349,11 @@ export function mapRows(rows: SourceRow[], sheetName: string | null, now: Date =
       purchaseDate = acquisition > today ? today : acquisition;
     }
 
-    // current_value: an asking price beats the purchase price; an item
-    // acquired for free has no known value at all.
+    // current_value is only a number the file recorded. On an owned row,
+    // including Listed, Received is the asking price. A blank stays null.
+    // The purchase price is not a stand-in, and an explicit 0 stays 0.
     let currentValue: number | null = null;
-    if (isOwned) {
-      if (received !== null) currentValue = received;
-      else if (paid !== null && paid > 0) currentValue = paid;
-    }
+    if (isOwned && received !== null) currentValue = received;
 
     const description = buildDescription(row, sourceStatus, {
       paidKnown: paid !== null,
