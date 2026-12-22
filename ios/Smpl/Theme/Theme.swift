@@ -1,21 +1,32 @@
 import SwiftUI
+import UIKit
 
 enum Theme {
-    static let paper = Color(red: 246 / 255, green: 244 / 255, blue: 239 / 255)
-    static let card = Color.white
-    static let wash = Color(red: 239 / 255, green: 237 / 255, blue: 231 / 255)
-    static let line = Color(red: 228 / 255, green: 224 / 255, blue: 216 / 255)
-    static let ink = Color(red: 34 / 255, green: 33 / 255, blue: 29 / 255)
-    static let inkSoft = Color(red: 71 / 255, green: 71 / 255, blue: 64 / 255)
-    static let muted = Color(red: 106 / 255, green: 103 / 255, blue: 94 / 255)
-    static let brand = Color(red: 34 / 255, green: 33 / 255, blue: 29 / 255)
-    static let brandFg = Color(red: 246 / 255, green: 244 / 255, blue: 239 / 255)
-    static let accent = Color(red: 77 / 255, green: 107 / 255, blue: 70 / 255)
-    static let accentSoft = Color(red: 234 / 255, green: 241 / 255, blue: 230 / 255)
-    static let clay = Color(red: 154 / 255, green: 91 / 255, blue: 63 / 255)
-    static let claySoft = Color(red: 251 / 255, green: 240 / 255, blue: 234 / 255)
-    static let danger = Color(red: 185 / 255, green: 28 / 255, blue: 28 / 255)
-    static let dangerSoft = Color(red: 254 / 255, green: 242 / 255, blue: 242 / 255)
+    static let paper = adaptive(light: (246, 244, 239), dark: (26, 25, 23))
+    static let card = adaptive(light: (255, 255, 255), dark: (35, 34, 32))
+    static let wash = adaptive(light: (239, 237, 231), dark: (44, 43, 39))
+    static let line = adaptive(light: (228, 224, 216), dark: (61, 60, 54))
+    static let ink = adaptive(light: (34, 33, 29), dark: (236, 234, 227))
+    static let inkSoft = adaptive(light: (71, 71, 64), dark: (201, 198, 188))
+    static let muted = adaptive(light: (106, 103, 94), dark: (156, 153, 142))
+    static let brand = adaptive(light: (34, 33, 29), dark: (236, 235, 228))
+    static let brandFg = adaptive(light: (246, 244, 239), dark: (28, 27, 24))
+    static let accent = adaptive(light: (77, 107, 70), dark: (169, 199, 159))
+    static let accentSoft = adaptive(light: (234, 241, 230), dark: (33, 43, 30))
+    static let clay = adaptive(light: (154, 91, 63), dark: (224, 161, 132))
+    static let claySoft = adaptive(light: (251, 240, 234), dark: (44, 33, 28))
+    static let danger = adaptive(light: (185, 28, 28), dark: (242, 145, 137))
+    static let dangerSoft = adaptive(light: (253, 242, 241), dark: (46, 25, 23))
+
+    private static func adaptive(
+        light: (CGFloat, CGFloat, CGFloat),
+        dark: (CGFloat, CGFloat, CGFloat)
+    ) -> Color {
+        Color(uiColor: UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: rgb.0 / 255, green: rgb.1 / 255, blue: rgb.2 / 255, alpha: 1)
+        })
+    }
 }
 
 struct PaperBackground: ViewModifier {

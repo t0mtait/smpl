@@ -6,9 +6,11 @@ struct User: Codable, Equatable, Identifiable {
     let name: String
     let currency: String
     let plan: String?
+    let emailReminders: Bool
+    let hasPassword: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, email, name, currency, plan
+        case id, email, name, currency, plan, emailReminders, hasPassword
     }
 
     init(from decoder: Decoder) throws {
@@ -18,6 +20,40 @@ struct User: Codable, Equatable, Identifiable {
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         currency = try c.decodeIfPresent(String.self, forKey: .currency) ?? "USD"
         plan = try c.decodeIfPresent(String.self, forKey: .plan)
+        emailReminders = try c.decodeIfPresent(Bool.self, forKey: .emailReminders) ?? true
+        hasPassword = try c.decodeIfPresent(Bool.self, forKey: .hasPassword) ?? true
+    }
+}
+
+struct ProfileStats: Codable, Equatable {
+    let totalItems: Int
+    let ownedCount: Int
+    let purgatoryCount: Int
+    let offloadedCount: Int
+    let wishlistCount: Int
+}
+
+struct ProfileResponse: Codable {
+    let user: User
+    let stats: ProfileStats
+}
+
+struct MoneyStats: Codable, Equatable {
+    let ownedItems: Int
+    let totalValueOwned: Double
+    let totalSpent: Double
+    let lifetimeSalesEarnings: Double
+    let neverUsed: Int
+    let idleOver90Days: Int
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        ownedItems = try c.decodeIfPresent(Int.self, forKey: .ownedItems) ?? 0
+        totalValueOwned = try c.decodeIfPresent(Double.self, forKey: .totalValueOwned) ?? 0
+        totalSpent = try c.decodeIfPresent(Double.self, forKey: .totalSpent) ?? 0
+        lifetimeSalesEarnings = try c.decodeIfPresent(Double.self, forKey: .lifetimeSalesEarnings) ?? 0
+        neverUsed = try c.decodeIfPresent(Int.self, forKey: .neverUsed) ?? 0
+        idleOver90Days = try c.decodeIfPresent(Int.self, forKey: .idleOver90Days) ?? 0
     }
 }
 

@@ -83,6 +83,33 @@ final class APIClient {
         clearCookies()
     }
 
+    func profile() async throws -> ProfileResponse {
+        try await get("/api/user/profile")
+    }
+
+    func updateProfile(
+        name: String? = nil,
+        email: String? = nil,
+        currency: String? = nil,
+        emailReminders: Bool? = nil,
+        currentPassword: String? = nil,
+        newPassword: String? = nil
+    ) async throws -> User {
+        var body: [String: Any] = [:]
+        if let name { body["name"] = name }
+        if let email { body["email"] = email }
+        if let currency { body["currency"] = currency }
+        if let emailReminders { body["emailReminders"] = emailReminders }
+        if let currentPassword, !currentPassword.isEmpty { body["currentPassword"] = currentPassword }
+        if let newPassword, !newPassword.isEmpty { body["newPassword"] = newPassword }
+        let response: AuthResponse = try await send(path: "/api/user/profile", method: "PATCH", body: body)
+        return response.user
+    }
+
+    func stats() async throws -> MoneyStats {
+        try await get("/api/stats")
+    }
+
     func wishlist() async throws -> WishlistResponse {
         try await get("/api/wishlist")
     }

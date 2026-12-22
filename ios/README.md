@@ -21,10 +21,13 @@ xcodebuild -project ios/Smpl.xcodeproj -scheme Smpl -destination 'platform=iOS S
 Included:
 
 - Sign in and sign out with the session cookie
+- Inventory as the first screen, with search, sort, and category/usage filters
 - Wishlist with cooldown progress, add, skip, and buy
-- Owned inventory, item detail, and move to Purgatory
 - Purgatory with the 30-day countdown, keep, and let go
+- Profile with stats, name/email/currency/reminder settings, and appearance (including dark mode)
 
-Left out of this version: account settings, sharing, import, billing, offloaded history, and social sign-in.
+Tab order is Wishlist, Inventory, Purgatory, Profile.
+
+Left out of this version: sharing, import, billing, offloaded history, and social sign-in.
 
 Money follows the server: a blank price is unknown (`—`), and `0` is free. Calendar dates stay `YYYY-MM-DD` local strings.

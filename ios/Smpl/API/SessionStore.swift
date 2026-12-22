@@ -71,6 +71,10 @@ final class SessionStore: ObservableObject {
         api.clearCookies()
     }
 
+    func replaceUser(_ next: User) {
+        user = next
+    }
+
     private func applyServerURL() {
         let trimmed = serverURLString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmed), url.scheme == "http" || url.scheme == "https", url.host != nil else {

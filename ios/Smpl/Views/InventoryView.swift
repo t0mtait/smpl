@@ -1,78 +1,221 @@
 import SwiftUI
 
+enum InventorySortKey: String, CaseIterable, Identifiable {
+    case name, category, value, acquired, added
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .name: return "Name"
+        case .category: return "Category"
+        case .value: return "Value"
+        case .acquired: return "Acquired"
+        case .added: return "Added"
+        }
+    }
+
+    var defaultAscending: Bool {
+        switch self {
+        case .name, .category: return true
+        case .value, .acquired, .added: return false
+        }
+    }
+
+    func directionLabel(ascending: Bool) -> String {
+        switch self {
+        case .name, .category:
+            return ascending ? "A to Z" : "Z to A"
+        case .value:
+            return ascending ? "Low to high" : "High to low"
+        case .acquired, .added:
+            return ascending ? "Oldest first" : "Newest first"
+        }
+    }
+}
+
+enum InventoryUsageFilter: String, CaseIterable, Identifiable {
+    case all, heavy, occasional, rare
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .all: return "All usage"
+        case .heavy: return "Heavy use"
+        case .occasional: return "Occasional"
+        case .rare: return "Rare / never"
+        }
+    }
+
+    func matches(_ item: InventoryItem) -> Bool {
+        switch self {
+        case .all:
+            return true
+        case .heavy:
+            return item.useFrequency == "daily" || item.useFrequency == "weekly"
+        case .occasional:
+            return item.useFrequency == "monthly" || item.useFrequency == "seasonal" || item.useFrequency == "unknown"
+        case .rare:
+            return item.useFrequency == "rare" || item.useFrequency == "never"
+        }
+    }
+}
+
 struct InventoryView: View {
     @EnvironmentObject private var session: SessionStore
     @State private var items: [InventoryItem] = []
     @State private var query = ""
+    @State private var categoryFilter = "all"
+    @State private var usageFilter: InventoryUsageFilter = .all
+    @State private var sortKey: InventorySortKey = .acquired
+    @State private var sortAscending = false
     @State private var error: String?
     @State private var loading = true
     @State private var pendingPurgatory: InventoryItem?
 
+    private var ownedAll: [InventoryItem] {
+        items.filter(\.isOwned)
+    }
+
+    private var categories: [String] {
+        Array(Set(ownedAll.map(\.category))).sorted()
+    }
+
     private var owned: [InventoryItem] {
-        items.filter(\.isOwned).filter { item in
-            query.isEmpty
+        let filtered = ownedAll.filter { item in
+            let matchesQuery = query.isEmpty
                 || item.name.localizedCaseInsensitiveContains(query)
                 || item.location.localizedCaseInsensitiveContains(query)
                 || item.category.localizedCaseInsensitiveContains(query)
                 || item.brand.localizedCaseInsensitiveContains(query)
+            let matchesCategory = categoryFilter == "all" || item.category == categoryFilter
+            return matchesQuery && matchesCategory && usageFilter.matches(item)
         }
+        return filtered.sorted(by: compare)
+    }
+
+    private var filtersActive: Bool {
+        categoryFilter != "all" || usageFilter != .all
     }
 
     var body: some View {
         NavigationStack {
-            Group {
-                if loading && items.isEmpty {
-                    ProgressView().tint(Theme.accent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    List {
-                        if let error {
-                            Section {
-                                ErrorBanner(message: error)
-                                    .listRowBackground(Color.clear)
-                                    .listRowInsets(EdgeInsets())
+            VStack(spacing: 0) {
+                if !ownedAll.isEmpty {
+                    filterChips
+                }
+                Group {
+                    if loading && items.isEmpty {
+                        ProgressView().tint(Theme.accent)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        List {
+                            if let error {
+                                Section {
+                                    ErrorBanner(message: error)
+                                        .listRowBackground(Color.clear)
+                                        .listRowInsets(EdgeInsets())
+                                }
                             }
-                        }
 
-                        Section {
-                            Text("\(owned.count) owned")
-                                .font(.footnote)
-                                .foregroundStyle(Theme.muted)
-                                .listRowBackground(Color.clear)
-                        }
-
-                        if owned.isEmpty {
                             Section {
-                                EmptyState(
-                                    title: query.isEmpty ? "Nothing owned yet" : "No matches",
-                                    message: query.isEmpty
-                                        ? "Items you buy on purpose land here. Wishlist purchases show up after the cooldown."
-                                        : "Try a different name, place, or category."
-                                )
-                                .listRowBackground(Color.clear)
-                            }
-                        } else {
-                            Section {
-                                ForEach(owned) { item in
-                                    NavigationLink(value: item) {
-                                        InventoryRow(item: item, currency: session.currency)
+                                HStack {
+                                    Text(countLabel)
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.muted)
+                                    Spacer()
+                                    if filtersActive {
+                                        Button("Clear filters") {
+                                            categoryFilter = "all"
+                                            usageFilter = .all
+                                        }
+                                        .font(.footnote)
                                     }
-                                    .listRowBackground(Theme.card)
-                                    .swipeActions {
-                                        Button("Purgatory") { pendingPurgatory = item }
-                                            .tint(Theme.clay)
+                                }
+                                .listRowBackground(Color.clear)
+                            }
+
+                            if owned.isEmpty {
+                                Section {
+                                    EmptyState(
+                                        title: ownedAll.isEmpty ? "Nothing owned yet" : "No matches",
+                                        message: ownedAll.isEmpty
+                                            ? "Items you buy on purpose land here. Wishlist purchases show up after the cooldown."
+                                            : "Try a different name, category, or usage filter."
+                                    )
+                                    .listRowBackground(Color.clear)
+                                }
+                            } else {
+                                Section {
+                                    ForEach(owned) { item in
+                                        NavigationLink(value: item) {
+                                            InventoryRow(item: item, currency: session.currency)
+                                        }
+                                        .listRowBackground(Theme.card)
+                                        .swipeActions {
+                                            Button("Purgatory") { pendingPurgatory = item }
+                                                .tint(Theme.clay)
+                                        }
                                     }
                                 }
                             }
                         }
+                        .scrollContentBackground(.hidden)
+                        .refreshable { await load() }
                     }
-                    .scrollContentBackground(.hidden)
-                    .searchable(text: $query, prompt: "Search inventory")
-                    .refreshable { await load() }
                 }
             }
             .paperBackground()
             .navigationTitle("Inventory")
+            .searchable(
+                text: $query,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Search inventory"
+            )
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Section("Sort") {
+                            ForEach(InventorySortKey.allCases) { key in
+                                Button {
+                                    if sortKey == key {
+                                        sortAscending.toggle()
+                                    } else {
+                                        sortKey = key
+                                        sortAscending = key.defaultAscending
+                                    }
+                                } label: {
+                                    if sortKey == key {
+                                        Label(
+                                            "\(key.label) · \(key.directionLabel(ascending: sortAscending))",
+                                            systemImage: sortAscending ? "arrow.up" : "arrow.down"
+                                        )
+                                    } else {
+                                        Text(key.label)
+                                    }
+                                }
+                            }
+                        }
+                        Section("Usage") {
+                            ForEach(InventoryUsageFilter.allCases) { filter in
+                                Button {
+                                    usageFilter = filter
+                                } label: {
+                                    if usageFilter == filter {
+                                        Label(filter.label, systemImage: "checkmark")
+                                    } else {
+                                        Text(filter.label)
+                                    }
+                                }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.up.arrow.down")
+                    }
+                    .accessibilityLabel("Sort inventory")
+                }
+            }
             .navigationDestination(for: InventoryItem.self) { item in
                 ItemDetailView(item: item, currency: session.currency) {
                     pendingPurgatory = item
@@ -93,6 +236,86 @@ struct InventoryView: View {
             }
             .task { await load() }
             .onAppear { Task { await load() } }
+        }
+    }
+
+    private var filterChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("All", selected: categoryFilter == "all") { categoryFilter = "all" }
+                ForEach(categories, id: \.self) { category in
+                    chip(Formatters.category(category), selected: categoryFilter == category) {
+                        categoryFilter = category
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(selected ? Theme.brandFg : Theme.inkSoft)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(selected ? Theme.brand : Theme.wash)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var countLabel: String {
+        let sort = "sorted by \(sortKey.label.lowercased())"
+        if owned.count == ownedAll.count {
+            return "\(owned.count) owned · \(sort)"
+        }
+        return "\(owned.count) of \(ownedAll.count) owned · \(sort)"
+    }
+
+    private func compare(_ lhs: InventoryItem, _ rhs: InventoryItem) -> Bool {
+        let result: ComparisonResult
+        switch sortKey {
+        case .name:
+            result = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
+        case .category:
+            result = lhs.category.localizedCaseInsensitiveCompare(rhs.category)
+        case .value:
+            result = compareOptionalNumber(lhs.currentValue, rhs.currentValue)
+        case .acquired:
+            result = compareOptionalDate(lhs.purchaseDate, rhs.purchaseDate)
+        case .added:
+            result = lhs.createdAt.localizedStandardCompare(rhs.createdAt)
+        }
+        if result == .orderedSame {
+            let name = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
+            if name == .orderedSame { return lhs.id < rhs.id }
+            return name == .orderedAscending
+        }
+        return sortAscending ? result == .orderedAscending : result == .orderedDescending
+    }
+
+    /// Unknown values sort last in both directions, matching the web inventory.
+    private func compareOptionalNumber(_ lhs: Double?, _ rhs: Double?) -> ComparisonResult {
+        switch (lhs, rhs) {
+        case (nil, nil): return .orderedSame
+        case (nil, _): return sortAscending ? .orderedDescending : .orderedAscending
+        case (_, nil): return sortAscending ? .orderedAscending : .orderedDescending
+        case let (l?, r?):
+            if l == r { return .orderedSame }
+            return l < r ? .orderedAscending : .orderedDescending
+        }
+    }
+
+    private func compareOptionalDate(_ lhs: String?, _ rhs: String?) -> ComparisonResult {
+        switch (lhs, rhs) {
+        case (nil, nil), ("", ""): return .orderedSame
+        case (nil, _), ("", _): return sortAscending ? .orderedDescending : .orderedAscending
+        case (_, nil), (_, ""): return sortAscending ? .orderedAscending : .orderedDescending
+        case let (l?, r?):
+            return l.localizedStandardCompare(r)
         }
     }
 

@@ -11,7 +11,9 @@
 		1633AB95DCC91C18D5B176E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F94255093C29439EF86DD6E1 /* Assets.xcassets */; };
 		1E8DBD03ABFC467508B29E98 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDC546188A6D36911F3E1582 /* Models.swift */; };
 		26369018A9D93214AA4F00D9 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204B9F11653FD10A02B9AA37 /* Components.swift */; };
+		2812F4ACD98B3F1756842138 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9AF4E67017A1D4DD7168B98 /* ProfileView.swift */; };
 		382A008936F80FACCC848406 /* PurgatoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D5929D1881D24DE41C8E7F /* PurgatoryView.swift */; };
+		40C7CB5FB6F414E0D15EA651 /* AppearanceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F875BDEC103F471E23AF878A /* AppearanceStore.swift */; };
 		72411DC054D4BEF64E30501F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C246E41BE6A538E81CBCFCF /* Theme.swift */; };
 		777CC9F4782025A042ECBB3A /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3E418C9D48C06B99C71B7A8 /* SignInView.swift */; };
 		7E67F732DCBB35B0DBC17BA9 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54392008CDB710739713FC6F /* MainTabView.swift */; };
@@ -37,8 +39,10 @@
 		A9717C81E83256365D35AAC7 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
 		D2D5929D1881D24DE41C8E7F /* PurgatoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurgatoryView.swift; sourceTree = "<group>"; };
 		D3E418C9D48C06B99C71B7A8 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		D9AF4E67017A1D4DD7168B98 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		E87D3FDB610F62BE680CC3CD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		EDC546188A6D36911F3E1582 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		F875BDEC103F471E23AF878A /* AppearanceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceStore.swift; sourceTree = "<group>"; };
 		F94255093C29439EF86DD6E1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -75,6 +79,7 @@
 				204B9F11653FD10A02B9AA37 /* Components.swift */,
 				A5944908DA2678DCFCF99441 /* InventoryView.swift */,
 				54392008CDB710739713FC6F /* MainTabView.swift */,
+				D9AF4E67017A1D4DD7168B98 /* ProfileView.swift */,
 				D2D5929D1881D24DE41C8E7F /* PurgatoryView.swift */,
 				5D27704E1D7966E5B5005310 /* RootView.swift */,
 				D3E418C9D48C06B99C71B7A8 /* SignInView.swift */,
@@ -108,6 +113,7 @@
 		DA028E659627AC22AFF4D32C /* Theme */ = {
 			isa = PBXGroup;
 			children = (
+				F875BDEC103F471E23AF878A /* AppearanceStore.swift */,
 				6C246E41BE6A538E81CBCFCF /* Theme.swift */,
 			);
 			path = Theme;
@@ -181,11 +187,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				9E573CE43D7ED5BA13C41238 /* APIClient.swift in Sources */,
+				40C7CB5FB6F414E0D15EA651 /* AppearanceStore.swift in Sources */,
 				26369018A9D93214AA4F00D9 /* Components.swift in Sources */,
 				9E432CBCAEF4C705824E74BD /* Formatters.swift in Sources */,
 				BA695A2C119D8978B59B3119 /* InventoryView.swift in Sources */,
 				7E67F732DCBB35B0DBC17BA9 /* MainTabView.swift in Sources */,
 				1E8DBD03ABFC467508B29E98 /* Models.swift in Sources */,
+				2812F4ACD98B3F1756842138 /* ProfileView.swift in Sources */,
 				382A008936F80FACCC848406 /* PurgatoryView.swift in Sources */,
 				8A47AEC65AABC411C776AE42 /* RootView.swift in Sources */,
 				D70F2A66AE11AA39F2DC59BF /* SessionStore.swift in Sources */,
