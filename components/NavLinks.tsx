@@ -22,7 +22,7 @@ export function NavLinks({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`group relative flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+      className={`group relative flex items-center justify-between min-h-[72px] rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
         active ? "bg-brand text-brand-fg" : "text-ink-soft hover:bg-paper hover:text-ink"
       }`}
     >
@@ -30,7 +30,7 @@ export function NavLinks({
         {/* A small accent bar marks the current page. */}
         <span
           aria-hidden="true"
-          className={`absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-r-full transition-opacity ${
+          className={`absolute left-0 top-1/2 h-8 w-0.5 -translate-y-1/2 rounded-r-full transition-opacity ${
             active ? "bg-brand-mark opacity-100" : "opacity-0"
           }`}
         />

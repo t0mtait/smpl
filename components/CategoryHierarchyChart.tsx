@@ -444,10 +444,10 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
       </div>
 
       {/* Responsive Sankey SVG */}
-      <div className="flex-1 min-h-0 w-full overflow-x-auto">
+      <div className="relative flex-1 min-h-0 w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full h-full min-w-[480px] select-none"
+          className="w-full h-full min-w-[480px] select-none lg:absolute lg:inset-0"
           role="img"
           aria-label="Hierarchical category and subcategory distribution Sankey chart"
           onMouseLeave={() => {

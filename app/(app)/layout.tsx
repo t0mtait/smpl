@@ -18,8 +18,7 @@ import {
   IconSparkles,
 } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
-import { getCachedAvoided, getCachedItems, getCachedStats, getCachedWishlist } from "@/lib/queries";
-import { isPurgatoryItem, isWishlistReady } from "@/lib/domain";
+import { Snowfall } from "@/components/Snowfall";
 import { UndoToastProvider } from "@/components/UndoToast";
 
 export const dynamic = "force-dynamic";
@@ -44,29 +43,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
   const accountName = user.name?.trim() || user.email.split("@")[0] || "User";
   const possessiveName = `${accountName}'${accountName.toLowerCase().endsWith("s") ? "" : "s"}`;
-  const stats = getCachedStats(user.id);
-  const allItems = getCachedItems(user.id);
-  const purgatoryItems = allItems.filter(isPurgatoryItem);
-  const purgatoryValue = purgatoryItems.reduce((sum, item) => sum + (item.currentValue ?? 0), 0);
-  const declutteredCount =
-    stats.soldItems + stats.donatedItems + stats.disposedItems + stats.closedItems;
-
-  const navMetrics = {
-    ownedItems: stats.ownedItems,
-    totalValueOwned: stats.totalValueOwned,
-    purgatoryCount: purgatoryItems.length,
-    purgatoryValue,
-    declutteredCount,
-    lifetimeSalesEarnings: stats.lifetimeSalesEarnings,
-    currentQuarter: stats.currentQuarter,
-    currentQuarterNet: stats.currentQuarterNet,
-    currentQuarterAcquired: stats.currentQuarterAcquired,
-    currentQuarterOffloaded: stats.currentQuarterOffloaded,
-    currency: user.currency || "USD",
-    avoidedTotal: getCachedAvoided(user.id).total,
-    wishlistReadyCount: getCachedWishlist(user.id).filter(isWishlistReady).length,
-  };
-
   return (
     <NavigationProvider>
       <UndoToastProvider>
@@ -76,11 +52,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         }}
       />
       <CurrencySync currency={user.currency || "USD"} />
+      <Snowfall />
       <CommandPalette />
       <GuestWishlistSync />
       <div className="flex min-h-screen flex-col lg:flex-row">
       {/* ---------------- Sidebar (desktop) ---------------- */}
-      <aside className="hidden w-64 shrink-0 border-r border-line bg-shell lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
+      <aside className="hidden w-64 shrink-0 border-r border-line bg-shell lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
         <div className="flex items-center gap-3 px-6 pb-6 pt-7">
           <span className="display flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-[19px] leading-none text-brand-fg">
             S
@@ -94,7 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
 
         <div className="px-3 pb-3">
-          <CommandPaletteTrigger />
+          <CommandPaletteTrigger className="min-h-[68px]" />
         </div>
 
         <nav className="flex-1 space-y-0.5 px-3">
@@ -113,7 +90,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="px-3 pb-2">
             <Link
               href="/account#subscription"
-              className="flex items-center justify-between gap-2 rounded-xl border border-accent/25 bg-accent-soft/40 p-2.5 text-[12px] text-accent transition-all hover:bg-accent-soft hover:shadow-sm"
+              className="flex items-center justify-between gap-2 min-h-[80px] rounded-xl border border-accent/25 bg-accent-soft/40 p-2.5 text-[12px] text-accent transition-all hover:bg-accent-soft hover:shadow-sm"
               title="Unlock premium features"
             >
               <div className="flex items-center gap-1.5 min-w-0">
@@ -129,7 +106,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <ThemeToggle />
           <Link
             href="/account"
-            className="group flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors hover:bg-paper"
+            className="group flex items-center justify-between gap-2 min-h-[92px] rounded-lg px-2.5 py-2 transition-colors hover:bg-paper"
             title="Account options"
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -159,7 +136,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           email={user.email}
           avatarPath={user.avatarPath}
           plan={user.plan}
-          metrics={navMetrics}
         />
 
         <main className="min-w-0 flex-1">

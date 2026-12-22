@@ -13,28 +13,7 @@ import {
   IconHouse,
   IconSparkles,
   IconTag,
-  IconArrowDown,
-  IconArrowUp,
 } from "@/components/icons";
-import { formatMoney } from "@/lib/format";
-
-export interface TopNavbarMetrics {
-  ownedItems: number;
-  totalValueOwned: number;
-  purgatoryCount: number;
-  purgatoryValue: number;
-  declutteredCount: number;
-  lifetimeSalesEarnings: number;
-  currentQuarter: string;
-  currentQuarterNet: number;
-  currentQuarterAcquired: number;
-  currentQuarterOffloaded: number;
-  currency: string;
-  /** Money kept by skipping wishlist purchases. */
-  avoidedTotal: number;
-  /** Wishlist items whose cooldown has finished. */
-  wishlistReadyCount: number;
-}
 
 interface TopNavbarProps {
   possessiveName: string;
@@ -42,7 +21,6 @@ interface TopNavbarProps {
   email: string;
   avatarPath?: string | null;
   plan: string;
-  metrics: TopNavbarMetrics;
 }
 
 function resolveViewMeta(pathname: string, possessiveName: string) {
@@ -116,7 +94,6 @@ export function TopNavbar({
   email,
   avatarPath,
   plan,
-  metrics,
 }: TopNavbarProps) {
   const pathname = usePathname();
   const { title, icon, badgeClass } = resolveViewMeta(pathname, possessiveName);
@@ -143,126 +120,8 @@ export function TopNavbar({
           </h1>
         </div>
 
-        {/* Right: Metrics strip (desktop/tablet) + User PFP & username */}
+        {/* Right: theme, search and account (the sidebar carries these on desktop) */}
         <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-          {/* Compact metrics strip */}
-          <div className="hidden md:grid grid-cols-4 divide-x divide-line rounded-xl border border-line bg-card/80 px-1 py-1 text-center shadow-sm">
-            <Link
-              href="/items"
-              className="group px-2.5 py-0.5 block rounded-l-lg hover:bg-wash/70 transition-colors"
-              title="View all owned items"
-            >
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-muted group-hover:text-ink transition-colors">
-                Owned
-              </div>
-              <div className="mt-0.5 flex items-baseline justify-center gap-1.5 tabular leading-none">
-                <span className="text-sm font-bold text-ink group-hover:text-accent transition-colors">
-                  {metrics.ownedItems}
-                </span>
-                <span className="text-[10px] font-medium text-accent">
-                  {formatMoney(metrics.totalValueOwned, metrics.currency)}
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              href="/purgatory"
-              className="group px-2.5 py-0.5 block hover:bg-wash/70 transition-colors"
-              title="View items in purgatory"
-            >
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-muted group-hover:text-clay transition-colors">
-                Purgatory
-              </div>
-              <div className="mt-0.5 flex items-baseline justify-center gap-1.5 tabular leading-none">
-                <span className="text-sm font-bold text-clay">{metrics.purgatoryCount}</span>
-                <span className="text-[10px] text-muted">
-                  {metrics.purgatoryValue > 0
-                    ? formatMoney(metrics.purgatoryValue, metrics.currency)
-                    : "—"}
-                </span>
-              </div>
-            </Link>
-
-            <Link
-              href="/offloaded"
-              className="group px-2.5 py-0.5 block hover:bg-wash/70 transition-colors"
-              title="View offloaded items"
-            >
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-muted group-hover:text-ink transition-colors">
-                Offloaded
-              </div>
-              <div className="mt-0.5 flex items-baseline justify-center gap-1.5 tabular leading-none">
-                <span className="text-sm font-bold text-ink group-hover:text-accent transition-colors">
-                  {metrics.declutteredCount}
-                </span>
-                <span className="text-[10px] font-medium text-accent">
-                  {formatMoney(metrics.lifetimeSalesEarnings, metrics.currency)}
-                </span>
-              </div>
-            </Link>
-
-            <div className="px-2.5 py-0.5 block rounded-r-lg">
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-muted">
-                Net ({metrics.currentQuarter})
-              </div>
-              <div className="mt-0.5 flex items-baseline justify-center gap-1.5 tabular leading-none">
-                <Link
-                  href="/items?acquired=this_quarter"
-                  className={`rounded px-1 text-sm font-bold hover:bg-wash/80 transition-colors ${
-                    metrics.currentQuarterNet > 0
-                      ? "text-clay"
-                      : metrics.currentQuarterNet < 0
-                      ? "text-accent"
-                      : "text-ink"
-                  }`}
-                  title={`Filter inventory by acquired in ${metrics.currentQuarter}`}
-                >
-                  {metrics.currentQuarterNet > 0
-                    ? `+${metrics.currentQuarterNet}`
-                    : metrics.currentQuarterNet}
-                </Link>
-                <span className="inline-flex items-center gap-0.5 text-[10px]">
-                  <Link
-                    href="/items?acquired=this_quarter"
-                    className="inline-flex items-center gap-0.5 rounded px-0.5 text-clay hover:bg-clay-soft/60 hover:underline transition-colors"
-                    title={`View ${metrics.currentQuarterAcquired} acquired in ${metrics.currentQuarter}`}
-                  >
-                    <IconArrowUp aria-hidden="true" width={10} height={10} />
-                    {metrics.currentQuarterAcquired}
-                  </Link>
-                  <Link
-                    href="/offloaded?quarter=this_quarter"
-                    className="inline-flex items-center gap-0.5 rounded px-0.5 text-accent hover:bg-accent-soft/60 hover:underline transition-colors"
-                    title={`View ${metrics.currentQuarterOffloaded} offloaded in ${metrics.currentQuarter}`}
-                  >
-                    <IconArrowDown aria-hidden="true" width={10} height={10} />
-                    {metrics.currentQuarterOffloaded}
-                  </Link>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Impulse-cooldown loop: money kept + decisions waiting (wide screens) */}
-          <Link
-            href="/wishlist"
-            className="hidden xl:flex items-center gap-2 rounded-xl border border-line bg-card/80 px-3 py-1.5 shadow-sm transition-colors hover:bg-wash/70"
-            title="Money not spent by skipping wishlist purchases"
-          >
-            <IconHeart width={14} height={14} className="text-accent" />
-            <div className="text-left leading-none">
-              <div className="text-[9px] font-semibold uppercase tracking-wider text-muted">Not spent</div>
-              <div className="mt-0.5 text-sm font-bold tabular text-accent">
-                {formatMoney(metrics.avoidedTotal, metrics.currency)}
-              </div>
-            </div>
-            {metrics.wishlistReadyCount > 0 ? (
-              <span className="rounded-full bg-warn-soft px-1.5 py-0.5 text-[10px] font-bold text-warn">
-                {metrics.wishlistReadyCount} ready
-              </span>
-            ) : null}
-          </Link>
-
           <div className="flex items-center gap-1 lg:hidden">
             <ThemeToggle variant="icon" />
             <CommandPaletteIconButton />
@@ -293,52 +152,6 @@ export function TopNavbar({
         </div>
       </div>
 
-      {/* Compact mobile metrics row (< md) */}
-      <div className="md:hidden px-2 py-1.5">
-        <div className="grid grid-cols-4 divide-x divide-line text-center">
-          <Link href="/items" className="px-1 block">
-            <div className="text-[8px] font-semibold uppercase tracking-wider text-muted">Owned</div>
-            <div className="text-xs font-bold tabular text-ink leading-tight">
-              {metrics.ownedItems}{" "}
-              <span className="text-[9px] font-medium text-accent">
-                {formatMoney(metrics.totalValueOwned, metrics.currency)}
-              </span>
-            </div>
-          </Link>
-          <Link href="/purgatory" className="px-1 block">
-            <div className="text-[8px] font-semibold uppercase tracking-wider text-muted">Purgatory</div>
-            <div className="text-xs font-bold tabular text-clay leading-tight">
-              {metrics.purgatoryCount}
-            </div>
-          </Link>
-          <Link href="/offloaded" className="px-1 block">
-            <div className="text-[8px] font-semibold uppercase tracking-wider text-muted">Offloaded</div>
-            <div className="text-xs font-bold tabular text-ink leading-tight">
-              {metrics.declutteredCount}
-            </div>
-          </Link>
-          <div className="px-1 block">
-            <div className="text-[8px] font-semibold uppercase tracking-wider text-muted">
-              Net {metrics.currentQuarter}
-            </div>
-            <div className="text-xs font-bold tabular leading-tight flex items-center justify-center gap-1">
-              <Link href="/items?acquired=this_quarter" className="text-ink">
-                {metrics.currentQuarterNet > 0
-                  ? `+${metrics.currentQuarterNet}`
-                  : metrics.currentQuarterNet}
-              </Link>
-              <Link href="/items?acquired=this_quarter" className="inline-flex items-center gap-0.5 text-[9px] text-clay">
-                <IconArrowUp aria-hidden="true" width={10} height={10} />
-                {metrics.currentQuarterAcquired}
-              </Link>
-              <Link href="/offloaded?quarter=this_quarter" className="inline-flex items-center gap-0.5 text-[9px] text-accent">
-                <IconArrowDown aria-hidden="true" width={10} height={10} />
-                {metrics.currentQuarterOffloaded}
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
     </header>
   );
 }
