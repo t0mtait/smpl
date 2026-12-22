@@ -96,8 +96,8 @@ const config: Config = {
         "chart-ink": v("chart-ink"),
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "system-ui", "-apple-system", "sans-serif"],
-        display: ["var(--font-display)", "ui-serif", "Georgia", "serif"],
+        sans: ["var(--font-sans)", "ui-serif", "Georgia", "Cambria", "serif"],
+        display: ["var(--font-display)", "ui-serif", "Georgia", "Cambria", "serif"],
       },
       boxShadow: {
         card: "0 1px 2px rgb(var(--c-shadow) / 0.04), 0 1px 1px rgb(var(--c-shadow) / 0.03)",

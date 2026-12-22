@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatCategory, formatMoney } from "@/lib/format";
 import type { CategoryHierarchy } from "@/lib/stats";
+import { IconArrowLeft } from "@/components/icons";
 
 interface CategoryHierarchyChartProps {
   hierarchy: CategoryHierarchy;
@@ -362,7 +363,8 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
               onClick={handleResetDrill}
               className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 text-[11px] font-medium text-ink hover:border-accent hover:text-accent transition-colors shrink-0"
             >
-              ← All categories
+              <IconArrowLeft aria-hidden="true" />
+              All categories
             </button>
           )}
           {activeSubObj ? (
@@ -747,8 +749,9 @@ function CategoryBarsMobile({ hierarchy, currency }: CategoryHierarchyChartProps
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 text-xs text-muted">
           {cat ? (
-            <button type="button" className="font-medium text-accent" onClick={() => setSelected(null)}>
-              ← All categories
+            <button type="button" className="inline-flex items-center gap-1 font-medium text-accent" onClick={() => setSelected(null)}>
+              <IconArrowLeft aria-hidden="true" />
+              All categories
             </button>
           ) : (
             "Tap a category to drill in"

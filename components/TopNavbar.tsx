@@ -13,6 +13,8 @@ import {
   IconHouse,
   IconSparkles,
   IconTag,
+  IconArrowDown,
+  IconArrowUp,
 } from "@/components/icons";
 import { formatMoney } from "@/lib/format";
 
@@ -222,17 +224,19 @@ export function TopNavbar({
                 <span className="inline-flex items-center gap-0.5 text-[10px]">
                   <Link
                     href="/items?acquired=this_quarter"
-                    className="rounded px-0.5 text-clay hover:bg-clay-soft/60 hover:underline transition-colors"
+                    className="inline-flex items-center gap-0.5 rounded px-0.5 text-clay hover:bg-clay-soft/60 hover:underline transition-colors"
                     title={`View ${metrics.currentQuarterAcquired} acquired in ${metrics.currentQuarter}`}
                   >
-                    ↑{metrics.currentQuarterAcquired}
+                    <IconArrowUp aria-hidden="true" width={10} height={10} />
+                    {metrics.currentQuarterAcquired}
                   </Link>
                   <Link
                     href="/offloaded?quarter=this_quarter"
-                    className="rounded px-0.5 text-accent hover:bg-accent-soft/60 hover:underline transition-colors"
+                    className="inline-flex items-center gap-0.5 rounded px-0.5 text-accent hover:bg-accent-soft/60 hover:underline transition-colors"
                     title={`View ${metrics.currentQuarterOffloaded} offloaded in ${metrics.currentQuarter}`}
                   >
-                    ↓{metrics.currentQuarterOffloaded}
+                    <IconArrowDown aria-hidden="true" width={10} height={10} />
+                    {metrics.currentQuarterOffloaded}
                   </Link>
                 </span>
               </div>
@@ -323,11 +327,13 @@ export function TopNavbar({
                   ? `+${metrics.currentQuarterNet}`
                   : metrics.currentQuarterNet}
               </Link>
-              <Link href="/items?acquired=this_quarter" className="text-[9px] text-clay">
-                ↑{metrics.currentQuarterAcquired}
+              <Link href="/items?acquired=this_quarter" className="inline-flex items-center gap-0.5 text-[9px] text-clay">
+                <IconArrowUp aria-hidden="true" width={10} height={10} />
+                {metrics.currentQuarterAcquired}
               </Link>
-              <Link href="/offloaded?quarter=this_quarter" className="text-[9px] text-accent">
-                ↓{metrics.currentQuarterOffloaded}
+              <Link href="/offloaded?quarter=this_quarter" className="inline-flex items-center gap-0.5 text-[9px] text-accent">
+                <IconArrowDown aria-hidden="true" width={10} height={10} />
+                {metrics.currentQuarterOffloaded}
               </Link>
             </div>
           </div>

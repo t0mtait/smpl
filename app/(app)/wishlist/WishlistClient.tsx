@@ -20,7 +20,7 @@ import { SortableTh } from "@/components/table/SortableTh";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { useUserCategories } from "@/components/useUserCategories";
-import { IconCheck, IconExternalLink, IconHeart, IconPlus, IconSearch, IconTag, IconTrash } from "@/components/icons";
+import { IconArrowRight, IconCheck, IconExternalLink, IconHeart, IconPlus, IconSearch, IconTag, IconTrash } from "@/components/icons";
 import WishlistAvoidedModal from "./WishlistAvoidedModal";
 import WishlistBookmarklet from "./WishlistBookmarklet";
 import WishlistConvertModal from "./WishlistConvertModal";
@@ -631,7 +631,7 @@ export default function WishlistClient({
             <IconCheck width={18} height={18} />
             <span><strong>{convertedNotice.name}</strong> was moved to your inventory!</span>
           </div>
-          <Link href={`/items/${convertedNotice.id}`} className="font-semibold underline hover:text-accent-solid">View item &rarr;</Link>
+          <Link href={`/items/${convertedNotice.id}`} className="inline-flex items-center gap-1 font-semibold underline hover:text-accent-solid">View item <IconArrowRight aria-hidden="true" /></Link>
         </div>
       )}
 

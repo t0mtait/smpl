@@ -13,7 +13,7 @@ import { useUserCategories, type UserCategoryGroup } from "@/components/useUserC
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ItemPhoto } from "@/components/ui";
 import { useUndoToast } from "@/components/UndoToast";
-import { IconCopy, IconFlame, IconTrash, IconUndo, IconX } from "@/components/icons";
+import { IconArrowRight, IconCopy, IconFlame, IconTrash, IconUndo, IconX } from "@/components/icons";
 
 type Usage = "daily" | "monthly" | "rare" | "seasonal";
 
@@ -338,9 +338,10 @@ export function ItemEditorDrawer({
             </h2>
             <Link
               href={`/items/${item.id}?returnTo=${encodeURIComponent(returnTo)}`}
-              className="text-xs text-muted underline transition-colors hover:text-accent"
+              className="inline-flex items-center gap-1 text-xs text-muted underline transition-colors hover:text-accent"
             >
-              View full item page &rarr;
+              View full item page
+              <IconArrowRight aria-hidden="true" />
             </Link>
           </div>
           <button

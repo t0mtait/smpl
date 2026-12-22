@@ -12,6 +12,8 @@ import {
   IconSearch,
   IconSparkles,
   IconTag,
+  IconArrowDown,
+  IconArrowUp,
 } from "@/components/icons";
 import { formatCategory, formatMoney } from "@/lib/format";
 
@@ -361,8 +363,8 @@ export function CommandPalette() {
         <div className="flex items-center justify-between border-t border-line/60 bg-paper/60 px-4 py-2 text-[11px] text-muted">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-line bg-wash px-1 text-[9px]">↑</kbd>
-              <kbd className="rounded border border-line bg-wash px-1 text-[9px]">↓</kbd>
+              <kbd className="rounded border border-line bg-wash px-1 text-[9px]"><IconArrowUp width={9} height={9} aria-hidden="true" /></kbd>
+              <kbd className="rounded border border-line bg-wash px-1 text-[9px]"><IconArrowDown width={9} height={9} aria-hidden="true" /></kbd>
               <span>navigate</span>
             </span>
             <span className="inline-flex items-center gap-1">

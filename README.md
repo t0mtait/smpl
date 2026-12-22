@@ -42,7 +42,7 @@ Built with **Next.js 15 (App Router)** and **Node 22's native `node:sqlite`**, i
 - **Framework:** [Next.js 15](https://nextjs.org/) (App Router, Server Actions, API routes)
 - **Runtime & Database:** [Node.js 22](https://nodejs.org/) with built-in `node:sqlite` (zero database servers or native C++ modules)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/) with a bespoke, accessible Warm Paper design system (WCAG AA certified)
-- **Typography:** Self-hosted *Inter* & *Fraunces* via `next/font/local` (fully offline, zero external font CDNs)
+- **Typography:** Self-hosted *Lora* via `next/font/local` (fully offline, zero external font CDNs)
 - **Testing:** Native Node test runner with 200+ unit and integration test assertions
 
 ---
