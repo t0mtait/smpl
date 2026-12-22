@@ -3,7 +3,7 @@ import { createItem } from "./items.ts";
 import { scheduleAutoBackup } from "../backup.ts";
 import { today } from "../dates.ts";
 import { normalizeCategory } from "../format.ts";
-import type { AvoidedWishlistItem, DueWishlistReminder, Item, WishlistInput, WishlistItem } from "./types.ts";
+import type { AvoidedWishlistItem, Item, WishlistInput, WishlistItem } from "./types.ts";
 
 /* ---------------------------------------------------------------- wishlist */
 
@@ -280,60 +280,4 @@ export function convertWishlistItemToInventory(
     deleteWishlistItem(ownerId, id);
     return newItem;
   });
-}
-
-/* ----------------------------------------------------- cooldown reminders */
-
-/**
- * Wishlist items whose cooldown timer has finished and that have not yet been
- * reminded, for users with email reminders enabled.
- */
-export function listDueWishlistReminders(userId?: number): DueWishlistReminder[] {
-  const d = getDb();
-  const sql = `
-    SELECT
-      w.id AS itemId,
-      u.id AS userId,
-      u.email AS email,
-      u.name AS userName,
-      u.currency AS currency,
-      w.name AS itemName,
-      w.price AS price,
-      w.cooldown_days AS cooldownDays
-    FROM wishlist_items w
-    JOIN users u ON u.id = w.owner_id
-    WHERE w.cooldown_reminded_at IS NULL
-      AND u.email_reminders = 1
-      AND u.is_bootstrap = 0
-      AND (julianday('now') - julianday(w.created_at)) >= w.cooldown_days
-      ${userId !== undefined ? "AND u.id = ?" : ""}
-    ORDER BY w.created_at ASC
-    LIMIT 200
-  `;
-  const rows = (userId !== undefined ? d.prepare(sql).all(userId) : d.prepare(sql).all()) as Array<{
-    itemId: number;
-    userId: number;
-    email: string;
-    userName: string;
-    currency: string;
-    itemName: string;
-    price: number | null;
-    cooldownDays: number;
-  }>;
-  return rows.map((r) => ({
-    itemId: Number(r.itemId),
-    userId: Number(r.userId),
-    email: String(r.email),
-    userName: String(r.userName ?? ""),
-    currency: String(r.currency || "USD"),
-    itemName: String(r.itemName),
-    price: r.price === null || r.price === undefined ? null : Number(r.price),
-    cooldownDays: Number(r.cooldownDays) || 30,
-  }));
-}
-
-export function markWishlistReminded(itemId: number): void {
-  getDb()
-    .prepare("UPDATE wishlist_items SET cooldown_reminded_at = datetime('now') WHERE id = ?")
-    .run(itemId);
 }

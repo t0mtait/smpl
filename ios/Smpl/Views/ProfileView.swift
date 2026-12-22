@@ -10,7 +10,6 @@ struct ProfileView: View {
     @State private var name = ""
     @State private var email = ""
     @State private var currency = "USD"
-    @State private var reminders = true
     @State private var currentPassword = ""
     @State private var newPassword = ""
     @State private var error: String?
@@ -87,9 +86,6 @@ struct ProfileView: View {
                             .background(Theme.wash)
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
-                        Toggle("Email me when a cooldown ends", isOn: $reminders)
-                            .font(Theme.sans(14))
-                            .tint(Theme.accent)
                         SmplPrimaryButton(
                             title: saving ? "Saving…" : "Save profile",
                             busy: saving,
@@ -217,7 +213,6 @@ struct ProfileView: View {
             name = profile.user.name
             email = profile.user.email
             currency = profile.user.currency
-            reminders = profile.user.emailReminders
             error = nil
         } catch APIClientError.notSignedIn {
             session.handleUnauthorized()
@@ -238,7 +233,6 @@ struct ProfileView: View {
                 name: name.trimmingCharacters(in: .whitespacesAndNewlines),
                 email: email.trimmingCharacters(in: .whitespacesAndNewlines),
                 currency: currency,
-                emailReminders: reminders,
                 currentPassword: needsPassword ? currentPassword : nil
             )
             session.replaceUser(updated)

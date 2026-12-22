@@ -97,7 +97,6 @@ final class APIClient {
         name: String? = nil,
         email: String? = nil,
         currency: String? = nil,
-        emailReminders: Bool? = nil,
         currentPassword: String? = nil,
         newPassword: String? = nil
     ) async throws -> User {
@@ -105,7 +104,6 @@ final class APIClient {
         if let name { body["name"] = name }
         if let email { body["email"] = email }
         if let currency { body["currency"] = currency }
-        if let emailReminders { body["emailReminders"] = emailReminders }
         if let currentPassword, !currentPassword.isEmpty { body["currentPassword"] = currentPassword }
         if let newPassword, !newPassword.isEmpty { body["newPassword"] = newPassword }
         let response: AuthResponse = try await send(path: "/api/user/profile", method: "PATCH", body: body)

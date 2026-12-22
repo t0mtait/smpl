@@ -9,9 +9,6 @@ import {
   createWishlistItem,
   recordAvoidedWishlistItem,
   getAvoidedTotals,
-  listDueWishlistReminders,
-  markWishlistReminded,
-  updateUserProfile,
   trackEvent,
   getAnalyticsSummary,
 } from "../lib/db.ts";
@@ -171,22 +168,7 @@ async function run() {
   eq("avoided count incremented", avoidedTotals.count, 1);
   eq("avoided total matches", avoidedTotals.total, 199);
 
-  // 6. Cooldown reminders
-  const dueWish = createWishlistItem(user.id, { name: "Espresso Machine", price: 320, cooldownDays: 7 });
-  d.prepare("UPDATE wishlist_items SET created_at = datetime('now', '-10 days') WHERE id = ?").run(dueWish.id);
-  const dueList = listDueWishlistReminders(user.id);
-  eq("due wishlist reminder found", dueList.length, 1);
-  eq("due wishlist item name matches", dueList[0]?.itemName, "Espresso Machine");
-
-  markWishlistReminded(dueWish.id);
-  eq("marked reminded clears from due list", listDueWishlistReminders(user.id).length, 0);
-
-  const dueWish2 = createWishlistItem(user.id, { name: "Camera Lens", price: 450, cooldownDays: 5 });
-  d.prepare("UPDATE wishlist_items SET created_at = datetime('now', '-6 days') WHERE id = ?").run(dueWish2.id);
-  updateUserProfile(user.id, { emailReminders: false });
-  eq("opt-out disables reminders", listDueWishlistReminders(user.id).length, 0);
-
-  // 7. Lightweight analytics
+  // 6. Lightweight analytics
   trackEvent("landing_view", { anonId: "anon-1" });
   trackEvent("guest_cooldown_add", { anonId: "anon-1" });
   trackEvent("signup", { userId: user.id });

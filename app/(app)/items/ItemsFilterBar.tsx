@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import Link from "next/link";
 import { formatCategory } from "@/lib/format";
 import { currentQuarter } from "@/lib/dates";
-import { IconExport, IconPlus } from "@/components/icons";
+import { IconPlus } from "@/components/icons";
 import { SearchField } from "@/components/SearchField";
 
 export type ItemsFilterBarProps = {
@@ -22,14 +22,13 @@ export type ItemsFilterBarProps = {
   onAcquiredChange: (value: string) => void;
   categories: string[];
   subcategories: string[];
-  onImport: () => void;
   /** Item names for the search placeholder. */
   names: string[];
 };
 
 /**
  * The Inventory toolbar: search, usage / category / acquired filters and
- * the Add & Import buttons. Presentational only — every piece of state and
+ * the Add button. Presentational only — every piece of state and
  * every action lives in ItemsClient.
  */
 export function ItemsFilterBar({
@@ -46,7 +45,6 @@ export function ItemsFilterBar({
   onAcquiredChange,
   categories,
   subcategories,
-  onImport,
   names,
 }: ItemsFilterBarProps) {
   return (
@@ -62,7 +60,7 @@ export function ItemsFilterBar({
               <select
                 id="status"
                 aria-label="Usage"
-                className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
+                className="input text-xs sm:text-sm h-10 px-2 py-1.5"
                 value={status}
                 onChange={(e) => onStatusChange(e.target.value)}
               >
@@ -76,7 +74,7 @@ export function ItemsFilterBar({
               <select
                 id="category"
                 aria-label="Category"
-                className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
+                className="input text-xs sm:text-sm h-10 px-2 py-1.5"
                 value={category}
                 onChange={(e) => onCategoryChange(e.target.value)}
               >
@@ -93,7 +91,7 @@ export function ItemsFilterBar({
                 <select
                   id="subcategory"
                   aria-label="Subcategory"
-                  className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
+                  className="input text-xs sm:text-sm h-10 px-2 py-1.5"
                   value={subcategory}
                   onChange={(e) => onSubcategoryChange(e.target.value)}
                 >
@@ -110,7 +108,7 @@ export function ItemsFilterBar({
               <select
                 id="acquired-filter"
                 aria-label="Acquired"
-                className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
+                className="input text-xs sm:text-sm h-10 px-2 py-1.5"
                 value={acquired}
                 onChange={(e) => onAcquiredChange(e.target.value)}
               >
@@ -120,22 +118,10 @@ export function ItemsFilterBar({
             </div>
           </div>
 
-          {/* Add item & Import */}
-          <div className="flex items-center gap-2 sm:ml-auto">
-            <button
-              type="button"
-              onClick={onImport}
-              className="btn-secondary"
-              title="Import from CSV, Excel, or Notion"
-            >
-              <IconExport width={16} height={16} className="rotate-180" />
-              Import
-            </button>
-            <Link href="/items/new" className="btn-primary">
-              <IconPlus width={16} height={16} />
-              Add
-            </Link>
-          </div>
+          <Link href="/items/new" className="btn-primary self-start sm:ml-auto sm:self-auto">
+            <IconPlus width={16} height={16} />
+            Add
+          </Link>
         </div>
       </header>
 

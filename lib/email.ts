@@ -1,5 +1,3 @@
-import { formatMoney } from "@/lib/format";
-import type { DueWishlistReminder } from "@/lib/db";
 
 export interface EmailSendResult {
   ok: boolean;
@@ -152,59 +150,6 @@ function providerLabel(provider: string): string {
   if (provider === "google") return "Google";
   if (provider === "apple") return "Apple";
   return provider;
-}
-
-/**
- * Cooldown-end reminder.
- */
-export async function sendCooldownReminderEmail(
-  reminder: DueWishlistReminder,
-  appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://gosmpl.app"
-): Promise<EmailSendResult> {
-  const days = reminder.cooldownDays;
-  const priceText = reminder.price !== null ? ` (${formatMoney(reminder.price, reminder.currency)})` : "";
-  const subject = `${days} days passed — still want ${reminder.itemName}?`;
-  const wishlistUrl = `${appUrl.replace(/\/$/, "")}/wishlist`;
-
-  const text = [
-    `Hi${reminder.userName ? ` ${reminder.userName}` : ""},`,
-    "",
-    `Your ${days}-day cooldown for "${reminder.itemName}"${priceText} just ended.`,
-    "",
-    "Still want it? Buy it on purpose and move it to your inventory.",
-    reminder.price !== null
-      ? `Not anymore? Skip it and add ${formatMoney(reminder.price, reminder.currency)} to your money-not-spent total.`
-      : "Not anymore? Skip it and clear it from your list.",
-    "",
-    `Review your wishlist: ${wishlistUrl}`,
-    "",
-    "— smpl.",
-  ].join("\n");
-
-  const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; color: #1c1917; line-height: 1.6;">
-      <p style="font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #78716c; margin-bottom: 8px;">smpl. cooldown complete</p>
-      <h2 style="font-size: 22px; margin: 0 0 12px;">${days} days passed — still want ${escapeHtml(reminder.itemName)}?</h2>
-      <p style="margin: 0 0 16px; color: #44403c;">
-        You put <strong>${escapeHtml(reminder.itemName)}</strong>${escapeHtml(priceText)} on a ${days}-day cooldown timer.
-        The wait is over.
-      </p>
-      <p style="margin: 0 0 20px; color: #44403c;">
-        If you still want it, buy it on purpose. If the urge faded, skip it and keep the cash in your pocket.
-      </p>
-      <a href="${escapeHtml(wishlistUrl)}" style="display: inline-block; background: #1c1917; color: #fafaf9; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 14px;">
-        Decide on my wishlist →
-      </a>
-    </div>
-  `.trim();
-
-  return sendEmail({
-    to: reminder.email,
-    subject,
-    text,
-    html,
-    meta: { itemId: reminder.itemId },
-  });
 }
 
 function escapeHtml(str: string): string {

@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { getUserById, listUserCategories, updateUserSubscription } from "@/lib/db";
 import { isStripeConfigured, parseStripeSubscriptionState, stripe } from "@/lib/stripe";
 import { autoPhotoConfig } from "@/lib/auto-photo";
+import { buildShareSnapshot } from "@/lib/share";
 import AccountClient from "./AccountClient";
 
 export const dynamic = "force-dynamic";
@@ -51,8 +52,20 @@ export default async function AccountPage({
 
   const initialCategories = listUserCategories(freshUser.id);
 
+  const snapshot = buildShareSnapshot(freshUser.id);
+  const shareStats = {
+    ownedCount: snapshot.itemsOwned,
+    totalOffloaded: snapshot.itemsOffloaded,
+    totalRecovered: snapshot.lifetimeRecovered,
+    soldCount: snapshot.itemsSold,
+    donatedCount: snapshot.itemsDonated,
+    userName: freshUser.name?.trim() || freshUser.email.split("@")[0],
+    currency: snapshot.currency,
+  };
+
   return (
     <AccountClient
+      shareStats={shareStats}
       initialUser={freshUser}
       initialCategories={initialCategories}
       stripeEnabled={isStripeConfigured()}

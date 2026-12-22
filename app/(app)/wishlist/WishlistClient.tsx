@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PAGE_SIZE, Pagination } from "@/components/ui";
 import type { WishlistItem } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { formatShareMoney } from "@/lib/share-types";
 import { useUndoToast } from "@/components/UndoToast";
-import { PageSizePagination, usePageSize } from "@/components/table/PageSizePagination";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { useUserCategories } from "@/components/useUserCategories";
@@ -55,7 +55,6 @@ export default function WishlistClient({
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [subcategoryFilter, setSubcategoryFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = usePageSize();
   const [sort, setSort] = useState<{ key: WishlistSortKey; direction: SortDirection }>({ key: "waiting", direction: "desc" });
 
   const {
@@ -136,8 +135,8 @@ export default function WishlistClient({
     setPage(1);
   }, [query, priorityFilter, categoryFilter, subcategoryFilter]);
 
-  const safePage = Math.min(page, Math.max(1, Math.ceil(filteredItems.length / pageSize)));
-  const paginatedItems = useMemo(() => filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize), [filteredItems, safePage, pageSize]);
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE)));
+  const paginatedItems = useMemo(() => filteredItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE), [filteredItems, safePage]);
   const pageIds = useMemo(() => paginatedItems.map((i) => i.id), [paginatedItems]);
   const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear } = useBulkSelection(pageIds);
 
@@ -334,7 +333,7 @@ export default function WishlistClient({
             onConvert={openConvert}
           />
 
-          <PageSizePagination currentPage={safePage} totalItems={filteredItems.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} />
+          <Pagination currentPage={safePage} totalItems={filteredItems.length} onPageChange={setPage} />
         </div>
       )}
 

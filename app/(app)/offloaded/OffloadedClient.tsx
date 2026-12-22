@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PAGE_SIZE, Pagination } from "@/components/ui";
 import { useRouter } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { quarterToOrder } from "@/lib/dates";
@@ -8,13 +9,11 @@ import { CATEGORIES, formatCategory } from "@/lib/format";
 import { BulkActionBar } from "@/components/BulkActionBar";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
-import { ShareWinModal } from "@/components/ShareWinModal";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { useUserCategories } from "@/components/useUserCategories";
 import { IconBox, IconTag, IconTrash, IconUndo } from "@/components/icons";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { BulkCategoryModal } from "@/components/table/BulkCategoryModal";
-import { PageSizePagination, usePageSize } from "@/components/table/PageSizePagination";
 import { useCellEditing } from "@/components/table/useCellEditing";
 import { OffloadedFilterBar } from "./OffloadedFilterBar";
 import { OffloadedMobileList } from "./OffloadedMobileList";
@@ -26,14 +25,12 @@ export default function OffloadedClient({
   disposalDates = {},
   currentQuarterLabel = "",
   initialQuarterFilter = "all",
-  ownedCount = 0,
 }: {
   initialItems: Item[];
   saleAmounts: Record<number, number>;
   disposalDates?: Record<number, string>;
   currentQuarterLabel?: string;
   initialQuarterFilter?: "all" | "this_quarter";
-  ownedCount?: number;
 }) {
   const router = useRouter();
   const [items, setItems] = useState<Item[]>(initialItems);
@@ -42,11 +39,9 @@ export default function OffloadedClient({
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [quarterFilter, setQuarterFilter] = useState<"all" | "this_quarter">(initialQuarterFilter);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = usePageSize();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [deletingItem, setDeletingItem] = useState<Item | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [showShareModal, setShowShareModal] = useState(false);
   const [drawerItem, setDrawerItem] = useState<Item | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkError, setBulkError] = useState<string | null>(null);
@@ -146,9 +141,9 @@ export default function OffloadedClient({
     });
   }, [filtered, sort, saleAmounts, disposalDates]);
 
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paginated = useMemo(() => sorted.slice((safePage - 1) * pageSize, safePage * pageSize), [sorted, safePage, pageSize]);
+  const paginated = useMemo(() => sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE), [sorted, safePage]);
   const pageIds = useMemo(() => paginated.map((i) => i.id), [paginated]);
   const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear, removeId } = useBulkSelection(pageIds);
 
@@ -228,9 +223,6 @@ export default function OffloadedClient({
     }
   };
 
-  const soldItems = useMemo(() => items.filter((i) => i.status === "sold" && (saleAmounts[i.id] ?? 0) > 0), [items, saleAmounts]);
-  const soldTotal = useMemo(() => soldItems.reduce((sum, i) => sum + (saleAmounts[i.id] ?? 0), 0), [soldItems, saleAmounts]);
-
   return (
     <div className="space-y-5">
       <OffloadedFilterBar
@@ -245,7 +237,6 @@ export default function OffloadedClient({
         quarterFilter={quarterFilter}
         onQuarterChange={setQuarterFilter}
         currentQuarterLabel={currentQuarterLabel}
-        onShare={() => setShowShareModal(true)}
         names={items.map((i) => i.name)}
       />
 
@@ -308,7 +299,7 @@ export default function OffloadedClient({
             onDelete={setDeletingItem}
           />
 
-          <PageSizePagination currentPage={safePage} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} />
+          <Pagination currentPage={safePage} totalItems={filtered.length} onPageChange={setPage} />
         </div>
       )}
 
@@ -337,19 +328,6 @@ export default function OffloadedClient({
         busy={deleteBusy}
         onConfirm={() => { if (deletingItem) deleteItemPermanently(deletingItem); }}
         onCancel={() => setDeletingItem(null)}
-      />
-
-      <ShareWinModal
-        isOpen={showShareModal}
-        onClose={() => setShowShareModal(false)}
-        stats={{
-          ownedCount,
-          totalOffloaded: items.length,
-          totalRecovered: soldTotal,
-          soldCount: soldItems.length,
-          donatedCount: items.filter((i) => i.status === "donated").length,
-          disposedCount: items.filter((i) => i.status === "disposed").length,
-        }}
       />
 
       {bulkError && <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">{bulkError}</div>}

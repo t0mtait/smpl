@@ -295,10 +295,13 @@ export function QualityIcon({ quality }: { quality?: string | null }) {
    Pagination component — 10 items per page with page numbers & arrows
    ------------------------------------------------------------------ */
 
+/** Rows on one page of every table: what fits on screen at once. */
+export const PAGE_SIZE = 10;
+
 export function Pagination({
   currentPage,
   totalItems,
-  pageSize = 10,
+  pageSize = PAGE_SIZE,
   onPageChange,
   className = "",
 }: {

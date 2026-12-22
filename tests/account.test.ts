@@ -1,6 +1,6 @@
 /**
  * Account privacy: password reset tokens, account deletion isolation,
- * export rules, and the daily reminder schedule.
+ * export rules, and billing.
  *
  * Runs against the throwaway database from scripts/run-tests.mjs.
  */
@@ -14,7 +14,6 @@ import {
   planPasswordReset,
   settleBillingBeforeDelete,
 } from "../lib/account-privacy.ts";
-import { msUntilNextReminder, reminderCronConfig, runReminderCall } from "../lib/reminder-cron.ts";
 
 let passed = 0;
 let failed = 0;
@@ -152,29 +151,6 @@ const future = new Date(Date.now() + 86400000).toISOString();
   check("missing account delete is a no-op", db.deleteUserAccount(alice.id) === null);
 }
 
-/* ------------------------------------------------- reminder selection */
-
-{
-  const optedIn = db.createUser("remind-on@example.com", "On", hashPassword("remind-on-pass"));
-  const optedOut = db.createUser("remind-off@example.com", "Off", hashPassword("remind-off-pass"));
-  const dueIn = db.createWishlistItem(optedIn.id, { name: "Due lamp", price: 30, cooldownDays: 7 });
-  const dueOut = db.createWishlistItem(optedOut.id, { name: "Due chair", price: 50, cooldownDays: 7 });
-  d.prepare("UPDATE wishlist_items SET created_at = datetime('now', '-10 days') WHERE id IN (?, ?)").run(
-    dueIn.id,
-    dueOut.id
-  );
-  db.updateUserProfile(optedOut.id, { emailReminders: false });
-  const due = db.listDueWishlistReminders();
-  check(
-    "cron list includes the account that wants email",
-    due.some((r) => r.itemId === dueIn.id)
-  );
-  check(
-    "cron list skips the account that turned email off",
-    !due.some((r) => r.itemId === dueOut.id)
-  );
-}
-
 /* ---------------------------------------------------------- export rules */
 
 {
@@ -225,59 +201,7 @@ async function billingChecks(): Promise<void> {
   eq("a failed cancel blocks deletion", failedBill.ok, false);
 }
 
-/* --------------------------------------------------------- reminder cron */
-
-{
-  eq("no secret means no in-process call", reminderCronConfig({}).enabled, false);
-  const daily = reminderCronConfig({ CRON_SECRET: "secret" });
-  eq("secret arms the daily call", daily.enabled, true);
-  eq("default hour is 08 UTC", daily.hourUtc, 8);
-  eq("hour override is kept", reminderCronConfig({ CRON_SECRET: "secret", REMINDER_CRON_HOUR_UTC: "14" }).hourUtc, 14);
-  eq("bad hour falls back to 08", reminderCronConfig({ CRON_SECRET: "secret", REMINDER_CRON_HOUR_UTC: "99" }).hourUtc, 8);
-  eq("external cron can disable the process", reminderCronConfig({ CRON_SECRET: "secret", REMINDER_CRON_DISABLED: "1" }).enabled, false);
-  eq(
-    "production build does not arm the timer",
-    reminderCronConfig({ CRON_SECRET: "secret", NEXT_PHASE: "phase-production-build" }).enabled,
-    false
-  );
-  eq(
-    "wait until 08:15 UTC",
-    msUntilNextReminder(8, new Date("2026-12-19T07:00:00.000Z")),
-    75 * 60 * 1000
-  );
-  eq(
-    "an exact 08:15 waits a full day",
-    msUntilNextReminder(8, new Date("2026-12-19T08:15:00.000Z")),
-    24 * 60 * 60 * 1000
-  );
-}
-
-/* ------------------------------------------------------ the call's logging */
-async function reminderCallChecks() {
-  const secret = "s3cret-value";
-  const run = async (fetchImpl: Parameters<typeof runReminderCall>[2]) => {
-    const lines: string[] = [];
-    const push = (line: unknown) => void lines.push(String(line));
-    await runReminderCall("http://127.0.0.1:3000/x", secret, fetchImpl, { log: push, warn: push });
-    return lines.join("\n");
-  };
-  const reply = (status: number, json: () => Promise<unknown>) => async () => ({ ok: status < 300, status, json });
-
-  const ok = await run(reply(200, async () => ({ due: 2, sent: 1, skipped: 0, errors: ["a@b.com bounced"] })));
-  eq("a 200 logs only the counts", ok, "[reminders] due=2 sent=1 skipped=0 errors=1");
-  const bad = await run(reply(500, async () => ({})));
-  eq("a 500 logs the status", bad, "[reminders] daily cooldown call returned 500");
-  const rejected = await run(async () => {
-    throw new Error(`connect failed for Bearer ${secret}`);
-  });
-  eq("a rejected fetch is logged without the secret", rejected.includes(secret), false);
-  eq("and still says it failed", rejected.includes("daily cooldown call failed"), true);
-  const garbled = await run(reply(200, async () => JSON.parse("<html>")));
-  eq("a non-JSON body does not throw", garbled.includes("unreadable"), true);
-}
-
 billingChecks()
-  .then(reminderCallChecks)
   .then(() => {
     console.log(`\nAccount tests: ${passed} passed, ${failed} failed.`);
     if (failed > 0) process.exit(1);

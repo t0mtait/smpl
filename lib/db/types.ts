@@ -65,7 +65,6 @@ export interface User {
   name: string;
   avatarPath?: string | null;
   currency: string;
-  emailReminders: boolean;
   autoPhotos: boolean;
   /** Public share token. Absent until the owner shares for the first time. */
   shareToken?: string | null;
@@ -141,17 +140,6 @@ export interface UserCategoryRow {
   category: string;
   subcategory: string;
   createdAt: string;
-}
-
-export interface DueWishlistReminder {
-  itemId: number;
-  userId: number;
-  email: string;
-  userName: string;
-  currency: string;
-  itemName: string;
-  price: number | null;
-  cooldownDays: number;
 }
 
 export interface AnalyticsSummary {

@@ -25,7 +25,7 @@ Included:
 - Prices show the currency symbol only, such as `$45`
 - Wishlist with cooldown progress, add, skip, and buy
 - Purgatory with the 30-day countdown, keep, and let go
-- Profile with stats, name/email/currency/reminder settings, and appearance (including dark mode)
+- Profile with stats, name/email/currency settings, and appearance (including dark mode)
 
 Tab order is Wishlist, Inventory, Purgatory, Profile.
 

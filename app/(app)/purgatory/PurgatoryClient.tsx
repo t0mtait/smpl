@@ -1,6 +1,7 @@
 "use client";
 
 import { useUndoToast } from "@/components/UndoToast";
+import { PAGE_SIZE, Pagination } from "@/components/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,7 +13,6 @@ import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { IconBox } from "@/components/icons";
 import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
-import { PageSizePagination, usePageSize } from "@/components/table/PageSizePagination";
 import OffloadModal from "./OffloadModal";
 import { useCellEditing } from "@/components/table/useCellEditing";
 import PurgatoryMobileList from "./PurgatoryMobileList";
@@ -42,7 +42,6 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   const [query, setQuery] = useState(initialQuery);
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [page, setPage] = useState(initialPage);
-  const [pageSize, setPageSize] = usePageSize();
   const [sort, setSort] = useState<{ key: PurgatorySortKey; direction: SortDirection }>({ key: initialSortKey, direction: initialSortDir });
   const [offloadingItem, setOffloadingItem] = useState<Item | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -99,11 +98,11 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
     });
   }, [filteredItems, sort]);
 
-  const totalPages = Math.max(1, Math.ceil(sortedItems.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(sortedItems.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const paginatedItems = useMemo(
-    () => sortedItems.slice((safePage - 1) * pageSize, safePage * pageSize),
-    [sortedItems, safePage, pageSize]
+    () => sortedItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [sortedItems, safePage]
   );
 
   const pageIds = useMemo(() => paginatedItems.map((i) => i.id), [paginatedItems]);
@@ -255,7 +254,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
             </label>
             <select
               id="purgatory-cat"
-              className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2"
+              className="input text-xs sm:text-sm h-10 px-2 py-1.5"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
             >
@@ -325,12 +324,10 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
             onOffload={setOffloadingItem}
             onDelete={setDeletingItem}
           />
-          <PageSizePagination
+          <Pagination
             currentPage={safePage}
             totalItems={sortedItems.length}
-            pageSize={pageSize}
             onPageChange={setPage}
-            onPageSizeChange={setPageSize}
           />
         </div>
       )}

@@ -27,7 +27,6 @@ interface ProfileSectionProps {
   profileBusy: boolean;
   avatarBusy: boolean;
   onSave: (payload: ProfilePayload) => Promise<ProfileResult>;
-  onToggleReminders: (emailReminders: boolean) => Promise<ProfileResult>;
   autoPhotosAvailable: boolean;
   onToggleAutoPhotos: (autoPhotos: boolean) => Promise<ProfileResult>;
   onUploadAvatar: (file: File) => Promise<ProfileResult>;
@@ -44,7 +43,6 @@ export default function ProfileSection({
   profileBusy,
   avatarBusy,
   onSave,
-  onToggleReminders,
   autoPhotosAvailable,
   onToggleAutoPhotos,
   onUploadAvatar,
@@ -65,32 +63,6 @@ export default function ProfileSection({
   const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false);
   const [profileMsg, setProfileMsg] = useState<Message | null>(null);
   const [avatarMsg, setAvatarMsg] = useState<Message | null>(null);
-  const [reminders, setReminders] = useState(user.emailReminders);
-  const [reminderBusy, setReminderBusy] = useState(false);
-
-  useEffect(() => {
-    setReminders(user.emailReminders);
-  }, [user.emailReminders]);
-
-  const handleToggleReminders = async (next: boolean) => {
-    setReminders(next);
-    setReminderBusy(true);
-    setProfileMsg(null);
-    const result = await onToggleReminders(next);
-    setReminderBusy(false);
-    if (result.ok) {
-      setProfileMsg({
-        type: "success",
-        text: next
-          ? "We'll email you when a cooldown ends."
-          : "Cooldown emails are off.",
-      });
-    } else {
-      setReminders(!next);
-      setProfileMsg({ type: "error", text: result.error });
-    }
-  };
-
   const [autoPhotos, setAutoPhotos] = useState(user.autoPhotos);
   const [autoPhotosBusy, setAutoPhotosBusy] = useState(false);
 
@@ -350,22 +322,6 @@ export default function ProfileSection({
               {profileMsg.text}
             </div>
           )}
-
-          <label className="flex items-start gap-2.5 pt-1 text-xs text-ink">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={reminders}
-              disabled={reminderBusy}
-              onChange={(e) => void handleToggleReminders(e.target.checked)}
-            />
-            <span>
-              <span className="font-medium">Email me when a cooldown ends</span>
-              <span className="mt-0.5 block text-muted">
-                One email per wishlist item, after its wait is over. On by default.
-              </span>
-            </span>
-          </label>
 
           {autoPhotosAvailable && (
             <label className="flex items-start gap-2.5 text-xs text-ink">

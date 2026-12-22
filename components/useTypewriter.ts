@@ -10,18 +10,18 @@ const MAX_LENGTH = 32;
 
 /**
  * A placeholder that types one of the person's item names, deletes it, and
- * moves to the next. Shows `fallback` when there are no names, when `active`
- * is false, and for people who ask for less motion.
+ * moves to the next. Empty when there are no names, when `active` is false, and
+ * for people who ask for less motion.
  */
-export function useTypewriter(names: string[], fallback: string, active = true): string {
-  const [text, setText] = useState<string | null>(null);
+export function useTypewriter(names: string[], active = true): string {
+  const [text, setText] = useState("");
   // Compared by content, so a new array with the same names does not restart it.
   const key = JSON.stringify([...new Set(names.map((n) => n.trim().slice(0, MAX_LENGTH)).filter(Boolean))]);
 
   useEffect(() => {
     const list = JSON.parse(key) as string[];
     if (!active || list.length === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setText(null);
+      setText("");
       return;
     }
     let index = Math.floor(Math.random() * list.length);
@@ -48,5 +48,5 @@ export function useTypewriter(names: string[], fallback: string, active = true):
     return () => clearTimeout(timer);
   }, [key, active]);
 
-  return text ?? fallback;
+  return text;
 }
