@@ -149,6 +149,8 @@ Run the full suite of unit and integration tests (money rounding, dates/DST, lif
 npm test
 ```
 
+`npm run smoke` builds the app and clicks through the five main screens in a headless browser, using a throwaway database.
+
 ---
 
 ## License

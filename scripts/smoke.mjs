@@ -1,0 +1,206 @@
+/**
+ * Browser smoke test: one fixture user, five main screens.
+ *
+ *   npm run smoke          # builds, then runs this file
+ *
+ * Runs `next start` against a throwaway data directory. It never touches
+ * data/, and it blanks every credential .env.local could supply, so no
+ * payment, email, storage or photo-search service is ever called.
+ *
+ * Set SMOKE_CHROMIUM=/path/to/chrome to use an existing browser.
+ */
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { chromium } from "playwright";
+
+const ROOT = process.cwd();
+const EMAIL = "smoke@example.com";
+const PASSWORD = "smoke-test-password";
+const ITEM = "Smoke test lamp";
+const LOCATION = "Hall closet";
+const WISH = "Smoke test espresso machine";
+
+if (!fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
+  console.error("No production build found. Run `npm run smoke`, or `npm run build` first.");
+  process.exit(1);
+}
+
+const BLANK = [
+  "STRIPE_SECRET_KEY", "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET",
+  "R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL",
+  "S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_BUCKET", "S3_PUBLIC_URL",
+  "RESEND_API_KEY", "EMAIL_WEBHOOK_URL", "CRON_SECRET",
+  "OPENVERSE_CLIENT_ID", "OPENVERSE_CLIENT_SECRET",
+];
+
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const s = net.createServer();
+    s.once("error", reject);
+    s.listen(0, "127.0.0.1", () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
+    });
+  });
+
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "smpl-smoke-"));
+const port = await freePort();
+const base = `http://localhost:${port}`;
+let log = "";
+const server = spawn(
+  process.execPath,
+  [path.join(ROOT, "node_modules/next/dist/bin/next"), "start", "-p", String(port)],
+  {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      ...Object.fromEntries(BLANK.map((k) => [k, ""])),
+      SMPL_DATA_DIR: dataDir,
+      DECLUTTER_DATA_DIR: dataDir,
+      NEXT_TELEMETRY_DISABLED: "1",
+    },
+  }
+);
+server.stdout.on("data", (d) => (log += d));
+server.stderr.on("data", (d) => (log += d));
+
+let browser;
+let current = "start the server";
+const step = async (name, fn) => {
+  current = name;
+  await fn();
+  console.log(`  ok   ${name}`);
+};
+const assert = (cond, message) => {
+  if (!cond) throw new Error(message);
+};
+
+let failed = false;
+try {
+  await step("start the server", async () => {
+    for (let i = 0; i < 120; i++) {
+      if (server.exitCode !== null) throw new Error("next start exited early");
+      const ok = await fetch(`${base}/welcome`).then((r) => r.ok, () => false);
+      if (ok) return;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    throw new Error("server did not answer within 30s");
+  });
+
+  const res = await fetch(`${base}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: EMAIL, password: PASSWORD, name: "Smoke" }),
+  });
+  assert(res.status === 201, `fixture registration returned ${res.status}`);
+
+  browser = await chromium.launch({ executablePath: process.env.SMOKE_CHROMIUM || undefined });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(10_000);
+  const pageErrors = [];
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+
+  const row = (name) => page.locator("tbody tr", { hasText: name });
+  const money = page.locator('a[title="Money not spent by skipping wishlist purchases"]');
+
+  await step("sign in and land on the dashboard", async () => {
+    await page.goto(`${base}/auth/login`);
+    await page.fill("#email", EMAIL);
+    await page.fill("#password", PASSWORD);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL(`${base}/`);
+    await page.getByRole("heading", { name: "Items by category" }).waitFor();
+  });
+
+  await step("add an item with a name, a value and a location", async () => {
+    await page.goto(`${base}/items/new`);
+    await page.fill("#name", ITEM);
+    await page.fill("#currentValue", "42");
+    await page.fill("#location", LOCATION);
+    await page.getByRole("button", { name: /^Add item/ }).click();
+    await page.waitForURL(/\/items\/\d+$/);
+    await page.getByText("$42", { exact: true }).first().waitFor();
+  });
+
+  await step("the item shows on Inventory", async () => {
+    await page.goto(`${base}/items`);
+    await row(ITEM).getByText(LOCATION).waitFor();
+  });
+
+  await step("the item shows on a narrow Inventory", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: `Open ${ITEM}` }).waitFor();
+    await page.getByText(LOCATION).locator("visible=true").first().waitFor();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    assert(overflow <= 0, `page scrolls sideways by ${overflow}px at 390px`);
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  await step("stage it to Purgatory with the flame action", async () => {
+    await row(ITEM).getByRole("button", { name: "Move to Purgatory" }).click();
+    await row(ITEM).waitFor({ state: "detached" });
+    await page.goto(`${base}/purgatory`);
+    await row(ITEM).waitFor();
+  });
+
+  await step("restore it to Inventory", async () => {
+    await row(ITEM).getByRole("button", { name: "Restore back to inventory" }).click();
+    await row(ITEM).waitFor({ state: "detached" });
+    await page.goto(`${base}/items`);
+    await row(ITEM).waitFor();
+  });
+
+  await step("add a wishlist item", async () => {
+    await page.goto(`${base}/wishlist`);
+    await page.getByLabel("Quick add wishlist item").fill(WISH);
+    await page.getByLabel("Price", { exact: true }).fill("300");
+    await page.getByLabel("Price", { exact: true }).press("Enter");
+    await row(WISH).waitFor();
+  });
+
+  await step("skip it: money-not-spent goes up", async () => {
+    await row(WISH).getByRole("button", { name: "Remove from wishlist" }).click();
+    await page.getByRole("button", { name: /\$300 kept by skipping 1 purchase/ }).waitFor();
+    await row(WISH).waitFor({ state: "detached" });
+  });
+
+  await step("undo: money-not-spent goes back down", async () => {
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await row(WISH).waitFor();
+    await page.getByRole("button", { name: /kept by skipping/ }).waitFor({ state: "detached" });
+    await page.reload();
+    await row(WISH).waitFor();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    assert((await money.innerText()).includes("$0"), "navbar total did not return to $0");
+  });
+
+  await step("Account shows the plan card with no “Coming soon”", async () => {
+    await page.goto(`${base}/account`);
+    const card = page.locator("#subscription");
+    await card.getByRole("heading", { name: /Membership & plan/ }).waitFor();
+    assert(!/coming soon/i.test(await card.innerText()), "plan card still says Coming soon");
+  });
+
+  await step("no uncaught page errors", async () => {
+    assert(pageErrors.length === 0, pageErrors.join("; "));
+  });
+} catch (err) {
+  failed = true;
+  console.error(`  FAIL ${current}\n       ${err instanceof Error ? err.message : err}`);
+  console.error(`\nserver log (tail):\n${log.slice(-2000)}`);
+} finally {
+  await browser?.close();
+  if (server.exitCode === null) {
+    const exited = new Promise((r) => server.once("exit", r));
+    server.kill("SIGTERM");
+    await exited;
+  }
+  fs.rmSync(dataDir, { recursive: true, force: true });
+}
+console.log(failed ? "\nSmoke test failed." : "\nSmoke test passed.");
+process.exit(failed ? 1 : 0);
