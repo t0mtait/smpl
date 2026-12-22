@@ -122,7 +122,7 @@ export function TopNavbar({
   const { title, icon, badgeClass } = resolveViewMeta(pathname, possessiveName);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-shell/90 backdrop-blur">
+    <header className="relative">
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
         {/* Left: Mobile brand mark + View icon & title */}
         <div className="flex items-center gap-2.5 min-w-0">
@@ -294,7 +294,7 @@ export function TopNavbar({
       </div>
 
       {/* Compact mobile metrics row (< md) */}
-      <div className="md:hidden border-t border-line-soft bg-paper/60 px-2 py-1.5">
+      <div className="md:hidden px-2 py-1.5">
         <div className="grid grid-cols-4 divide-x divide-line text-center">
           <Link href="/items" className="px-1 block">
             <div className="text-[8px] font-semibold uppercase tracking-wider text-muted">Owned</div>
