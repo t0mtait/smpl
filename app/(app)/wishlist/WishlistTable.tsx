@@ -22,8 +22,8 @@ const COLUMNS: { key: WishlistSortKey; label: string; align?: "left" | "right" }
 ];
 
 /** Shared cell padding — the table itself only renders at sm and up. */
-const CELL = "px-4 py-2.5 align-middle";
-const CELL_R = "px-4 py-2.5 align-middle text-right";
+const CELL = "px-4 py-1 align-middle";
+const CELL_R = "px-4 py-1 align-middle text-right";
 
 const clampPriority = (value: string) => Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
 const clampCooldown = (value: string) =>
@@ -77,13 +77,13 @@ export function WishlistTable({
       <table className="w-full min-w-[960px] border-collapse text-left">
         <thead className="sticky top-0 z-10 bg-card">
           <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-            <th scope="col" className="w-10 px-4 py-2.5 align-middle text-center">
+            <th scope="col" className="w-10 px-4 py-1 align-middle text-center">
               <input type="checkbox" aria-label="Select all items on this page" checked={allPageSelected} onChange={onToggleAll} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
             </th>
             {COLUMNS.map((col) => (
               <SortableTh key={col.key} label={col.label} active={sort.key === col.key} direction={sort.direction} onSort={() => onSort(col.key)} align={col.align ?? "left"} className="px-4" />
             ))}
-            <th scope="col" className="px-4 py-2.5 align-middle text-right">Actions</th>
+            <th scope="col" className="px-4 py-1 align-middle text-right">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -92,20 +92,20 @@ export function WishlistTable({
             const cooldown = item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS;
             const safeHref = sanitizeExternalUrl(item.url);
             return (
-              <tr key={item.id} onClick={() => onOpen(item)} className="cursor-pointer h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
+              <tr key={item.id} onClick={() => onOpen(item)} className="cursor-pointer h-12 border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
                 <td className={`${CELL} w-10 text-center`} onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => onToggleOne(item.id)} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
                 </td>
                 {/* Item Name (click to open the edit popup) */}
                 <th scope="row" className={`${CELL} text-left font-normal`}>
-                  <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-[240px] cursor-pointer truncate text-left font-medium text-ink transition-colors hover:text-accent" title="Click to edit item">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-[240px] cursor-pointer truncate text-left font-medium leading-tight text-ink transition-colors hover:text-accent" title="Click to edit item">
                     <span className="group-hover:underline underline-offset-2">{item.name}</span>
                   </button>
-                  {item.notes && <p className="max-w-[240px] truncate text-[11px] font-normal text-muted" title={item.notes}>{item.notes}</p>}
+                  {item.notes && <p className="max-w-[240px] truncate text-[11px] font-normal leading-tight text-muted" title={item.notes}>{item.notes}</p>}
                 </th>
                 {/* Priority */}
                 <td className={`${CELL} w-16 px-2`}>
-                  <InlineCell editing={isEditing(item.id, "priority")} onStartEdit={() => startEdit(item.id, "priority")} type="number" value={String(item.priority)} onSave={(v) => saveInline(item.id, { priority: clampPriority(v) })} onCancel={cancelEdit} title="Click to edit priority (0–100)">
+                  <InlineCell className="!py-0 align-middle" editing={isEditing(item.id, "priority")} onStartEdit={() => startEdit(item.id, "priority")} type="number" value={String(item.priority)} onSave={(v) => saveInline(item.id, { priority: clampPriority(v) })} onCancel={cancelEdit} title="Click to edit priority (0–100)">
                     <PriorityRing priority={item.priority} size={40} stroke={3} />
                   </InlineCell>
                 </td>
@@ -150,7 +150,7 @@ export function WishlistTable({
                 </td>
                 {/* Cooldown */}
                 <td className={`${CELL_R} tabular text-[13px]`}>
-                  <InlineCell editing={isEditing(item.id, "cooldown")} onStartEdit={() => startEdit(item.id, "cooldown")} type="number" value={String(cooldown)} onSave={(v) => saveInline(item.id, { cooldownDays: clampCooldown(v) })} onCancel={cancelEdit} title="Click to edit cooldown days">
+                  <InlineCell className="!py-0 align-middle" editing={isEditing(item.id, "cooldown")} onStartEdit={() => startEdit(item.id, "cooldown")} type="number" value={String(cooldown)} onSave={(v) => saveInline(item.id, { cooldownDays: clampCooldown(v) })} onCancel={cancelEdit} title="Click to edit cooldown days">
                     <CooldownRing days={daysWaiting} total={cooldown} />
                   </InlineCell>
                 </td>

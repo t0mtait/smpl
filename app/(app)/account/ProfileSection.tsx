@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import type { User } from "@/lib/db";
 import { UserAvatar } from "@/components/UserAvatar";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -32,6 +32,8 @@ interface ProfileSectionProps {
   onToggleAutoPhotos: (autoPhotos: boolean) => Promise<ProfileResult>;
   onUploadAvatar: (file: File) => Promise<ProfileResult>;
   onRemoveAvatar: () => Promise<ProfileResult>;
+  /** Shown below the form, inside the same card. */
+  children?: ReactNode;
 }
 
 type Message = { type: "success" | "error"; text: string };
@@ -47,6 +49,7 @@ export default function ProfileSection({
   onToggleAutoPhotos,
   onUploadAvatar,
   onRemoveAvatar,
+  children,
 }: ProfileSectionProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -397,6 +400,7 @@ export default function ProfileSection({
             </div>
           </div>
         </form>
+        {children}
       </section>
 
       <ConfirmDialog

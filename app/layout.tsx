@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { lora } from "./fonts";
+import { SmoothCaret } from "@/components/SmoothCaret";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://gosmpl.app"),
@@ -94,7 +95,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <SmoothCaret />
+      </body>
     </html>
   );
 }

@@ -50,7 +50,7 @@ export default function PrivacySection({ isPro }: PrivacySectionProps) {
   };
 
   return (
-    <section className="card p-4 sm:p-5">
+    <div className="mt-4 border-t border-line-soft pt-4">
       <h2 className="display text-lg text-ink">Your data</h2>
       <p className="mt-1 text-xs leading-relaxed text-muted">
         Download a JSON file of your items, wishlist, money not spent, categories, and disposals.
@@ -136,6 +136,6 @@ export default function PrivacySection({ isPro }: PrivacySectionProps) {
           </div>
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }

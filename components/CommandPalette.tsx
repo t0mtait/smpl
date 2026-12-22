@@ -16,6 +16,7 @@ import {
   IconArrowUp,
 } from "@/components/icons";
 import { formatCategory, formatMoney } from "@/lib/format";
+import { useTypewriter } from "@/components/useTypewriter";
 
 interface PaletteItem {
   id: string;
@@ -44,6 +45,11 @@ export function CommandPalette() {
   const [inventoryItems, setInventoryItems] = useState<InventorySearchItem[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const placeholder = useTypewriter(
+    inventoryItems.map((i) => i.name),
+    "Search possessions, jump to page, or run action…",
+    open
+  );
 
   // Global keydown listener for Cmd+K / Ctrl+K
   useEffect(() => {
@@ -295,7 +301,8 @@ export function CommandPalette() {
             ref={inputRef}
             type="text"
             className="w-full bg-transparent px-3 text-sm font-medium text-ink placeholder:text-muted focus:outline-none"
-            placeholder="Search possessions, jump to page, or run action…"
+            placeholder={placeholder}
+            aria-label="Search possessions, jump to page, or run action"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);

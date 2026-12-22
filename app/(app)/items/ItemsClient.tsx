@@ -277,6 +277,7 @@ function InventoryInner({
         acquired={acquired} onAcquiredChange={setAcquired}
         categories={categories} subcategories={subcategories}
         onImport={() => setShowImportModal(true)}
+        names={(items ?? []).map((i) => i.name)}
       />
 
       {error && (

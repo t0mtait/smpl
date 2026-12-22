@@ -7,7 +7,6 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CurrencySync } from "@/components/CurrencySync";
 import { CommandPalette } from "@/components/CommandPalette";
-import { CommandPaletteTrigger } from "@/components/CommandPaletteTrigger";
 import { TopNavbar } from "@/components/TopNavbar";
 import {
   IconArchive,
@@ -68,10 +67,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               calm inventory
             </div>
           </div>
-        </div>
-
-        <div className="px-3 pb-3">
-          <CommandPaletteTrigger className="min-h-[68px]" />
         </div>
 
         <nav className="flex-1 space-y-0.5 px-3">

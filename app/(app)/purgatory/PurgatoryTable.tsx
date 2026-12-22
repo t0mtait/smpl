@@ -56,7 +56,7 @@ export function PurgatoryTable({
       <table className="w-full min-w-[960px] border-collapse text-left">
         <thead className="sticky top-0 z-10 bg-card">
           <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-            <th scope="col" className="w-10 px-3 sm:px-4 py-2.5 align-middle text-center">
+            <th scope="col" className="w-10 px-3 sm:px-4 py-1 align-middle text-center">
               <input type="checkbox" aria-label="Select all items on this page" checked={allPageSelected} onChange={onToggleAll} className={CHECKBOX} />
             </th>
             {COLUMNS.map((col) => (
@@ -70,7 +70,7 @@ export function PurgatoryTable({
                 className={col.className}
               />
             ))}
-            <th scope="col" className="hidden sm:table-cell px-4 py-2.5 align-middle text-right">
+            <th scope="col" className="hidden sm:table-cell px-4 py-1 align-middle text-right">
               Actions
             </th>
           </tr>
@@ -80,17 +80,17 @@ export function PurgatoryTable({
             <tr
               key={item.id}
               onClick={() => onOpen(item)}
-              className="h-[52px] sm:h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash cursor-pointer"
+              className="h-12 border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash cursor-pointer"
             >
-              <td className="w-10 px-3 sm:px-4 py-2 sm:py-2.5 align-middle text-center" onClick={(e) => e.stopPropagation()}>
+              <td className="w-10 px-3 sm:px-4 py-1 align-middle text-center" onClick={(e) => e.stopPropagation()}>
                 <input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => onToggleOne(item.id)} className={CHECKBOX} />
               </td>
-              <th scope="row" className="px-3 sm:px-4 py-2 sm:py-2.5 align-middle text-left font-normal">
+              <th scope="row" className="px-3 sm:px-4 py-1 align-middle text-left font-normal">
                 <span className="font-medium text-ink hover:text-accent transition-colors inline-block cursor-pointer">
                   <ItemNameContent item={item} />
                 </span>
               </th>
-              <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle text-[13px] text-ink-soft">
+              <td className="hidden sm:table-cell px-4 py-1 align-middle text-[13px] text-ink-soft">
                 <InlineCell
                   editing={isEditing(item.id, "brand")}
                   onStartEdit={() => startEdit(item.id, "brand")}
@@ -104,7 +104,7 @@ export function PurgatoryTable({
                   {item.brand || <span className="text-muted/60">—</span>}
                 </InlineCell>
               </td>
-              <td className="px-3 sm:px-4 py-2 sm:py-2.5 align-middle whitespace-nowrap">
+              <td className="px-3 sm:px-4 py-1 align-middle whitespace-nowrap">
                 {isEditing(item.id, "category") ? (
                   <InlineEditor
                     type="select"
@@ -138,7 +138,7 @@ export function PurgatoryTable({
                   />
                 )}
               </td>
-              <td className="hidden sm:table-cell tabular px-4 py-2 sm:py-2.5 align-middle text-right text-[13px] font-medium text-ink">
+              <td className="hidden sm:table-cell tabular px-4 py-1 align-middle text-right text-[13px] font-medium text-ink">
                 <InlineCell
                   editing={isEditing(item.id, "value")}
                   onStartEdit={() => startEdit(item.id, "value")}
@@ -153,7 +153,7 @@ export function PurgatoryTable({
                   {formatMoney(item.currentValue)}
                 </InlineCell>
               </td>
-              <td className="hidden sm:table-cell tabular px-4 py-2 sm:py-2.5 align-middle text-right text-[13px] text-muted">
+              <td className="hidden sm:table-cell tabular px-4 py-1 align-middle text-right text-[13px] text-muted">
                 <InlineCell
                   editing={isEditing(item.id, "acquired")}
                   onStartEdit={() => startEdit(item.id, "acquired")}
@@ -169,10 +169,10 @@ export function PurgatoryTable({
                   {formatQuarter(item.purchaseDate)}
                 </InlineCell>
               </td>
-              <td className="tabular px-2 sm:px-4 py-2 sm:py-2.5 align-middle text-right text-[13px] text-muted whitespace-nowrap w-16 sm:w-28" onClick={(e) => e.stopPropagation()}>
+              <td className="tabular px-2 sm:px-4 py-1 align-middle text-right text-[13px] text-muted whitespace-nowrap w-16 sm:w-28" onClick={(e) => e.stopPropagation()}>
                 <DaysRing days={daysSinceDate(item.purgatoryDate)} />
               </td>
-              <td className="hidden sm:table-cell px-4 py-2 sm:py-2.5 align-middle text-right">
+              <td className="hidden sm:table-cell px-4 py-1 align-middle text-right">
                 <PurgatoryRowActions
                   busy={busyId === item.id}
                   onRestore={() => onRestore(item)}

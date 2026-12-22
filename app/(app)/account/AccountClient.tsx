@@ -299,7 +299,9 @@ export default function AccountClient({ initialUser, initialCategories = [], str
         onToggleAutoPhotos={handleToggleAutoPhotos}
         onUploadAvatar={handleUploadAvatar}
         onRemoveAvatar={handleRemoveAvatar}
-      />
+      >
+        <PrivacySection isPro={isPro} />
+      </ProfileSection>
 
       {/* Categories & Membership Side by Side */}
       <div className="grid gap-4 lg:grid-cols-2 items-stretch">
@@ -325,8 +327,6 @@ export default function AccountClient({ initialUser, initialCategories = [], str
           setConfirmCancelSub={setConfirmCancelSub}
         />
       </div>
-
-      <PrivacySection isPro={isPro} />
 
       <ConfirmDialog
         open={confirmCancelSub}
