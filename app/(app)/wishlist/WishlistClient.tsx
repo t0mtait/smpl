@@ -6,45 +6,28 @@ import type { WishlistItem } from "@/lib/db";
 import { daysSinceDate } from "@/lib/dates";
 import { sanitizeExternalUrl } from "@/lib/domain";
 import { shouldAutoSelectInput } from "@/lib/device";
-import { CATEGORIES, formatCategory, formatMoney, getCurrencySymbol } from "@/lib/format";
+import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { handleFormQuickSave } from "@/lib/keyboard";
 import { formatShareMoney } from "@/lib/share-types";
-import { BulkActionBar } from "@/components/BulkActionBar";
-import { CategoryTag, PriorityRing } from "@/components/ui";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { PriorityRing } from "@/components/ui";
 import { useUndoToast } from "@/components/UndoToast";
-import { BulkCategoryModal } from "@/components/table/BulkCategoryModal";
-import { InlineCell, InlineEditor } from "@/components/table/InlineCells";
 import { PageSizePagination, usePageSize } from "@/components/table/PageSizePagination";
-import { SortableTh } from "@/components/table/SortableTh";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { useUserCategories } from "@/components/useUserCategories";
-import { IconArrowRight, IconCheck, IconExternalLink, IconHeart, IconPlus, IconSearch, IconTag, IconTrash } from "@/components/icons";
+import { IconArrowRight, IconCheck, IconHeart, IconPlus, IconTrash } from "@/components/icons";
 import WishlistAvoidedModal from "./WishlistAvoidedModal";
 import WishlistBookmarklet from "./WishlistBookmarklet";
 import WishlistConvertModal from "./WishlistConvertModal";
-import WishlistMobileList, { getDomain } from "./WishlistMobileList";
+import WishlistMobileList from "./WishlistMobileList";
+import { useCellEditing } from "@/components/table/useCellEditing";
+import { WishlistTable } from "./WishlistTable";
+import { WishlistToolbar } from "./WishlistToolbar";
+import { WishlistDialogs } from "./WishlistDialogs";
+import { DEFAULT_COOLDOWN_DAYS, filterAndSortWishlist, type SortDirection, type WishlistSortKey } from "./wishlist-list";
 import WishlistQuickAdd, { type WishlistQuickAddDetails } from "./WishlistQuickAdd";
 
-type WishlistSortKey = "name" | "priority" | "category" | "price" | "url" | "waiting";
-type SortDirection = "asc" | "desc";
-
-const COLUMNS: { key: WishlistSortKey; label: string; align?: "left" | "right" }[] = [
-  { key: "name", label: "Item" },
-  { key: "priority", label: "Priority" },
-  { key: "category", label: "Category" },
-  { key: "price", label: "Price", align: "right" },
-  { key: "url", label: "Store Link" },
-  { key: "waiting", label: "Cooldown", align: "right" },
-];
-
 const COMMON_CATEGORIES = CATEGORIES;
-const DEFAULT_COOLDOWN_DAYS = 30;
-
-/** Shared cell padding — the table itself only renders at sm and up. */
-const CELL = "px-4 py-2.5 align-middle";
-const CELL_R = "px-4 py-2.5 align-middle text-right";
 
 const EMPTY_DETAILS: WishlistQuickAddDetails = {
   category: "misc",
@@ -54,30 +37,6 @@ const EMPTY_DETAILS: WishlistQuickAddDetails = {
   priority: 50,
   cooldownDays: "30",
 };
-
-const clampPriority = (value: string) => Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
-const clampCooldown = (value: string) =>
-  Math.min(3650, Math.max(1, Math.round(Number(value) || DEFAULT_COOLDOWN_DAYS)));
-
-function CooldownRing({ days, total }: { days: number; total: number }) {
-  const d = Math.max(0, days);
-  const pct = Math.min(d / total, 1);
-  const r = 18.5;
-  const c = 2 * Math.PI * r;
-  const ready = d >= total;
-
-  return (
-    <span className="inline-flex items-center justify-end" title={`${d} ${d === 1 ? "day" : "days"} waiting${ready ? " — cooldown passed (ready to purchase)" : ` · ${total - d}d remaining of ${total}d`}`}>
-      <span className="relative inline-flex h-10 w-10 items-center justify-center">
-        <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90" aria-hidden="true">
-          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="3" className="stroke-line" />
-          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${pct * c} ${c}`} className={ready ? "stroke-accent" : "stroke-accent/70"} />
-        </svg>
-        <span className={`tabular relative text-[11px] font-semibold ${ready ? "text-accent" : "text-ink"}`}>{Math.round(pct * 100)}%</span>
-      </span>
-    </span>
-  );
-}
 
 export default function WishlistClient({
   currency,
@@ -90,14 +49,14 @@ export default function WishlistClient({
   initialSavedCount?: number;
   initialSumCost?: number;
   initialAvoided?: { total: number; count: number };
-  initialItems?: WishlistItem[];
+  initialItems: WishlistItem[];
   initialCategories?: unknown;
 }) {
   const currencySymbol = getCurrencySymbol(currency);
-  const [items, setItems] = useState<WishlistItem[] | null>(initialItems ?? null);
+  const [items, setItems] = useState<WishlistItem[] | null>(initialItems);
   const [, setSavedCount] = useState<number>(initialSavedCount);
   const [avoided, setAvoided] = useState(initialAvoided);
-  const [loading, setLoading] = useState(!initialItems);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { showUndoToast } = useUndoToast();
   const [showAvoided, setShowAvoided] = useState(false);
@@ -136,7 +95,7 @@ export default function WishlistClient({
   const [editError, setEditError] = useState<string | null>(null);
 
   // Inline cell edit state
-  const [editingCell, setEditingCell] = useState<{ itemId: number; field: string } | null>(null);
+  const editing = useCellEditing((id, patch) => saveInline(id, patch));
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { userCategories, subOptions } = useUserCategories();
 
@@ -153,7 +112,7 @@ export default function WishlistClient({
   const [confirmBulkConvert, setConfirmBulkConvert] = useState(false);
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
 
-  useTableShortcuts(searchInputRef, () => setEditingCell(null));
+  useTableShortcuts(searchInputRef, editing.cancel);
 
   const categoryNames = useMemo(() => {
     const set = new Set((items ?? []).map((i) => i.category || "misc"));
@@ -185,7 +144,6 @@ export default function WishlistClient({
   };
 
   useEffect(() => {
-    if (!initialItems) load();
     if (typeof window !== "undefined") {
       setOrigin(window.location.origin);
       const sp = new URLSearchParams(window.location.search);
@@ -243,50 +201,15 @@ export default function WishlistClient({
     return [...set].sort();
   }, [items, categoryFilter, userCategories]);
 
-  const filteredItems = useMemo(() => {
-    let list = items ?? [];
-    if (query.trim()) {
-      const q = query.toLowerCase().trim();
-      list = list.filter(
-        (i) =>
-          i.name.toLowerCase().includes(q) ||
-          i.category.toLowerCase().includes(q) ||
-          (i.subcategory && i.subcategory.toLowerCase().includes(q)) ||
-          i.notes.toLowerCase().includes(q) ||
-          i.url.toLowerCase().includes(q)
-      );
-    }
-    if (priorityFilter === "high") list = list.filter((i) => i.priority >= 70);
-    else if (priorityFilter === "medium") list = list.filter((i) => i.priority >= 40 && i.priority < 70);
-    else if (priorityFilter === "low") list = list.filter((i) => i.priority < 40);
-    if (categoryFilter !== "all") {
-      list = list.filter((i) => i.category === categoryFilter);
-      if (subcategoryFilter !== "all") list = list.filter((i) => (i.subcategory || "") === subcategoryFilter);
-    }
-
-    const dir = sort.direction === "asc" ? 1 : -1;
-    return [...list].sort((a, b) => {
-      if (sort.key === "name") return a.name.localeCompare(b.name) * dir;
-      if (sort.key === "priority") return (a.priority - b.priority) * dir;
-      if (sort.key === "category") {
-        const cmp = a.category.localeCompare(b.category);
-        return cmp !== 0 ? cmp * dir : (a.subcategory || "").localeCompare(b.subcategory || "") * dir;
-      }
-      if (sort.key === "price") {
-        const pA = a.price ?? -1;
-        const pB = b.price ?? -1;
-        return pA === pB ? 0 : (pA - pB) * dir;
-      }
-      if (sort.key === "url") return (a.url || "").localeCompare(b.url || "") * dir;
-      if (sort.key === "waiting") {
-        const pctA = (daysSinceDate(a.createdAt.slice(0, 10)) ?? 0) / (a.cooldownDays || DEFAULT_COOLDOWN_DAYS);
-        const pctB = (daysSinceDate(b.createdAt.slice(0, 10)) ?? 0) / (b.cooldownDays || DEFAULT_COOLDOWN_DAYS);
-        if (pctA !== pctB) return (pctA - pctB) * dir;
-        return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
-      }
-      return 0;
-    });
-  }, [items, query, priorityFilter, categoryFilter, subcategoryFilter, sort]);
+  const filteredItems = useMemo(
+    () =>
+      filterAndSortWishlist(
+        items ?? [],
+        { query, priority: priorityFilter, category: categoryFilter, subcategory: subcategoryFilter },
+        sort
+      ),
+    [items, query, priorityFilter, categoryFilter, subcategoryFilter, sort]
+  );
 
   useEffect(() => {
     setPage(1);
@@ -296,10 +219,6 @@ export default function WishlistClient({
   const paginatedItems = useMemo(() => filteredItems.slice((safePage - 1) * pageSize, safePage * pageSize), [filteredItems, safePage, pageSize]);
   const pageIds = useMemo(() => paginatedItems.map((i) => i.id), [paginatedItems]);
   const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear } = useBulkSelection(pageIds);
-
-  const isEditing = (itemId: number, field: string) => editingCell?.itemId === itemId && editingCell.field === field;
-  const startEdit = (itemId: number, field: string) => setEditingCell({ itemId, field });
-  const cancelEdit = () => setEditingCell(null);
 
   const toggleSort = (key: WishlistSortKey) => {
     setSort((curr) =>
@@ -448,7 +367,6 @@ export default function WishlistClient({
 
   // Inline cell save
   const saveInline = async (id: number, patch: Record<string, unknown>) => {
-    setEditingCell(null);
     try {
       const res = await fetch(`/api/wishlist/${id}`, {
         method: "PATCH",
@@ -541,64 +459,28 @@ export default function WishlistClient({
 
   return (
     <div className="space-y-5">
-      {/* ---------------- Summary + Controls ---------------- */}
-      <header className="animate-rise flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-sm text-muted font-medium">
-            {items !== null ? items.length : initialSavedCount}{" "}
-            {(items !== null ? items.length : initialSavedCount) === 1 ? "item" : "items"} ·{" "}
-            <span className="tabular font-semibold text-ink">
-              {formatMoney(items !== null ? items.reduce((sum, i) => sum + (i.price ?? 0), 0) : initialSumCost)}
-            </span>
-          </span>
-          {avoided.count > 0 && (
-            <button type="button" onClick={() => setShowAvoided(true)} className="text-xs sm:text-sm text-accent font-medium hover:underline" title="See what you skipped">
-              <span className="tabular font-bold">{formatMoney(avoided.total)}</span> kept by skipping {avoided.count}{" "}
-              {avoided.count === 1 ? "purchase" : "purchases"}
-            </button>
-          )}
-        </div>
-
-        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:w-auto lg:flex-1 lg:justify-end">
-          {/* Search + the mobile shortcut into the add form */}
-          <div className="flex items-center gap-2 flex-1 min-w-[200px] sm:max-w-xs">
-            <div className="relative flex-1">
-              <IconSearch width={15} height={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-              <input ref={searchInputRef} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search wishlist…" className="input pl-9 text-xs sm:text-sm py-1.5 sm:py-2" />
-            </div>
-            <button type="button" onClick={() => setShowAddForm(!showAddForm)} className="btn-primary sm:hidden px-3 py-1.5 text-xs font-semibold shrink-0">
-              <IconPlus width={15} height={15} />
-              {showAddForm ? "Close" : "Add"}
-            </button>
-          </div>
-
-          {/* Priorities and categories filter next to one another on mobile */}
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5">
-            <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="input w-auto text-xs sm:text-sm px-2 py-1.5 sm:py-2" aria-label="Filter by priority">
-              <option value="all">All priorities</option>
-              <option value="high">High (70–100)</option>
-              <option value="medium">Medium (40–69)</option>
-              <option value="low">Low (0–39)</option>
-            </select>
-            <select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setSubcategoryFilter("all"); }} className="input w-auto text-xs sm:text-sm px-2 py-1.5 sm:py-2" aria-label="Filter by category">
-              <option value="all">All categories</option>
-              {categories.map((c) => (<option key={c} value={c}>{formatCategory(c)}</option>))}
-            </select>
-          </div>
-
-          {categoryFilter !== "all" && (
-            <select value={subcategoryFilter} onChange={(e) => setSubcategoryFilter(e.target.value)} className="input w-full sm:w-auto text-xs sm:text-sm px-2 py-1.5 sm:py-2" aria-label="Filter by subcategory">
-              <option value="all">All subcategories</option>
-              {subcategories.map((s) => (<option key={s} value={s}>{s}</option>))}
-            </select>
-          )}
-
-          <button type="button" onClick={() => setShowAddForm(!showAddForm)} className="btn-primary hidden sm:inline-flex">
-            <IconPlus width={16} height={16} />
-            {showAddForm ? "Close form" : "Add to wishlist"}
-          </button>
-        </div>
-      </header>
+      <WishlistToolbar
+        itemCount={items !== null ? items.length : initialSavedCount}
+        totalCost={items !== null ? items.reduce((sum, i) => sum + (i.price ?? 0), 0) : initialSumCost}
+        avoided={avoided}
+        onShowAvoided={() => setShowAvoided(true)}
+        searchInputRef={searchInputRef}
+        query={query}
+        onQueryChange={setQuery}
+        priorityFilter={priorityFilter}
+        onPriorityChange={setPriorityFilter}
+        categoryFilter={categoryFilter}
+        onCategoryChange={(value) => {
+          setCategoryFilter(value);
+          setSubcategoryFilter("all");
+        }}
+        subcategoryFilter={subcategoryFilter}
+        onSubcategoryChange={setSubcategoryFilter}
+        categories={categories}
+        subcategories={subcategories}
+        showAddForm={showAddForm}
+        onToggleAdd={() => setShowAddForm(!showAddForm)}
+      />
 
       {/* ---------------- Cooldown complete banner ---------------- */}
       {readyToDecide.length > 0 && (
@@ -689,106 +571,21 @@ export default function WishlistClient({
             onEdit={openEdit}
           />
 
-          <div className="relative hidden overflow-x-auto sm:block">
-            <table className="w-full min-w-[960px] border-collapse text-left">
-              <thead className="sticky top-0 z-10 bg-card">
-                <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                  <th scope="col" className="w-10 px-4 py-2.5 align-middle text-center">
-                    <input type="checkbox" aria-label="Select all items on this page" checked={allPageSelected} onChange={toggleAllPage} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
-                  </th>
-                  {COLUMNS.map((col) => (
-                    <SortableTh key={col.key} label={col.label} active={sort.key === col.key} direction={sort.direction} onSort={() => toggleSort(col.key)} align={col.align ?? "left"} className="px-4" />
-                  ))}
-                  <th scope="col" className="px-4 py-2.5 align-middle text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginatedItems.map((item) => {
-                  const daysWaiting = daysSinceDate(item.createdAt.slice(0, 10)) ?? 0;
-                  const cooldown = item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS;
-                  const safeHref = sanitizeExternalUrl(item.url);
-                  return (
-                    <tr key={item.id} className="h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
-                      <td className={`${CELL} w-10 text-center`}>
-                        <input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => toggleOne(item.id)} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
-                      </td>
-                      {/* Item Name (click to open the edit popup) */}
-                      <th scope="row" className={`${CELL} text-left font-normal`}>
-                        <button type="button" onClick={() => openEdit(item)} className="group block max-w-[240px] cursor-pointer truncate text-left font-medium text-ink transition-colors hover:text-accent" title="Click to edit item">
-                          <span className="group-hover:underline underline-offset-2">{item.name}</span>
-                        </button>
-                        {item.notes && <p className="max-w-[240px] truncate text-[11px] font-normal text-muted" title={item.notes}>{item.notes}</p>}
-                      </th>
-                      {/* Priority */}
-                      <td className={`${CELL} w-16 px-2`}>
-                        <InlineCell editing={isEditing(item.id, "priority")} onStartEdit={() => startEdit(item.id, "priority")} type="number" value={String(item.priority)} onSave={(v) => saveInline(item.id, { priority: clampPriority(v) })} onCancel={cancelEdit} title="Click to edit priority (0–100)">
-                          <PriorityRing priority={item.priority} size={40} stroke={3} />
-                        </InlineCell>
-                      </td>
-                      {/* Category & Subcategory */}
-                      <td className={`${CELL} min-w-[210px] whitespace-nowrap`}>
-                        {isEditing(item.id, "category") ? (
-                          <InlineEditor type="select" value={item.category} options={categoryOptions} onSave={(v) => saveInline(item.id, { category: v })} onCancel={cancelEdit} />
-                        ) : isEditing(item.id, "subcategory") ? (
-                          <InlineEditor type="select" value={item.subcategory || ""} options={[{ value: "", label: "None" }, ...subOptions(item.category, item.subcategory).map((s) => ({ value: s, label: s }))]} onSave={(v) => saveInline(item.id, { subcategory: v })} onCancel={cancelEdit} />
-                        ) : (
-                          <CategoryTag category={item.category} subcategory={item.subcategory} showSubcategory onCategoryClick={(e) => { e.stopPropagation(); startEdit(item.id, "category"); }} onSubcategoryClick={(e) => { e.stopPropagation(); startEdit(item.id, "subcategory"); }} />
-                        )}
-                      </td>
-                      {/* Price */}
-                      <td className={`${CELL_R} tabular text-[13px] font-medium text-ink`}>
-                        <InlineCell editing={isEditing(item.id, "price")} onStartEdit={() => startEdit(item.id, "price")} type="number" value={item.price === null ? "" : String(item.price)} onSave={(v) => saveInline(item.id, { price: v.trim() === "" ? null : Number(v) })} onCancel={cancelEdit} title="Click to edit price">
-                          {item.price !== null ? formatMoney(item.price) : <span className="text-muted">—</span>}
-                        </InlineCell>
-                      </td>
-                      {/* Store / Shopping Link */}
-                      <td className={`${CELL} w-16 px-1 text-[13px]`}>
-                        {isEditing(item.id, "url") ? (
-                          <InlineEditor type="text" value={item.url} placeholder="https://..." onSave={(v) => saveInline(item.id, { url: v.trim() })} onCancel={cancelEdit} />
-                        ) : item.url ? (
-                          <div className="flex items-center gap-1.5">
-                            {safeHref ? (
-                              <a href={safeHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent hover:opacity-80 transition-opacity" title={`Visit ${item.url}`}>
-                                <IconExternalLink width={11} height={11} />
-                                <span className="max-w-[100px] truncate">{getDomain(item.url)}</span>
-                              </a>
-                            ) : (
-                              <span className="max-w-[100px] truncate text-[11px] text-muted" title={item.url}>{item.url}</span>
-                            )}
-                            <button type="button" onClick={() => startEdit(item.id, "url")} className="text-[11px] text-muted hover:text-ink transition-colors" title="Edit link">Edit</button>
-                          </div>
-                        ) : (
-                          <button type="button" onClick={() => startEdit(item.id, "url")} className="inline-flex items-center gap-1 rounded border border-dashed border-line px-2 py-0.5 text-[11px] text-muted hover:border-line-strong hover:text-ink transition-colors" title="Add shopping link">
-                            <IconPlus width={11} height={11} />
-                            <span>Add link</span>
-                          </button>
-                        )}
-                      </td>
-                      {/* Cooldown */}
-                      <td className={`${CELL_R} tabular text-[13px]`}>
-                        <InlineCell editing={isEditing(item.id, "cooldown")} onStartEdit={() => startEdit(item.id, "cooldown")} type="number" value={String(cooldown)} onSave={(v) => saveInline(item.id, { cooldownDays: clampCooldown(v) })} onCancel={cancelEdit} title="Click to edit cooldown days">
-                          <CooldownRing days={daysWaiting} total={cooldown} />
-                        </InlineCell>
-                      </td>
-                      {/* Actions: icon-only matching /items */}
-                      <td className={`${CELL} text-right`}>
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <button type="button" onClick={() => openConvert(item)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft" title="I bought this: move to owned inventory">
-                            <IconCheck width={16} height={16} />
-                            <span className="sr-only">Mark as bought</span>
-                          </button>
-                          <button type="button" onClick={() => handleDelete(item)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" title="Remove from wishlist">
-                            <IconTrash width={16} height={16} />
-                            <span className="sr-only">Remove from wishlist</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <WishlistTable
+            items={paginatedItems}
+            sort={sort}
+            onSort={toggleSort}
+            selectedIds={selectedIds}
+            allPageSelected={allPageSelected}
+            onToggleOne={toggleOne}
+            onToggleAll={toggleAllPage}
+            editing={editing}
+            categoryOptions={categoryOptions}
+            subOptions={subOptions}
+            onOpen={openEdit}
+            onSkip={handleDelete}
+            onConvert={openConvert}
+          />
 
           <PageSizePagination currentPage={safePage} totalItems={filteredItems.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={setPageSize} />
         </div>
@@ -900,49 +697,18 @@ export default function WishlistClient({
         />
       )}
 
-      {/* ---------------- Floating Bulk Action Bar ---------------- */}
-      <BulkActionBar selectedCount={selectedIds.size} onClear={clear}>
-        <button type="button" onClick={() => setConfirmBulkConvert(true)} disabled={bulkBusy} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-accent hover:bg-accent-soft whitespace-nowrap" title="Mark selected items as bought and move to inventory">
-          <IconCheck width={14} height={14} className="shrink-0" />
-          <span>Bought</span>
-        </button>
-        <button type="button" onClick={() => setShowBulkCategoryModal(true)} disabled={bulkBusy} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Change category for selected items">
-          <IconTag width={14} height={14} className="shrink-0" />
-          <span>Category</span>
-        </button>
-        <button type="button" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy} className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Remove selected items from wishlist">
-          <IconTrash width={14} height={14} className="shrink-0" />
-          <span>Delete</span>
-        </button>
-      </BulkActionBar>
-
-      <ConfirmDialog
-        open={confirmBulkDelete}
-        title={`Skip ${selectedIds.size} wishlist item${selectedIds.size === 1 ? "" : "s"}?`}
-        message={<>Remove <strong>{selectedIds.size}</strong> selected item{selectedIds.size === 1 ? "" : "s"} from your wishlist without buying?</>}
-        confirmLabel="Skip selected"
-        busy={bulkBusy}
-        onConfirm={() => executeBulkAction("delete")}
-        onCancel={() => setConfirmBulkDelete(false)}
-      />
-
-      <ConfirmDialog
-        open={confirmBulkConvert}
-        title={`Mark ${selectedIds.size} item${selectedIds.size === 1 ? "" : "s"} as bought?`}
-        message={<>Move <strong>{selectedIds.size}</strong> selected item{selectedIds.size === 1 ? "" : "s"} from your wishlist into your owned inventory?</>}
-        confirmLabel="Move to inventory"
-        busy={bulkBusy}
-        onConfirm={() => executeBulkAction("convert")}
-        onCancel={() => setConfirmBulkConvert(false)}
-      />
-
-      <BulkCategoryModal
-        open={showBulkCategoryModal}
-        count={selectedIds.size}
-        categories={["misc", ...categoryNames.filter((c) => c !== "misc")]}
-        busy={bulkBusy}
-        onApply={(category) => executeBulkAction("category", { category })}
-        onCancel={() => setShowBulkCategoryModal(false)}
+      <WishlistDialogs
+        selectedCount={selectedIds.size}
+        onClearSelection={clear}
+        bulkBusy={bulkBusy}
+        onBulkAction={executeBulkAction}
+        confirmBulkDelete={confirmBulkDelete}
+        setConfirmBulkDelete={setConfirmBulkDelete}
+        confirmBulkConvert={confirmBulkConvert}
+        setConfirmBulkConvert={setConfirmBulkConvert}
+        showBulkCategoryModal={showBulkCategoryModal}
+        setShowBulkCategoryModal={setShowBulkCategoryModal}
+        categoryNames={categoryNames}
       />
     </div>
   );
