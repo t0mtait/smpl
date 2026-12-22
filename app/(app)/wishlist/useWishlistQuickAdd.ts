@@ -23,12 +23,10 @@ export function useWishlistQuickAdd(onAdded: () => void) {
   const [addDetails, setAddDetails] = useState<WishlistQuickAddDetails>(EMPTY_DETAILS);
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
-  const [origin, setOrigin] = useState("https://gosmpl.app");
   const addNameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      setOrigin(window.location.origin);
       const sp = new URLSearchParams(window.location.search);
       const preName = (sp.get("name") || sp.get("title") || "").trim();
       const prePrice = (sp.get("price") || "").trim();
@@ -116,7 +114,6 @@ export function useWishlistQuickAdd(onAdded: () => void) {
     setAddDetails,
     addBusy,
     addError,
-    origin,
     addNameRef,
     handleAddSubmit,
   };

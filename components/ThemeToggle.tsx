@@ -116,7 +116,7 @@ export function ThemeToggle({ variant = "full" }: { variant?: "full" | "icon" })
       type="button"
       onClick={toggle}
       aria-label={label}
-      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink"
+      className="flex min-h-[72px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink"
     >
       <span className="text-muted">
         <svg

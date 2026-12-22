@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { WishlistItem } from "@/lib/db";
-import { daysSinceDate } from "@/lib/dates";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { formatShareMoney } from "@/lib/share-types";
 import { useUndoToast } from "@/components/UndoToast";
@@ -12,7 +11,6 @@ import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { useUserCategories } from "@/components/useUserCategories";
 import { IconHeart, IconPlus } from "@/components/icons";
 import WishlistAvoidedModal from "./WishlistAvoidedModal";
-import WishlistBookmarklet from "./WishlistBookmarklet";
 import WishlistConvertModal from "./WishlistConvertModal";
 import WishlistMobileList from "./WishlistMobileList";
 import { useCellEditing } from "@/components/table/useCellEditing";
@@ -20,11 +18,11 @@ import { WishlistTable } from "./WishlistTable";
 import { WishlistToolbar } from "./WishlistToolbar";
 import { WishlistDialogs } from "./WishlistDialogs";
 import { WishlistEditorSheet } from "./WishlistEditorSheet";
-import { DEFAULT_COOLDOWN_DAYS, filterAndSortWishlist, type SortDirection, type WishlistSortKey } from "./wishlist-list";
+import { filterAndSortWishlist, type SortDirection, type WishlistSortKey } from "./wishlist-list";
 import WishlistQuickAdd from "./WishlistQuickAdd";
 import { useWishlistQuickAdd } from "./useWishlistQuickAdd";
 import { useWishlistConvert } from "./useWishlistConvert";
-import { CooldownBanner, ConvertedNotice } from "./WishlistNotices";
+import { ConvertedNotice } from "./WishlistNotices";
 
 const COMMON_CATEGORIES = CATEGORIES;
 
@@ -62,7 +60,7 @@ export default function WishlistClient({
 
   const {
     showAddForm, setShowAddForm, addName, setAddName, addPrice, setAddPrice, addDetails, setAddDetails,
-    addBusy, addError, origin, addNameRef, handleAddSubmit,
+    addBusy, addError, addNameRef, handleAddSubmit,
   } = useWishlistQuickAdd(() => load());
   const {
     convertingItem, setConvertingItem, convertPrice, setConvertPrice, convertBusy, convertError,
@@ -112,11 +110,6 @@ export default function WishlistClient({
       setLoading(false);
     }
   };
-
-  const readyToDecide = useMemo(
-    () => (items ?? []).filter((it) => (daysSinceDate(it.createdAt.slice(0, 10)) ?? 0) >= (it.cooldownDays ?? DEFAULT_COOLDOWN_DAYS)),
-    [items]
-  );
 
   const categories = useMemo(() => [...new Set((items ?? []).map((i) => i.category || "misc"))].sort(), [items]);
 
@@ -267,10 +260,6 @@ export default function WishlistClient({
         showAddForm={showAddForm}
         onToggleAdd={() => setShowAddForm(!showAddForm)}
       />
-
-      <CooldownBanner ready={readyToDecide} onBuy={openConvert} onSkip={handleDelete} />
-
-      <WishlistBookmarklet origin={origin} />
 
       {convertedNotice && <ConvertedNotice notice={convertedNotice} />}
 

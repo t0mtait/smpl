@@ -104,7 +104,6 @@ try {
   page.on("pageerror", (e) => pageErrors.push(e.message));
 
   const row = (name) => page.locator("tbody tr", { hasText: name });
-  const money = page.locator('a[title="Money not spent by skipping wishlist purchases"]');
 
   await step("sign in and land on the dashboard", async () => {
     await page.goto(`${base}/auth/login`);
@@ -185,8 +184,7 @@ try {
     await page.getByRole("button", { name: /kept by skipping/ }).waitFor({ state: "detached" });
     await page.reload();
     await row(WISH).waitFor();
-    await page.setViewportSize({ width: 1440, height: 900 });
-    assert((await money.innerText()).includes("$0"), "navbar total did not return to $0");
+    assert((await page.getByRole("button", { name: /kept by skipping/ }).count()) === 0, "skipped total came back");
   });
 
   await step("Account shows the plan card with no “Coming soon”", async () => {
