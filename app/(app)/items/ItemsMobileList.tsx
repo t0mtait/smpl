@@ -3,7 +3,7 @@
 import type { Item } from "@/lib/db";
 import { formatMoney, getItemStatusInfo } from "@/lib/format";
 import { CategoryTag, ItemPhoto } from "@/components/ui";
-import { IconCopy, IconFlame, IconTrash } from "@/components/icons";
+import { IconFlame, IconTrash } from "@/components/icons";
 
 /**
  * The usage indicator dot — the same three tones the table uses.
@@ -29,33 +29,16 @@ export function UsageDot({ statusKey, label }: { statusKey: string; label: strin
  * both views offer exactly the same thing.
  */
 export function ItemQuickActions({
-  onDuplicate,
   onMoveToPurgatory,
   onDelete,
-  duplicateBusy = false,
   className = "",
 }: {
-  onDuplicate: () => void;
   onMoveToPurgatory: () => void;
   onDelete: () => void;
-  duplicateBusy?: boolean;
   className?: string;
 }) {
   return (
     <div className={`inline-flex items-center justify-end gap-1 ${className}`}>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onDuplicate();
-        }}
-        title="Duplicate item"
-        disabled={duplicateBusy}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-info transition-colors hover:bg-info-soft disabled:opacity-50"
-      >
-        <IconCopy width={16} height={16} />
-        <span className="sr-only">Duplicate item</span>
-      </button>
       <button
         type="button"
         onClick={(e) => {
@@ -93,19 +76,15 @@ export function ItemsMobileList({
   selectedIds,
   onToggleSelect,
   onOpen,
-  onDuplicate,
   onMoveToPurgatory,
   onDelete,
-  duplicateBusy = false,
 }: {
   items: Item[];
   selectedIds: Set<number>;
   onToggleSelect: (id: number) => void;
   onOpen: (item: Item) => void;
-  onDuplicate: (id: number) => void;
   onMoveToPurgatory: (id: number) => void;
   onDelete: (item: Item) => void;
-  duplicateBusy?: boolean;
 }) {
   if (items.length === 0) return null;
 
@@ -169,10 +148,8 @@ export function ItemsMobileList({
             </div>
 
             <ItemQuickActions
-              onDuplicate={() => onDuplicate(item.id)}
               onMoveToPurgatory={() => onMoveToPurgatory(item.id)}
               onDelete={() => onDelete(item)}
-              duplicateBusy={duplicateBusy}
               className="flex-col items-center"
             />
           </div>

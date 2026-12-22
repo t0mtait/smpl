@@ -107,7 +107,6 @@ export const SORT_COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] 
   { key: "category", label: "Category" },
   { key: "quality", label: "Quality" },
   { key: "status", label: "Usage" },
-  { key: "value", label: "Value", numeric: true },
   { key: "acquired", label: "Acquired", numeric: true },
   { key: "offloaded", label: "Est. EOL", numeric: true },
 ];

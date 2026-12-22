@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, Suspense, type ReactNode } from "
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { Item } from "@/lib/db";
-import { CATEGORIES, formatCategory, formatMoney, formatQuarter, getItemStatusInfo, getYearStyle } from "@/lib/format";
+import { CATEGORIES, formatCategory, formatQuarter, getItemStatusInfo, getYearStyle } from "@/lib/format";
 import { CategoryTag, ItemNameContent, QualityIcon } from "@/components/ui";
 import { BulkActionBar } from "@/components/BulkActionBar";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
@@ -126,7 +126,6 @@ function InventoryInner({
   // Deletion state
   const [deletingItem, setDeletingItem] = useState<Item | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [duplicateBusy, setDuplicateBusy] = useState(false);
   // Bulk action state
   const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
@@ -289,26 +288,6 @@ function InventoryInner({
     }
   };
 
-  const handleDuplicate = async (id: number) => {
-    setDuplicateBusy(true);
-    try {
-      const res = await fetch(`/api/items/${id}/duplicate`, { method: "POST" });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.item) {
-          setItems((prev) => (prev ? [data.item, ...prev] : [data.item]));
-          setEditingItem(null);
-        }
-      } else {
-        setError("Failed to duplicate item.");
-      }
-    } catch {
-      setError("Failed to duplicate item.");
-    } finally {
-      setDuplicateBusy(false);
-    }
-  };
-
   useEffect(() => {
     if (!editingItem) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -400,8 +379,8 @@ function InventoryInner({
         <div className="card overflow-hidden">
           <ItemsMobileList
             items={paginatedItems} selectedIds={selectedIds} onToggleSelect={toggleOne}
-            onOpen={openEditModal} onDuplicate={handleDuplicate} onMoveToPurgatory={moveToPurgatory}
-            onDelete={setDeletingItem} duplicateBusy={duplicateBusy}
+            onOpen={openEditModal} onMoveToPurgatory={moveToPurgatory}
+            onDelete={setDeletingItem}
           />
 
           <div className="hidden sm:block relative overflow-x-auto">
@@ -427,6 +406,8 @@ function InventoryInner({
                         align={compact ? "center" : col.numeric ? "right" : "left"}
                         className={compact
                           ? "w-14 sm:w-[70px] px-1.5 sm:px-2"
+                          : col.key === "brand"
+                          ? "min-w-[150px] px-3 sm:px-4"
                           : col.key === "category"
                           ? "min-w-[210px] sm:min-w-[230px] px-3 sm:px-4"
                           : "px-3 sm:px-4"}
@@ -475,11 +456,11 @@ function InventoryInner({
                       </th>
 
                       {/* Brand */}
-                      <td className="px-4 py-2.5 align-middle text-[13px] text-ink-soft">
+                      <td className="min-w-[150px] px-4 py-2.5 align-middle text-[13px] text-ink-soft">
                         <InlineValueCell
                           editing={isEditing("brand")} onStartEdit={() => startEdit("brand")}
                           onSave={(v) => saveInline(item.id, { brand: v.trim() })} onCancel={cancelEdit}
-                          type="text" value={item.brand || ""} widthClass="w-[120px]" title="Click to edit brand">
+                          type="text" value={item.brand || ""} widthClass="w-[140px]" title="Click to edit brand">
                           {item.brand || <span className="text-muted/60">—</span>}
                         </InlineValueCell>
                       </td>
@@ -521,18 +502,6 @@ function InventoryInner({
                         </InlineCell>
                       </td>
 
-                      {/* Value */}
-                      <td className="tabular px-4 py-2.5 align-middle text-right text-[13px] font-medium text-ink">
-                        <InlineValueCell
-                          editing={isEditing("value")} onStartEdit={() => startEdit("value")}
-                          onSave={(v) => saveInline(item.id, { currentValue: v.trim() === "" ? null : Number(v) })}
-                          onCancel={cancelEdit} type="number"
-                          value={item.currentValue === null ? "" : String(item.currentValue)}
-                          widthClass="w-[90px]" editorClassName="tabular text-right" title="Click to edit value">
-                          {formatMoney(item.currentValue)}
-                        </InlineValueCell>
-                      </td>
-
                       {/* Acquired */}
                       <td className="tabular px-4 py-2.5 align-middle text-right text-[13px]">
                         <InlineValueCell
@@ -570,10 +539,8 @@ function InventoryInner({
                       {/* Actions */}
                       <td className="px-4 py-2.5 align-middle text-right">
                         <ItemQuickActions
-                          onDuplicate={() => handleDuplicate(item.id)}
                           onMoveToPurgatory={() => moveToPurgatory(item.id)}
                           onDelete={() => setDeletingItem(item)}
-                          duplicateBusy={duplicateBusy}
                         />
                       </td>
                     </tr>
