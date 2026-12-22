@@ -9,3 +9,9 @@ next-env.d.ts
 data/
 .env*
 !.env.example
+
+# Native iOS client build products
+ios/DerivedData/
+ios/**/xcuserdata/
+ios/**/*.xcuserstate
+ios/.build/
