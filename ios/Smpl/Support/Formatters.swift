@@ -4,11 +4,31 @@ enum Formatters {
     static func money(_ value: Double?, currency: String) -> String {
         guard let value, value.isFinite else { return "—" }
         let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = currency.isEmpty ? "USD" : currency
-        formatter.maximumFractionDigits = value.truncatingRemainder(dividingBy: 1) == 0 ? 0 : 2
-        formatter.minimumFractionDigits = value.truncatingRemainder(dividingBy: 1) == 0 ? 0 : 2
-        return formatter.string(from: NSNumber(value: value)) ?? String(value)
+        formatter.numberStyle = .decimal
+        formatter.locale = Locale(identifier: "en_US")
+        let whole = value.truncatingRemainder(dividingBy: 1) == 0
+        formatter.maximumFractionDigits = whole ? 0 : 2
+        formatter.minimumFractionDigits = whole ? 0 : 2
+        let amount = formatter.string(from: NSNumber(value: value)) ?? String(value)
+        let symbol = currencySymbol(currency)
+        if value < 0 {
+            return "-\(symbol)\(amount.replacingOccurrences(of: "-", with: ""))"
+        }
+        return "\(symbol)\(amount)"
+    }
+
+    /// Display symbol only. Dollar currencies render as `$`, never `US$` or `CA$`.
+    static func currencySymbol(_ currency: String) -> String {
+        switch currency.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "EUR": return "€"
+        case "GBP": return "£"
+        case "JPY", "CNY": return "¥"
+        case "INR": return "₹"
+        case "CHF": return "CHF"
+        case "SEK", "NOK", "DKK": return "kr"
+        case "BRL": return "R$"
+        default: return "$"
+        }
     }
 
     static func category(_ raw: String) -> String {

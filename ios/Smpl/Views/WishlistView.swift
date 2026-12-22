@@ -191,7 +191,7 @@ private struct WishlistRow: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.name)
-                    .font(Theme.sans(15, weight: .medium))
+                    .font(Theme.sans(18, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                 HStack(spacing: 8) {
                     MoneyText(value: item.price, currency: currency)

@@ -73,6 +73,7 @@ struct InventoryView: View {
     @State private var error: String?
     @State private var loading = true
     @State private var pendingPurgatory: InventoryItem?
+    @State private var filtersExpanded = true
 
     private var ownedAll: [InventoryItem] {
         items.filter(\.isOwned)
@@ -104,7 +105,7 @@ struct InventoryView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 searchBar
-                if !ownedAll.isEmpty {
+                if filtersExpanded && !ownedAll.isEmpty {
                     filterChips
                 }
                 Group {
@@ -181,6 +182,17 @@ struct InventoryView: View {
                     Text("Inventory")
                         .font(Theme.display(20))
                         .foregroundStyle(Theme.ink)
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            filtersExpanded.toggle()
+                        }
+                    } label: {
+                        SmplIcon(name: "IconFilter", size: 20)
+                            .foregroundStyle(filtersExpanded || filtersActive ? Theme.accent : Theme.ink)
+                    }
+                    .accessibilityLabel(filtersExpanded ? "Hide filters" : "Show filters")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -280,18 +292,30 @@ struct InventoryView: View {
     }
 
     private var filterChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip("All", selected: categoryFilter == "all") { categoryFilter = "all" }
-                ForEach(categories, id: \.self) { category in
-                    chip(Formatters.category(category), selected: categoryFilter == category) {
-                        categoryFilter = category
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    chip("All", selected: categoryFilter == "all") { categoryFilter = "all" }
+                    ForEach(categories, id: \.self) { category in
+                        chip(Formatters.category(category), selected: categoryFilter == category) {
+                            categoryFilter = category
+                        }
                     }
                 }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(InventoryUsageFilter.allCases) { filter in
+                        chip(filter.label, selected: usageFilter == filter) {
+                            usageFilter = filter
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
         }
+        .padding(.vertical, 8)
     }
 
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -395,12 +419,12 @@ struct InventoryRow: View {
             ItemPhotoView(photoPath: item.photoPath)
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.name)
-                    .font(Theme.sans(15, weight: .medium))
+                    .font(Theme.sans(18, weight: .semibold))
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                if !meta.isEmpty {
-                    Text(meta)
-                        .font(Theme.sans(11))
+                    .lineLimit(2)
+                if !item.brand.isEmpty {
+                    Text(item.brand)
+                        .font(Theme.sans(12))
                         .foregroundStyle(Theme.muted)
                         .lineLimit(1)
                 }
@@ -416,10 +440,6 @@ struct InventoryRow: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
         .contentShape(Rectangle())
-    }
-
-    private var meta: String {
-        [item.brand, item.location].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

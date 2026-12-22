@@ -21,7 +21,8 @@ xcodebuild -project ios/Smpl.xcodeproj -scheme Smpl -destination 'platform=iOS S
 Included:
 
 - Sign in and sign out with the session cookie
-- Inventory as the first screen, with search, sort, category/usage filters, and category plus subcategory tags
+- Inventory as the first screen, with search, sort, collapsible category/usage filters beside the title, and category plus subcategory tags
+- Prices show the currency symbol only, such as `$45`
 - Wishlist with cooldown progress, add, skip, and buy
 - Purgatory with the 30-day countdown, keep, and let go
 - Profile with stats, name/email/currency/reminder settings, and appearance (including dark mode)

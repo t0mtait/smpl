@@ -161,7 +161,7 @@ private struct PurgatoryRow: View {
             ItemPhotoView(photoPath: item.photoPath)
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.name)
-                    .font(Theme.sans(15, weight: .medium))
+                    .font(Theme.sans(18, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                 CategoryTag(category: item.category, subcategory: item.subcategory)
                 Text(done ? "Time to decide" : "\(Cooldown.purgatoryDays - days)d left")

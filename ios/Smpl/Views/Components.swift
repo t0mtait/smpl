@@ -171,7 +171,7 @@ struct MoneyText: View {
 
     var body: some View {
         Text(Formatters.money(value, currency: currency))
-            .font(Theme.sans(13, weight: .medium))
+            .font(Theme.sans(17, weight: .semibold))
             .foregroundStyle(value == nil ? Theme.muted : Theme.ink)
             .monospacedDigit()
     }

@@ -40,8 +40,8 @@ struct SmplTabBar: View {
             tab(.purgatory, title: "Purgatory", icon: "IconFlame")
             tab(.profile, title: "Profile", icon: "IconPerson")
         }
-        .padding(.top, 8)
-        .padding(.bottom, 6)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
         .background(Theme.card.opacity(0.96))
         .overlay(alignment: .top) {
             Rectangle()
@@ -55,7 +55,7 @@ struct SmplTabBar: View {
         return Button {
             selection = value
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: 6) {
                 if active {
                     Capsule()
                         .fill(Theme.accent)
@@ -63,14 +63,12 @@ struct SmplTabBar: View {
                 } else {
                     Color.clear.frame(width: 28, height: 2)
                 }
-                SmplIcon(name: icon, size: 18)
+                SmplIcon(name: icon, size: 30)
                     .foregroundStyle(active ? Theme.accent : Theme.muted)
-                    .scaleEffect(active ? 1.08 : 1)
-                Text(title)
-                    .font(Theme.sans(10, weight: active ? .bold : .medium))
-                    .foregroundStyle(active ? Theme.ink : Theme.muted)
+                    .scaleEffect(active ? 1.06 : 1)
             }
             .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
