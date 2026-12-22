@@ -92,13 +92,13 @@ export function WishlistTable({
             const cooldown = item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS;
             const safeHref = sanitizeExternalUrl(item.url);
             return (
-              <tr key={item.id} className="h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
-                <td className={`${CELL} w-10 text-center`}>
+              <tr key={item.id} onClick={() => onOpen(item)} className="cursor-pointer h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
+                <td className={`${CELL} w-10 text-center`} onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => onToggleOne(item.id)} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
                 </td>
                 {/* Item Name (click to open the edit popup) */}
                 <th scope="row" className={`${CELL} text-left font-normal`}>
-                  <button type="button" onClick={() => onOpen(item)} className="group block max-w-[240px] cursor-pointer truncate text-left font-medium text-ink transition-colors hover:text-accent" title="Click to edit item">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-[240px] cursor-pointer truncate text-left font-medium text-ink transition-colors hover:text-accent" title="Click to edit item">
                     <span className="group-hover:underline underline-offset-2">{item.name}</span>
                   </button>
                   {item.notes && <p className="max-w-[240px] truncate text-[11px] font-normal text-muted" title={item.notes}>{item.notes}</p>}
@@ -132,17 +132,17 @@ export function WishlistTable({
                   ) : item.url ? (
                     <div className="flex items-center gap-1.5">
                       {safeHref ? (
-                        <a href={safeHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent hover:opacity-80 transition-opacity" title={`Visit ${item.url}`}>
+                        <a href={safeHref} onClick={(e) => e.stopPropagation()} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent hover:opacity-80 transition-opacity" title={`Visit ${item.url}`}>
                           <IconExternalLink width={11} height={11} />
                           <span className="max-w-[100px] truncate">{getDomain(item.url)}</span>
                         </a>
                       ) : (
                         <span className="max-w-[100px] truncate text-[11px] text-muted" title={item.url}>{item.url}</span>
                       )}
-                      <button type="button" onClick={() => startEdit(item.id, "url")} className="text-[11px] text-muted hover:text-ink transition-colors" title="Edit link">Edit</button>
+                      <button type="button" onClick={(e) => { e.stopPropagation(); startEdit(item.id, "url"); }} className="text-[11px] text-muted hover:text-ink transition-colors" title="Edit link">Edit</button>
                     </div>
                   ) : (
-                    <button type="button" onClick={() => startEdit(item.id, "url")} className="inline-flex items-center gap-1 rounded border border-dashed border-line px-2 py-0.5 text-[11px] text-muted hover:border-line-strong hover:text-ink transition-colors" title="Add shopping link">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); startEdit(item.id, "url"); }} className="inline-flex items-center gap-1 rounded border border-dashed border-line px-2 py-0.5 text-[11px] text-muted hover:border-line-strong hover:text-ink transition-colors" title="Add shopping link">
                       <IconPlus width={11} height={11} />
                       <span>Add link</span>
                     </button>
@@ -157,11 +157,11 @@ export function WishlistTable({
                 {/* Actions: icon-only matching /items */}
                 <td className={`${CELL} text-right`}>
                   <div className="inline-flex items-center justify-end gap-1">
-                    <button type="button" onClick={() => onConvert(item)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft" title="I bought this: move to owned inventory">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onConvert(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft" title="I bought this: move to owned inventory">
                       <IconCheck width={16} height={16} />
                       <span className="sr-only">Mark as bought</span>
                     </button>
-                    <button type="button" onClick={() => onSkip(item)} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" title="Remove from wishlist">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onSkip(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" title="Remove from wishlist">
                       <IconTrash width={16} height={16} />
                       <span className="sr-only">Remove from wishlist</span>
                     </button>

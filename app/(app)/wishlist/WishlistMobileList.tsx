@@ -5,15 +5,14 @@ import { daysSinceDate } from "@/lib/dates";
 import { sanitizeExternalUrl } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
 import { CategoryTag } from "@/components/ui";
-import { IconCheck, IconExternalLink, IconTrash } from "@/components/icons";
+import { DEFAULT_COOLDOWN_DAYS } from "./wishlist-list";
+import { IconCheck, IconExternalLink, IconPencil } from "@/components/icons";
 
 /**
  * The phone layout of the wishlist: a stacked card list instead of the
  * table. Same rows, same actions — only the presentation differs, so both
  * views call the same handlers.
  */
-
-const DEFAULT_COOLDOWN_DAYS = 30;
 
 /** The hostname of a store link, for the compact link chip. */
 export function getDomain(urlStr: string): string {
@@ -58,11 +57,14 @@ export default function WishlistMobileList({
               className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-line text-brand focus:ring-accent"
             />
 
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 cursor-pointer" onClick={() => onEdit(item)}>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <button
                   type="button"
-                  onClick={() => onEdit(item)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit(item);
+                  }}
                   className="text-left font-medium text-ink transition-colors hover:text-accent"
                   title="Click to edit item"
                 >
@@ -72,6 +74,7 @@ export default function WishlistMobileList({
                   (href ? (
                     <a
                       href={href}
+                      onClick={(e) => e.stopPropagation()}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent"
@@ -137,7 +140,7 @@ export default function WishlistMobileList({
                 title="Edit item"
               >
                 <span className="inline-flex items-center justify-center gap-1">
-                  <IconTrash width={11} height={11} />
+                  <IconPencil width={11} height={11} />
                   Edit
                 </span>
               </button>

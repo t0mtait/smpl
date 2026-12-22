@@ -1,21 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { WishlistItem } from "@/lib/db";
 import { daysSinceDate } from "@/lib/dates";
-import { sanitizeExternalUrl } from "@/lib/domain";
-import { shouldAutoSelectInput } from "@/lib/device";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
-import { handleFormQuickSave } from "@/lib/keyboard";
 import { formatShareMoney } from "@/lib/share-types";
-import { PriorityRing } from "@/components/ui";
 import { useUndoToast } from "@/components/UndoToast";
 import { PageSizePagination, usePageSize } from "@/components/table/PageSizePagination";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { useUserCategories } from "@/components/useUserCategories";
-import { IconArrowRight, IconCheck, IconHeart, IconPlus, IconTrash } from "@/components/icons";
+import { IconHeart, IconPlus } from "@/components/icons";
 import WishlistAvoidedModal from "./WishlistAvoidedModal";
 import WishlistBookmarklet from "./WishlistBookmarklet";
 import WishlistConvertModal from "./WishlistConvertModal";
@@ -24,19 +19,14 @@ import { useCellEditing } from "@/components/table/useCellEditing";
 import { WishlistTable } from "./WishlistTable";
 import { WishlistToolbar } from "./WishlistToolbar";
 import { WishlistDialogs } from "./WishlistDialogs";
+import { WishlistEditorSheet } from "./WishlistEditorSheet";
 import { DEFAULT_COOLDOWN_DAYS, filterAndSortWishlist, type SortDirection, type WishlistSortKey } from "./wishlist-list";
-import WishlistQuickAdd, { type WishlistQuickAddDetails } from "./WishlistQuickAdd";
+import WishlistQuickAdd from "./WishlistQuickAdd";
+import { useWishlistQuickAdd } from "./useWishlistQuickAdd";
+import { useWishlistConvert } from "./useWishlistConvert";
+import { CooldownBanner, ConvertedNotice } from "./WishlistNotices";
 
 const COMMON_CATEGORIES = CATEGORIES;
-
-const EMPTY_DETAILS: WishlistQuickAddDetails = {
-  category: "misc",
-  subcategory: "",
-  url: "",
-  notes: "",
-  priority: 50,
-  cooldownDays: "30",
-};
 
 export default function WishlistClient({
   currency,
@@ -70,41 +60,21 @@ export default function WishlistClient({
   const [pageSize, setPageSize] = usePageSize();
   const [sort, setSort] = useState<{ key: WishlistSortKey; direction: SortDirection }>({ key: "waiting", direction: "desc" });
 
-  // Quick add: the one-line bar plus the collapsible "More details" panel
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [addName, setAddName] = useState("");
-  const [addPrice, setAddPrice] = useState("");
-  const [addDetails, setAddDetails] = useState<WishlistQuickAddDetails>(EMPTY_DETAILS);
-  const [addBusy, setAddBusy] = useState(false);
-  const [addError, setAddError] = useState<string | null>(null);
-  const [origin, setOrigin] = useState("https://gosmpl.app");
-  const addNameRef = useRef<HTMLInputElement>(null);
+  const {
+    showAddForm, setShowAddForm, addName, setAddName, addPrice, setAddPrice, addDetails, setAddDetails,
+    addBusy, addError, origin, addNameRef, handleAddSubmit,
+  } = useWishlistQuickAdd(() => load());
+  const {
+    convertingItem, setConvertingItem, convertPrice, setConvertPrice, convertBusy, convertError,
+    convertedNotice, openConvert, handleConvertSubmit,
+  } = useWishlistConvert(() => load());
 
   // General edit popup state
   const [editingItem, setEditingItem] = useState<WishlistItem | null>(null);
-  const editNameInputRef = useRef<HTMLInputElement>(null);
-  const [editName, setEditName] = useState("");
-  const [editCategory, setEditCategory] = useState("");
-  const [editSubcategory, setEditSubcategory] = useState("");
-  const [editPrice, setEditPrice] = useState("");
-  const [editUrl, setEditUrl] = useState("");
-  const [editNotes, setEditNotes] = useState("");
-  const [editPriority, setEditPriority] = useState<number>(50);
-  const [editCooldown, setEditCooldown] = useState("30");
-  const [editBusy, setEditBusy] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
-
   // Inline cell edit state
   const editing = useCellEditing((id, patch) => saveInline(id, patch));
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { userCategories, subOptions } = useUserCategories();
-
-  // Convert to inventory modal state
-  const [convertingItem, setConvertingItem] = useState<WishlistItem | null>(null);
-  const [convertPrice, setConvertPrice] = useState("");
-  const [convertBusy, setConvertBusy] = useState(false);
-  const [convertError, setConvertError] = useState<string | null>(null);
-  const [convertedNotice, setConvertedNotice] = useState<{ name: string; id: number } | null>(null);
 
   // Multi-select bulk actions
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -142,48 +112,6 @@ export default function WishlistClient({
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setOrigin(window.location.origin);
-      const sp = new URLSearchParams(window.location.search);
-      const preName = (sp.get("name") || sp.get("title") || "").trim();
-      const prePrice = (sp.get("price") || "").trim();
-      const preUrl = sanitizeExternalUrl((sp.get("url") || "").trim());
-      const preNotes = (sp.get("notes") || sp.get("text") || "").trim();
-      if (sp.get("add") === "1" || preName || preUrl) {
-        if (preName) setAddName(preName.slice(0, 120));
-        if (prePrice && Number.isFinite(Number(prePrice))) setAddPrice(prePrice);
-        if (preUrl) setAddDetails((prev) => ({ ...prev, url: preUrl }));
-        if (preNotes && preNotes !== preUrl) setAddDetails((prev) => ({ ...prev, notes: preNotes.slice(0, 500) }));
-        setShowAddForm(true);
-        window.history.replaceState({}, "", "/wishlist");
-      }
-    }
-  }, []);
-
-  // Focus the name field when the "More details" panel opens, but only on
-  // devices where that does not pop up an on-screen keyboard.
-  useEffect(() => {
-    if (!showAddForm) return;
-    if (addNameRef.current && shouldAutoSelectInput()) {
-      addNameRef.current.focus();
-      addNameRef.current.select();
-    }
-  }, [showAddForm]);
-
-  // Auto-select item name on desktop devices when the edit modal opens,
-  // but avoid focusing on phones/ipads to prevent keyboard clutter.
-  useEffect(() => {
-    if (!editingItem) return;
-    const timer = setTimeout(() => {
-      if (editNameInputRef.current && shouldAutoSelectInput()) {
-        editNameInputRef.current.focus();
-        editNameInputRef.current.select();
-      }
-    }, 50);
-    return () => clearTimeout(timer);
-  }, [editingItem]);
 
   const readyToDecide = useMemo(
     () => (items ?? []).filter((it) => (daysSinceDate(it.createdAt.slice(0, 10)) ?? 0) >= (it.cooldownDays ?? DEFAULT_COOLDOWN_DAYS)),
@@ -262,109 +190,6 @@ export default function WishlistClient({
     }
   };
 
-  // Submit the one-line quick add, or the full form when "More details" is open.
-  const handleAddSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const name = addName.trim();
-    if (!name || addBusy) return;
-    setAddBusy(true);
-    setAddError(null);
-
-    try {
-      const price = addPrice.trim() === "" ? null : Number(addPrice);
-      const body = showAddForm
-        ? {
-            name,
-            category: addDetails.category.trim() || "misc",
-            subcategory: addDetails.subcategory.trim(),
-            price,
-            url: addDetails.url.trim(),
-            notes: addDetails.notes.trim(),
-            priority: addDetails.priority,
-            cooldownDays: Number(addDetails.cooldownDays) || DEFAULT_COOLDOWN_DAYS,
-          }
-        : { name, price };
-
-      const res = await fetch("/api/wishlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setAddError(data.error ?? "Failed to save item.");
-        setAddBusy(false);
-        return;
-      }
-
-      setAddName("");
-      setAddPrice("");
-      if (showAddForm) {
-        setAddDetails(EMPTY_DETAILS);
-        setShowAddForm(false);
-      }
-      setAddBusy(false);
-      load();
-    } catch {
-      setAddError("Network error. Try again.");
-      setAddBusy(false);
-    }
-  };
-
-  // Start edit (general edit popup opened by clicking item name)
-  const openEdit = (item: WishlistItem) => {
-    setEditingItem(item);
-    setEditName(item.name);
-    setEditCategory(item.category);
-    setEditSubcategory(item.subcategory || "");
-    setEditPrice(item.price === null ? "" : String(item.price));
-    setEditUrl(item.url);
-    setEditNotes(item.notes);
-    setEditPriority(item.priority);
-    setEditCooldown(String(item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS));
-    setEditError(null);
-  };
-
-  // Submit edit
-  const handleEditSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingItem || !editName.trim()) return;
-    setEditBusy(true);
-    setEditError(null);
-
-    try {
-      const res = await fetch(`/api/wishlist/${editingItem.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: editName.trim(),
-          category: editCategory.trim() || "misc",
-          subcategory: editSubcategory.trim(),
-          price: editPrice.trim() === "" ? null : Number(editPrice),
-          url: editUrl.trim(),
-          notes: editNotes.trim(),
-          priority: editPriority,
-          cooldownDays: Number(editCooldown) || DEFAULT_COOLDOWN_DAYS,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setEditError(data.error ?? "Failed to update item.");
-        setEditBusy(false);
-        return;
-      }
-
-      setEditingItem(null);
-      setEditBusy(false);
-      load();
-    } catch {
-      setEditError("Network error. Try again.");
-      setEditBusy(false);
-    }
-  };
-
   // Inline cell save
   const saveInline = async (id: number, patch: Record<string, unknown>) => {
     try {
@@ -418,45 +243,6 @@ export default function WishlistClient({
     void skipItem(item, true);
   };
 
-  // Start conversion to inventory
-  const openConvert = (item: WishlistItem) => {
-    setConvertingItem(item);
-    setConvertPrice(item.price === null ? "" : String(item.price));
-    setConvertError(null);
-  };
-
-  // Confirm conversion
-  const handleConvertSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!convertingItem) return;
-    setConvertBusy(true);
-    setConvertError(null);
-
-    try {
-      const res = await fetch(`/api/wishlist/${convertingItem.id}/convert`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purchasePrice: convertPrice.trim() === "" ? null : Number(convertPrice) }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setConvertError(data.error ?? "Failed to move item to inventory.");
-        setConvertBusy(false);
-        return;
-      }
-
-      const data = await res.json();
-      setConvertedNotice({ name: convertingItem.name, id: data.item.id });
-      setConvertingItem(null);
-      setConvertBusy(false);
-      load();
-    } catch {
-      setConvertError("Network error. Try again.");
-      setConvertBusy(false);
-    }
-  };
-
   return (
     <div className="space-y-5">
       <WishlistToolbar
@@ -482,40 +268,11 @@ export default function WishlistClient({
         onToggleAdd={() => setShowAddForm(!showAddForm)}
       />
 
-      {/* ---------------- Cooldown complete banner ---------------- */}
-      {readyToDecide.length > 0 && (
-        <div className="rounded-xl border border-accent/40 bg-accent-soft/50 px-4 py-3 text-sm">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-semibold text-ink">
-                {readyToDecide.length === 1
-                  ? `${readyToDecide[0].cooldownDays ?? DEFAULT_COOLDOWN_DAYS} days passed — still want "${readyToDecide[0].name}"?`
-                  : `${readyToDecide.length} items finished their cooldown — ready to decide`}
-              </p>
-              <p className="text-xs text-muted">Buy it on purpose, or skip it to add its price to your money-not-spent total.</p>
-            </div>
-            {readyToDecide.length === 1 && (
-              <div className="flex items-center gap-2 shrink-0">
-                <button type="button" onClick={() => openConvert(readyToDecide[0])} className="btn-primary px-3 py-1.5 text-xs">Bought it</button>
-                <button type="button" onClick={() => handleDelete(readyToDecide[0])} className="btn-secondary px-3 py-1.5 text-xs">Skip it</button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <CooldownBanner ready={readyToDecide} onBuy={openConvert} onSkip={handleDelete} />
 
       <WishlistBookmarklet origin={origin} />
 
-      {/* ---------------- Notice if converted ---------------- */}
-      {convertedNotice && (
-        <div className="flex items-center justify-between rounded-xl border border-accent bg-accent-soft px-4 py-3 text-sm text-accent">
-          <div className="flex items-center gap-2">
-            <IconCheck width={18} height={18} />
-            <span><strong>{convertedNotice.name}</strong> was moved to your inventory!</span>
-          </div>
-          <Link href={`/items/${convertedNotice.id}`} className="inline-flex items-center gap-1 font-semibold underline hover:text-accent-solid">View item <IconArrowRight aria-hidden="true" /></Link>
-        </div>
-      )}
+      {convertedNotice && <ConvertedNotice notice={convertedNotice} />}
 
       {/* ---------------- Quick add: one line + "More details" ---------------- */}
       <WishlistQuickAdd
@@ -568,7 +325,7 @@ export default function WishlistClient({
             onToggleOne={toggleOne}
             onSkip={(item) => void skipItem(item, true)}
             onConvert={openConvert}
-            onEdit={openEdit}
+            onEdit={setEditingItem}
           />
 
           <WishlistTable
@@ -582,7 +339,7 @@ export default function WishlistClient({
             editing={editing}
             categoryOptions={categoryOptions}
             subOptions={subOptions}
-            onOpen={openEdit}
+            onOpen={setEditingItem}
             onSkip={handleDelete}
             onConvert={openConvert}
           />
@@ -591,98 +348,19 @@ export default function WishlistClient({
         </div>
       )}
 
-      {/* ---------------- Edit Modal ---------------- */}
-      {editingItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-          <form onSubmit={handleEditSubmit} onKeyDown={handleFormQuickSave} className="card animate-rise w-full max-w-lg space-y-4 p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <h2 className="display text-xl">Edit wishlist item</h2>
-              <button type="button" onClick={() => setEditingItem(null)} className="text-xs text-muted hover:text-ink">Close</button>
-            </div>
-
-            {editError && <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">{editError}</div>}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="label" htmlFor="edit-name">Item name *</label>
-                <input ref={editNameInputRef} id="edit-name" className="input" required value={editName} onChange={(e) => setEditName(e.target.value)} />
-              </div>
-              <div>
-                <label className="label" htmlFor="edit-price">Price ({currencySymbol})</label>
-                <input id="edit-price" type="number" min="0" step="0.01" className="input" placeholder="e.g. 120" value={editPrice} onChange={(e) => setEditPrice(e.target.value)} />
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="label" htmlFor="edit-cat">Category</label>
-                <input id="edit-cat" list="edit-category-suggestions" className="input" value={editCategory} onChange={(e) => setEditCategory(e.target.value)} />
-                <datalist id="edit-category-suggestions">
-                  {categoryNames.map((c) => (<option key={c} value={c} />))}
-                </datalist>
-              </div>
-              <div>
-                <label className="label" htmlFor="edit-subcat">Subcategory</label>
-                <input id="edit-subcat" list="edit-subcategory-suggestions" className="input" value={editSubcategory} onChange={(e) => setEditSubcategory(e.target.value)} />
-                <datalist id="edit-subcategory-suggestions">
-                  {subOptions(editCategory).map((s) => (<option key={s} value={s} />))}
-                </datalist>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="label mb-0" htmlFor="edit-priority">Priority</label>
-                <span className="text-xs font-semibold tabular text-muted">{editPriority}</span>
-              </div>
-              <div className="flex items-center gap-3 min-w-0">
-                <PriorityRing priority={editPriority} size={38} stroke={3.5} />
-                <input id="edit-priority" type="range" min="0" max="100" value={editPriority} onChange={(e) => setEditPriority(Number(e.target.value))} className="flex-1 min-w-0 accent-brand h-2 bg-wash rounded-lg cursor-pointer" />
-                <input type="number" min="0" max="100" value={editPriority} onChange={(e) => { const val = e.target.value === "" ? 0 : Math.min(100, Math.max(0, Number(e.target.value))); setEditPriority(val); }} className="input w-16 shrink-0 py-1 px-2 text-center text-sm font-semibold tabular" />
-              </div>
-            </div>
-
-            <div>
-              <label className="label" htmlFor="edit-cooldown">Cooldown (days)</label>
-              <input id="edit-cooldown" type="number" min="1" max="3650" value={editCooldown} onChange={(e) => setEditCooldown(e.target.value)} className="input w-28 tabular" />
-              <p className="text-xs text-muted mt-1">Default is 30 days.</p>
-            </div>
-
-            <div>
-              <label className="label" htmlFor="edit-url">Store / Shopping Link</label>
-              <input id="edit-url" type="url" className="input" placeholder="https://..." value={editUrl} onChange={(e) => setEditUrl(e.target.value)} />
-            </div>
-
-            <div>
-              <label className="label" htmlFor="edit-notes">Notes</label>
-              <textarea id="edit-notes" rows={2} className="input" placeholder="Why do you want this?" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} />
-            </div>
-
-            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-line-soft">
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => { const target = editingItem; setEditingItem(null); void skipItem(target, true); }} className="btn-danger text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial" title="Skip (counts as money not spent)">
-                  <IconTrash width={14} height={14} />
-                  Skip (count as saved)
-                </button>
-                <button type="button" onClick={() => { const target = editingItem; setEditingItem(null); void skipItem(target, false); }} className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 flex-1 sm:flex-initial" title="Remove without counting it as money not spent">
-                  Remove without counting
-                </button>
-                <button type="button" onClick={() => { const target = editingItem; setEditingItem(null); setConvertingItem(target); setConvertPrice(target.price != null ? String(target.price) : ""); }} className="btn-secondary text-xs sm:text-sm py-2 px-3 inline-flex items-center justify-center gap-1.5 text-accent hover:bg-accent-soft flex-1 sm:flex-initial" title="Mark as bought and move to inventory">
-                  <IconCheck width={14} height={14} />
-                  Bought
-                </button>
-              </div>
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setEditingItem(null)} className="btn border border-line flex-1 sm:flex-initial">Cancel</button>
-                <button type="submit" disabled={editBusy} className="btn-primary flex-1 sm:flex-initial" title="Save changes (⌘+Enter / Ctrl+Enter)">
-                  {editBusy ? "Saving…" : "Save changes"}
-                  <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">⌘↵</kbd>
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-      )}
+      <WishlistEditorSheet
+        item={editingItem}
+        currencySymbol={currencySymbol}
+        categoryNames={categoryNames}
+        subOptions={subOptions}
+        onClose={() => setEditingItem(null)}
+        onSaved={(saved) =>
+          setItems((prev) => (prev ? prev.map((it) => (it.id === saved.id ? { ...it, ...saved } : it)) : prev))
+        }
+        onSkip={(item) => void skipItem(item, true)}
+        onRemove={(item) => void skipItem(item, false)}
+        onConvert={openConvert}
+      />
 
       {convertingItem && (
         <WishlistConvertModal

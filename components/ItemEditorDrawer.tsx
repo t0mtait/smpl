@@ -7,13 +7,13 @@ import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { isOffloadedItem } from "@/lib/domain";
 import { compressImage } from "@/lib/image-compression";
-import { handleFormQuickSave } from "@/lib/keyboard";
 import { shouldAutoSelectInput } from "@/lib/device";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { EditorSheet } from "@/components/EditorSheet";
 import { ItemPhoto } from "@/components/ui";
 import { useUndoToast } from "@/components/UndoToast";
-import { IconArrowRight, IconCopy, IconFlame, IconTrash, IconUndo, IconX } from "@/components/icons";
+import { IconArrowRight, IconCopy, IconFlame, IconTrash, IconUndo } from "@/components/icons";
 
 type Usage = "daily" | "monthly" | "rare" | "seasonal";
 
@@ -122,15 +122,6 @@ export function ItemEditorDrawer({
     }, 60);
     return () => clearTimeout(t);
   }, [itemId]);
-
-  useEffect(() => {
-    if (!itemId) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !confirmDelete) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [itemId, confirmDelete, onClose]);
 
   if (!item) return null;
 
@@ -317,325 +308,280 @@ export function ItemEditorDrawer({
   const returnTo = query ? `${pathname}?${query}` : pathname;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="item-drawer-title"
-    >
-      <form
-        onSubmit={save}
-        onKeyDown={handleFormQuickSave}
-        className="animate-rise flex h-full w-full flex-col bg-card shadow-xl sm:max-w-md sm:border-l sm:border-line"
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
-          <div className="min-w-0">
-            <h2 id="item-drawer-title" className="display truncate text-xl">
-              Edit item
-            </h2>
-            <Link
-              href={`/items/${item.id}?returnTo=${encodeURIComponent(returnTo)}`}
-              className="inline-flex items-center gap-1 text-xs text-muted underline transition-colors hover:text-accent"
-            >
-              View full item page
-              <IconArrowRight aria-hidden="true" />
-            </Link>
-          </div>
+    <EditorSheet
+      title="Edit item"
+      subtitle={
+        <Link
+          href={`/items/${item.id}?returnTo=${encodeURIComponent(returnTo)}`}
+          className="inline-flex items-center gap-1 text-xs text-muted underline transition-colors hover:text-accent"
+        >
+          View full item page
+          <IconArrowRight aria-hidden="true" />
+        </Link>
+      }
+      error={error}
+      busy={busy}
+      closeOnEscape={!confirmDelete}
+      onClose={onClose}
+      onSubmit={save}
+      actions={
+        <>
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-lg p-1.5 text-muted transition-colors hover:bg-wash hover:text-ink"
+            onClick={duplicate}
+            disabled={actionBusy || busy}
+            className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
           >
-            <IconX width={18} height={18} />
+            <IconCopy width={14} height={14} />
+            Duplicate
           </button>
-        </div>
-
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-          {error ? (
-            <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">
-              {error}
-            </div>
-          ) : null}
-
-          {/* Photo */}
-          <div className="flex items-center gap-3">
-            <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-line bg-wash">
-              <ItemPhoto src={photoPath ? `/api/photos/${photoPath}` : null} alt={item.name} />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void uploadPhoto(f);
-                }}
-              />
-              <button
-                type="button"
-                className="btn-secondary text-xs py-1.5 px-3"
-                onClick={() => fileRef.current?.click()}
-                disabled={photoBusy}
-              >
-                {photoBusy ? "Working…" : photoPath ? "Replace photo" : "Add photo"}
-              </button>
-              {photoPath ? (
-                <button
-                  type="button"
-                  className="text-xs text-muted underline hover:text-danger"
-                  onClick={removePhoto}
-                  disabled={photoBusy}
-                >
-                  Remove
-                </button>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="label" htmlFor="drawer-name">Name *</label>
-              <input
-                ref={nameRef}
-                id="drawer-name"
-                className="input"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="label" htmlFor="drawer-brand">Brand</label>
-              <input
-                id="drawer-brand"
-                className="input"
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="label" htmlFor="drawer-cat">Category</label>
-              <select
-                id="drawer-cat"
-                className="input"
-                value={category}
-                onChange={(e) => {
-                  setCategory(e.target.value);
-                  setSubcategory("");
-                }}
-              >
-                {(categoryChoices.includes(category) ? categoryChoices : [category, ...categoryChoices]).map((c) => (
-                  <option key={c} value={c}>
-                    {formatCategory(c)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="drawer-subcat">Subcategory</label>
-              <select
-                id="drawer-subcat"
-                className="input"
-                value={subcategory}
-                onChange={(e) => setSubcategory(e.target.value)}
-              >
-                <option value="">None</option>
-                {subOptions(category, subcategory).map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="drawer-quality">Quality</label>
-              <select
-                id="drawer-quality"
-                className="input"
-                value={quality}
-                onChange={(e) => setQuality(e.target.value)}
-              >
-                <option value="">— None —</option>
-                <option value="high">High</option>
-                <option value="medium">Medium</option>
-                <option value="low">Low</option>
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="drawer-usage">Usage</label>
-              <select
-                id="drawer-usage"
-                className="input"
-                value={usage}
-                onChange={(e) => setUsage(e.target.value as Usage)}
-              >
-                <option value="daily">Heavy</option>
-                <option value="monthly">Occasional</option>
-                <option value="rare">Rare</option>
-                <option value="seasonal">Seasonal</option>
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="drawer-paid">Paid ({currencySymbol})</label>
-              <input
-                id="drawer-paid"
-                type="number"
-                min="0"
-                step="0.01"
-                className="input"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="label" htmlFor="drawer-value">Value ({currencySymbol})</label>
-              <input
-                id="drawer-value"
-                type="number"
-                min="0"
-                step="0.01"
-                className="input"
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-              />
-            </div>
-            <div className="col-span-2">
-              <label className="label" htmlFor="drawer-location">Location</label>
-              <input
-                id="drawer-location"
-                className="input"
-                placeholder="e.g. Hall closet, Garage shelf"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="label" htmlFor="drawer-acquired">Acquired</label>
-              <input
-                id="drawer-acquired"
-                type="date"
-                className="input"
-                value={acquired}
-                onChange={(e) => setAcquired(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="label" htmlFor="drawer-offloaded">{offloadLabel}</label>
-              <input
-                id="drawer-offloaded"
-                type="date"
-                className="input"
-                value={offloadedDate}
-                onChange={(e) => setOffloadedDate(e.target.value)}
-              />
-            </div>
-            {isPurgatory ? (
-              <div className="col-span-2">
-                <label className="label" htmlFor="drawer-purgatory">Added to Purgatory</label>
-                <input
-                  id="drawer-purgatory"
-                  type="date"
-                  className="input"
-                  value={purgatoryDate}
-                  onChange={(e) => setPurgatoryDate(e.target.value)}
-                />
-              </div>
-            ) : null}
-            <div className="col-span-2">
-              <label className="label" htmlFor="drawer-notes">Notes</label>
-              <textarea
-                id="drawer-notes"
-                rows={3}
-                className="input"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-3 border-t border-line bg-card px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="flex flex-wrap items-center gap-2">
+          {item.status === "owned" ? (
             <button
               type="button"
-              onClick={duplicate}
+              onClick={moveToPurgatory}
+              disabled={actionBusy || busy}
+              className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-clay hover:bg-clay-soft"
+            >
+              <IconFlame width={14} height={14} />
+              Purgatory
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={restore}
               disabled={actionBusy || busy}
               className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
             >
-              <IconCopy width={14} height={14} />
-              Duplicate
+              <IconUndo width={14} height={14} />
+              Restore
             </button>
-            {item.status === "owned" ? (
-              <button
-                type="button"
-                onClick={moveToPurgatory}
-                disabled={actionBusy || busy}
-                className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-clay hover:bg-clay-soft"
-              >
-                <IconFlame width={14} height={14} />
-                Purgatory
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={restore}
-                disabled={actionBusy || busy}
-                className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
-              >
-                <IconUndo width={14} height={14} />
-                Restore
-              </button>
-            )}
+          )}
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            disabled={actionBusy || busy}
+            className="btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+          >
+            <IconTrash width={14} height={14} />
+            Delete
+          </button>
+        </>
+      }
+      dialogs={
+        <ConfirmDialog
+          open={confirmDelete}
+          title="Delete item permanently?"
+          message={
+            <>
+              Are you sure you want to delete <strong className="text-ink">{item.name}</strong>? It will be
+              completely removed as if it was made by mistake, and won&apos;t count as sold, offloaded, or kept.
+            </>
+          }
+          confirmLabel="Delete permanently"
+          busy={actionBusy}
+          onConfirm={remove}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      }
+    >
+      {/* Photo */}
+      <div className="flex items-center gap-3">
+        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-line bg-wash">
+          <ItemPhoto src={photoPath ? `/api/photos/${photoPath}` : null} alt={item.name} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void uploadPhoto(f);
+            }}
+          />
+          <button
+            type="button"
+            className="btn-secondary text-xs py-1.5 px-3"
+            onClick={() => fileRef.current?.click()}
+            disabled={photoBusy}
+          >
+            {photoBusy ? "Working…" : photoPath ? "Replace photo" : "Add photo"}
+          </button>
+          {photoPath ? (
             <button
               type="button"
-              onClick={() => setConfirmDelete(true)}
-              disabled={actionBusy || busy}
-              className="btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              className="text-xs text-muted underline hover:text-danger"
+              onClick={removePhoto}
+              disabled={photoBusy}
             >
-              <IconTrash width={14} height={14} />
-              Delete
+              Remove
             </button>
-          </div>
-          <div className="flex items-center justify-end gap-2">
-            <button type="button" onClick={onClose} className="btn-secondary px-3.5 py-2 text-sm">
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
-              title="Save changes (⌘+Enter / Ctrl+Enter)"
-            >
-              {busy ? "Saving…" : "Save changes"}
-              <kbd className="ml-1 hidden items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 font-sans text-[10px] opacity-90 sm:inline-flex">
-                ⌘↵
-              </kbd>
-            </button>
-          </div>
+          ) : null}
         </div>
-      </form>
+      </div>
 
-      <ConfirmDialog
-        open={confirmDelete}
-        title="Delete item permanently?"
-        message={
-          <>
-            Are you sure you want to delete <strong className="text-ink">{item.name}</strong>? It will be
-            completely removed as if it was made by mistake, and won&apos;t count as sold, offloaded, or kept.
-          </>
-        }
-        confirmLabel="Delete permanently"
-        busy={actionBusy}
-        onConfirm={remove}
-        onCancel={() => setConfirmDelete(false)}
-      />
-    </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="label" htmlFor="drawer-name">Name *</label>
+          <input
+            ref={nameRef}
+            id="drawer-name"
+            className="input"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="drawer-brand">Brand</label>
+          <input
+            id="drawer-brand"
+            className="input"
+            value={brand}
+            onChange={(e) => setBrand(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="drawer-cat">Category</label>
+          <select
+            id="drawer-cat"
+            className="input"
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setSubcategory("");
+            }}
+          >
+            {(categoryChoices.includes(category) ? categoryChoices : [category, ...categoryChoices]).map((c) => (
+              <option key={c} value={c}>
+                {formatCategory(c)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="drawer-subcat">Subcategory</label>
+          <select
+            id="drawer-subcat"
+            className="input"
+            value={subcategory}
+            onChange={(e) => setSubcategory(e.target.value)}
+          >
+            <option value="">None</option>
+            {subOptions(category, subcategory).map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="drawer-quality">Quality</label>
+          <select
+            id="drawer-quality"
+            className="input"
+            value={quality}
+            onChange={(e) => setQuality(e.target.value)}
+          >
+            <option value="">— None —</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="drawer-usage">Usage</label>
+          <select
+            id="drawer-usage"
+            className="input"
+            value={usage}
+            onChange={(e) => setUsage(e.target.value as Usage)}
+          >
+            <option value="daily">Heavy</option>
+            <option value="monthly">Occasional</option>
+            <option value="rare">Rare</option>
+            <option value="seasonal">Seasonal</option>
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="drawer-paid">Paid ({currencySymbol})</label>
+          <input
+            id="drawer-paid"
+            type="number"
+            min="0"
+            step="0.01"
+            className="input"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="drawer-value">Value ({currencySymbol})</label>
+          <input
+            id="drawer-value"
+            type="number"
+            min="0"
+            step="0.01"
+            className="input"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </div>
+        <div className="col-span-2">
+          <label className="label" htmlFor="drawer-location">Location</label>
+          <input
+            id="drawer-location"
+            className="input"
+            placeholder="e.g. Hall closet, Garage shelf"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="drawer-acquired">Acquired</label>
+          <input
+            id="drawer-acquired"
+            type="date"
+            className="input"
+            value={acquired}
+            onChange={(e) => setAcquired(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="drawer-offloaded">{offloadLabel}</label>
+          <input
+            id="drawer-offloaded"
+            type="date"
+            className="input"
+            value={offloadedDate}
+            onChange={(e) => setOffloadedDate(e.target.value)}
+          />
+        </div>
+        {isPurgatory ? (
+          <div className="col-span-2">
+            <label className="label" htmlFor="drawer-purgatory">Added to Purgatory</label>
+            <input
+              id="drawer-purgatory"
+              type="date"
+              className="input"
+              value={purgatoryDate}
+              onChange={(e) => setPurgatoryDate(e.target.value)}
+            />
+          </div>
+        ) : null}
+        <div className="col-span-2">
+          <label className="label" htmlFor="drawer-notes">Notes</label>
+          <textarea
+            id="drawer-notes"
+            rows={3}
+            className="input"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </div>
+      </div>
+    </EditorSheet>
   );
 }

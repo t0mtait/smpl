@@ -163,6 +163,16 @@ try {
     await row(WISH).waitFor();
   });
 
+  await step("a wishlist row opens the edit sheet", async () => {
+    await row(WISH).click({ position: { x: 200, y: 8 } });
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("button", { name: /Skip/ }).waitFor();
+    await sheet.getByRole("button", { name: /Remove without counting/ }).waitFor();
+    await sheet.getByRole("button", { name: /Bought/ }).waitFor();
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+  });
+
   await step("skip it: money-not-spent goes up", async () => {
     await row(WISH).getByRole("button", { name: "Remove from wishlist" }).click();
     await page.getByRole("button", { name: /\$300 kept by skipping 1 purchase/ }).waitFor();
