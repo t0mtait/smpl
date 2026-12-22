@@ -34,7 +34,47 @@ export function msUntilNextReminder(hourUtc: number, now = new Date()): number {
   return next.getTime() - now.getTime();
 }
 
-type FetchLike = (url: string, init: { method: string; headers: Record<string, string> }) => Promise<unknown>;
+type FetchLike = (
+  url: string,
+  init: { method: string; headers: Record<string, string> }
+) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+
+type Log = Pick<Console, "log" | "warn">;
+
+/**
+ * Make the daily call and log how it went. Never throws. Only counts are
+ * logged: the provider's error text can contain email addresses.
+ */
+export async function runReminderCall(
+  url: string,
+  secret: string,
+  fetchImpl: FetchLike = fetch,
+  log: Log = console
+): Promise<void> {
+  try {
+    const res = await fetchImpl(url, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${secret}` },
+    });
+    if (!res.ok) {
+      log.warn(`[reminders] daily cooldown call returned ${res.status}`);
+      return;
+    }
+    const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!data) {
+      log.warn("[reminders] daily cooldown call returned an unreadable body");
+      return;
+    }
+    const count = (v: unknown) => (Array.isArray(v) ? v.length : Number(v) || 0);
+    log.log(
+      `[reminders] due=${count(data.due)} sent=${count(data.sent)} skipped=${count(data.skipped)} errors=${count(data.errors)}`
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const safe = secret ? message.split(secret).join("[redacted]") : message;
+    log.warn(`[reminders] daily cooldown call failed: ${safe}`);
+  }
+}
 
 /**
  * Arm a daily POST to the cooldown endpoint on this process.
@@ -54,15 +94,7 @@ export function startReminderCron(
   const port = env.PORT || "3000";
   const url = `http://127.0.0.1:${port}/api/reminders/cooldown`;
 
-  const tick = () => {
-    void fetchImpl(url, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${secret}` },
-    }).catch((err: unknown) => {
-      const message = err instanceof Error ? err.message : String(err);
-      console.warn(`[reminders] daily cooldown call failed: ${message}`);
-    });
-  };
+  const tick = () => void runReminderCall(url, secret, fetchImpl);
 
   const day = 24 * 60 * 60 * 1000;
   setTimeout(() => {
