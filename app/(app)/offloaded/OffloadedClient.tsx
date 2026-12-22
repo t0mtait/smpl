@@ -246,6 +246,7 @@ export default function OffloadedClient({
         onQuarterChange={setQuarterFilter}
         currentQuarterLabel={currentQuarterLabel}
         onShare={() => setShowShareModal(true)}
+        names={items.map((i) => i.name)}
       />
 
       {quarterFilter === "this_quarter" && (

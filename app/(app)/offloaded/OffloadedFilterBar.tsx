@@ -2,7 +2,8 @@
 
 import type { RefObject } from "react";
 import { formatCategory } from "@/lib/format";
-import { IconSearch, IconSparkles } from "@/components/icons";
+import { IconSparkles } from "@/components/icons";
+import { SearchField } from "@/components/SearchField";
 
 export function OffloadedFilterBar({
   searchInputRef,
@@ -17,6 +18,7 @@ export function OffloadedFilterBar({
   onQuarterChange,
   currentQuarterLabel,
   onShare,
+  names,
 }: {
   searchInputRef: RefObject<HTMLInputElement | null>;
   query: string;
@@ -30,17 +32,12 @@ export function OffloadedFilterBar({
   onQuarterChange: (value: "all" | "this_quarter") => void;
   currentQuarterLabel: string;
   onShare: () => void;
+  names: string[];
 }) {
   return (
     <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
-      <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end xl:justify-between">
-        <div className="min-w-[180px] flex-1 xl:max-w-[260px]">
-          <label className="label hidden sm:block" htmlFor="offload-q">Search</label>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint"><IconSearch width={15} height={15} /></span>
-            <input ref={searchInputRef} id="offload-q" className="input pl-9 text-xs sm:text-sm py-1.5 sm:py-2" placeholder="Search offloaded items…" value={query} onChange={(e) => onQueryChange(e.target.value)} />
-          </div>
-        </div>
+      <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
+        <SearchField id="offload-q" inputRef={searchInputRef} value={query} onChange={onQueryChange} names={names} />
 
         <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-3">
           <div className="sm:w-36">
@@ -71,7 +68,7 @@ export function OffloadedFilterBar({
           )}
         </div>
 
-        <div className="flex items-center">
+        <div className="flex items-center sm:ml-auto">
           <button type="button" onClick={onShare} className="btn-secondary text-xs sm:text-sm flex items-center gap-1.5" title="Share your declutter wins"><IconSparkles width={15} height={15} />Share win</button>
         </div>
       </div>

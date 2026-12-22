@@ -4,7 +4,8 @@ import type { RefObject } from "react";
 import Link from "next/link";
 import { formatCategory } from "@/lib/format";
 import { currentQuarter } from "@/lib/dates";
-import { IconExport, IconPlus, IconSearch } from "@/components/icons";
+import { IconExport, IconPlus } from "@/components/icons";
+import { SearchField } from "@/components/SearchField";
 
 export type ItemsFilterBarProps = {
   /** Kept by the caller so the `/` shortcut can focus the search field. */
@@ -22,6 +23,8 @@ export type ItemsFilterBarProps = {
   categories: string[];
   subcategories: string[];
   onImport: () => void;
+  /** Item names for the search placeholder. */
+  names: string[];
 };
 
 /**
@@ -44,44 +47,14 @@ export function ItemsFilterBar({
   categories,
   subcategories,
   onImport,
+  names,
 }: ItemsFilterBarProps) {
   return (
     <>
       <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
         {/* Controls: Search, filters & Add Item */}
-        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end xl:justify-between">
-          {/* Mobile search row: Add item & Import to the left of search bar on mobile */}
-          <div className="flex items-center gap-1.5 flex-1 min-w-[200px] xl:max-w-[340px]">
-            <Link
-              href="/items/new"
-              className="btn-primary sm:hidden px-2.5 py-2 text-xs font-semibold shrink-0"
-              title="Add item"
-            >
-              <IconPlus width={15} height={15} />
-              Add
-            </Link>
-            <button
-              type="button"
-              onClick={onImport}
-              className="btn-secondary sm:hidden px-2 py-2 text-xs font-semibold shrink-0"
-              title="Import from spreadsheet"
-            >
-              Import
-            </button>
-            <div className="relative flex-1">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint">
-                <IconSearch width={15} height={15} />
-              </span>
-              <input
-                ref={searchInputRef}
-                id="q"
-                className="input pl-9"
-                placeholder="Search name, brand, location…"
-                value={query}
-                onChange={(e) => onQueryChange(e.target.value)}
-              />
-            </div>
-          </div>
+        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
+          <SearchField id="q" inputRef={searchInputRef} value={query} onChange={onQueryChange} names={names} />
 
           {/* Filters: Usage, Category, Subcategory, Acquired */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:flex sm:items-end sm:gap-2.5">
@@ -147,8 +120,8 @@ export function ItemsFilterBar({
             </div>
           </div>
 
-          {/* Desktop Add item & Import buttons */}
-          <div className="hidden sm:flex items-center gap-2">
+          {/* Add item & Import */}
+          <div className="flex items-center gap-2 sm:ml-auto">
             <button
               type="button"
               onClick={onImport}

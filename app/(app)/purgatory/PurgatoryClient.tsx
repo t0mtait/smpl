@@ -9,7 +9,7 @@ import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { daysSinceDate } from "@/lib/dates";
 import { useUserCategories } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
-import { IconBox, IconSearch } from "@/components/icons";
+import { IconBox } from "@/components/icons";
 import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { PageSizePagination, usePageSize } from "@/components/table/PageSizePagination";
@@ -18,6 +18,7 @@ import { useCellEditing } from "@/components/table/useCellEditing";
 import PurgatoryMobileList from "./PurgatoryMobileList";
 import { PurgatoryDialogs } from "./PurgatoryDialogs";
 import { PurgatoryTable, type PurgatorySortKey } from "./PurgatoryTable";
+import { SearchField } from "@/components/SearchField";
 
 type SortDirection = "asc" | "desc";
 
@@ -246,26 +247,9 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   return (
     <div className="space-y-5">
       <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
-        <div className="flex w-full flex-row items-center gap-2 sm:flex-wrap sm:items-end xl:justify-between">
-          <div className="min-w-0 flex-1 xl:max-w-[260px]">
-            <label className="label hidden sm:block" htmlFor="purgatory-q">
-              Search
-            </label>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint">
-                <IconSearch width={15} height={15} />
-              </span>
-              <input
-                ref={searchInputRef}
-                id="purgatory-q"
-                className="input pl-9 text-xs sm:text-sm py-1.5 sm:py-2"
-                placeholder="Search purgatory…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="w-32 sm:w-40 shrink-0">
+        <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
+          <SearchField id="purgatory-q" inputRef={searchInputRef} value={query} onChange={setQuery} names={items.map((i) => i.name)} />
+          <div className="w-full sm:w-40 shrink-0">
             <label className="label hidden sm:block" htmlFor="purgatory-cat">
               Category
             </label>

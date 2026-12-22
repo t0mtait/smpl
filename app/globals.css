@@ -252,6 +252,16 @@
 }
 
 @layer components {
+  /* The drawn caret blinks only while it is at rest (components/SmoothCaret). */
+  .smooth-caret-blink {
+    animation: smooth-caret-blink 1.1s steps(1) infinite;
+  }
+  @keyframes smooth-caret-blink {
+    50% {
+      visibility: hidden;
+    }
+  }
+
   /* Display headings share Lora with the rest of the UI. */
   .display {
     font-family: var(--font-display), ui-serif, Georgia, Cambria, serif;

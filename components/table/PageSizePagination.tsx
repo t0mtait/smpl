@@ -4,8 +4,9 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { Pagination } from "@/components/ui";
 
 export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
-const STORAGE_KEY = "smpl-page-size";
-const DEFAULT_PAGE_SIZE = 25;
+// A new key, so a size saved under the old default does not override 10.
+const STORAGE_KEY = "smpl-rows-per-page";
+const DEFAULT_PAGE_SIZE = 10;
 
 /** The user's preferred rows per page, remembered across tables and visits. */
 export function usePageSize(): [number, (size: number) => void] {
@@ -49,7 +50,7 @@ export function PageSizePagination({
   const sizeSelectId = useId();
   if (totalItems === 0) return null;
   return (
-    <div>
+    <div className="flex flex-wrap items-center justify-between [&>*:first-child]:flex-1">
       <Pagination
         currentPage={currentPage}
         totalItems={totalItems}
@@ -57,7 +58,7 @@ export function PageSizePagination({
         onPageChange={onPageChange}
       />
       {totalItems > PAGE_SIZE_OPTIONS[0] ? (
-        <div className="flex items-center justify-end gap-2 px-4 pb-3 text-xs text-muted">
+        <div className="flex items-center justify-end gap-2 px-4 py-1.5 text-xs text-muted">
           <label htmlFor={sizeSelectId}>Rows per page</label>
           <select
             id={sizeSelectId}

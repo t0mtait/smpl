@@ -28,8 +28,8 @@ const STATUS_OPTIONS = [
 ];
 
 /** Shared cell padding — the table itself only renders at sm and up. */
-const CELL = "px-4 py-2.5 align-middle";
-const CELL_R = "px-4 py-2.5 align-middle text-right";
+const CELL = "px-4 py-1 align-middle";
+const CELL_R = "px-4 py-1 align-middle text-right";
 const QUARTER_CHIP = "inline-block rounded px-2 py-0.5 text-[11px] font-medium tabular";
 
 type Options = { value: string; label: string }[];
@@ -66,20 +66,20 @@ export function OffloadedTable({
       <table className="w-full min-w-[960px] border-collapse text-left">
         <thead className="sticky top-0 z-10 bg-card">
           <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-            <th scope="col" className="w-10 px-4 py-2.5 align-middle text-center">
+            <th scope="col" className="w-10 px-4 py-1 align-middle text-center">
               <input type="checkbox" aria-label="Select all items on this page" checked={allPageSelected} onChange={onToggleAll} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
             </th>
             {COLUMNS.map((col) => (
               <SortableTh key={col.key} label={col.label} active={sort.key === col.key} direction={sort.direction} onSort={() => onSort(col.key)} align={col.align} className="px-4" />
             ))}
-            <th scope="col" className="px-4 py-2.5 align-middle text-right">Actions</th>
+            <th scope="col" className="px-4 py-1 align-middle text-right">Actions</th>
           </tr>
         </thead>
         <tbody>
           {items.map((item) => {
             const statusInfo = getItemStatusInfo(item);
             return (
-              <tr key={item.id} className="h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
+              <tr key={item.id} className="h-12 border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
                 <td className={`${CELL} w-10 text-center`} onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => onToggleOne(item.id)} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
                 </td>

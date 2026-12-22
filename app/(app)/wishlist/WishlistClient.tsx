@@ -237,7 +237,7 @@ export default function WishlistClient({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <WishlistToolbar
         itemCount={items !== null ? items.length : initialSavedCount}
         totalCost={items !== null ? items.reduce((sum, i) => sum + (i.price ?? 0), 0) : initialSumCost}
@@ -257,6 +257,7 @@ export default function WishlistClient({
         onSubcategoryChange={setSubcategoryFilter}
         categories={categories}
         subcategories={subcategories}
+        names={(items ?? []).map((i) => i.name)}
         showAddForm={showAddForm}
         onToggleAdd={() => setShowAddForm(!showAddForm)}
       />
