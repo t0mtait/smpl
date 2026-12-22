@@ -101,6 +101,7 @@ function toUser(row: Record<string, unknown>): User {
     avatarPath: (row.avatar_path as string | null) ?? null,
     currency: (row.currency as string) || "USD",
     emailReminders: row.email_reminders === undefined ? true : Number(row.email_reminders) !== 0,
+    autoPhotos: row.auto_photos === undefined ? true : Number(row.auto_photos) !== 0,
     plan: ((row.plan as string) || "free") === "premium" ? "premium" : "free",
     subscriptionInterval: (row.subscription_interval as "monthly" | "yearly" | "trial") ?? null,
     subscriptionRenewsAt: (row.subscription_renews_at as string) ?? null,
@@ -158,6 +159,7 @@ export function updateUserProfile(
     avatarPath?: string | null;
     currency?: string;
     emailReminders?: boolean;
+    autoPhotos?: boolean;
   }
 ): User | null {
   const existing = getUserById(id);
@@ -189,6 +191,10 @@ export function updateUserProfile(
   if (typeof fields.emailReminders === "boolean") {
     sets.push("email_reminders = ?");
     args.push(fields.emailReminders ? 1 : 0);
+  }
+  if (typeof fields.autoPhotos === "boolean") {
+    sets.push("auto_photos = ?");
+    args.push(fields.autoPhotos ? 1 : 0);
   }
 
   if (sets.length === 0) return existing;

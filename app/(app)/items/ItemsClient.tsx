@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { Item } from "@/lib/db";
+import { requestAutoPhoto } from "@/lib/auto-photo-client";
 import { CATEGORIES, formatCategory } from "@/lib/format";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
@@ -253,7 +254,10 @@ function InventoryInner({
       });
       if (res.ok) {
         const data = await res.json();
-        setItems((prev) => prev ? prev.map((it) => (it.id === id ? { ...it, ...data.item } : it)) : null);
+        const merge = (next: Item) =>
+          setItems((prev) => prev ? prev.map((it) => (it.id === id ? { ...it, ...next } : it)) : null);
+        merge(data.item);
+        if ("brand" in patch) void requestAutoPhoto(id).then((updated) => updated && merge(updated));
       } else {
         setError("Failed to save changes.");
       }

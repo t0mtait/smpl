@@ -114,6 +114,9 @@ The container runs on port `5011` by default with persistent SQLite data and upl
 | `RESEND_API_KEY` | *unset* | Sends cooldown and password-reset email through [Resend](https://resend.com). |
 | `EMAIL_WEBHOOK_URL` | *unset* | Alternative to Resend: POST reminder and reset messages as JSON to this URL. |
 | `EMAIL_FROM` | `smpl. <reminders@gosmpl.app>` | From address for outbound mail. |
+| `OPENVERSE_CLIENT_ID` | *unset* | [Openverse](https://openverse.org) credential for automatic item photos. They stay off until both credentials are set. |
+| `OPENVERSE_CLIENT_SECRET` | *unset* | The matching secret. |
+| `OPENVERSE_DAILY_LIMIT` | `200` | Photo searches per day across all accounts. |
 | `ADMIN_USER_ID` | `1` | The account allowed to use operator endpoints from a browser session (the first account, for single-owner installs) |
 | `SMPL_BACKUP_MIN_INTERVAL_MS` | `300000` | Minimum gap between automatic cloud backups (R2/S3) |
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { WishlistItem } from "@/lib/db";
+import { requestAutoPhoto } from "@/lib/auto-photo-client";
 
 /** Buying a wishlist item: the confirm modal's state, the request and the notice. */
 export function useWishlistConvert(onConverted: () => void) {
@@ -40,6 +41,7 @@ export function useWishlistConvert(onConverted: () => void) {
       }
 
       const data = await res.json();
+      void requestAutoPhoto(data.item.id);
       setConvertedNotice({ name: convertingItem.name, id: data.item.id });
       setConvertingItem(null);
       setConvertBusy(false);

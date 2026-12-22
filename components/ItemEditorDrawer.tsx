@@ -12,6 +12,8 @@ import { useUserCategories, type UserCategoryGroup } from "@/components/useUserC
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EditorSheet } from "@/components/EditorSheet";
 import { ItemPhoto } from "@/components/ui";
+import { PhotoCredit } from "@/components/PhotoCredit";
+import { requestAutoPhoto } from "@/lib/auto-photo-client";
 import { PasteImageButton } from "@/components/PasteImageButton";
 import { useImagePaste } from "@/components/useImagePaste";
 import { useUndoToast } from "@/components/UndoToast";
@@ -80,6 +82,8 @@ export function ItemEditorDrawer({
   const [purgatoryDate, setPurgatoryDate] = useState("");
   const [notes, setNotes] = useState("");
   const [photoPath, setPhotoPath] = useState<string | null>(null);
+  // Credit for an automatic photo; empty once the user replaces or removes it.
+  const [photoCredit, setPhotoCredit] = useState({ text: "", url: "" });
 
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -108,6 +112,9 @@ export function ItemEditorDrawer({
     setPurgatoryDate(dateInputValue(item.purgatoryDate));
     setNotes(item.description || "");
     setPhotoPath(item.photoPath);
+    setPhotoCredit(
+      item.photoSource === "auto" ? { text: item.photoCredit, url: item.photoCreditUrl } : { text: "", url: "" }
+    );
     setError(null);
     // Only re-seed when the opened item changes, not on every parent re-render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,6 +182,8 @@ export function ItemEditorDrawer({
     const data = await res.json();
     onSaved(data.item as Item);
     onClose();
+    // Not awaited: the sheet is already closed, and lists merge by id.
+    void requestAutoPhoto(item.id).then((updated) => updated && onSaved(updated));
   };
 
   const uploadPhoto = async (file: File) => {
@@ -193,6 +202,7 @@ export function ItemEditorDrawer({
       }
       const data = await res.json();
       setPhotoPath(data.photoPath ?? null);
+      setPhotoCredit({ text: "", url: "" });
       if (data.item) onSaved(data.item as Item);
     } catch {
       setError("Could not process that image.");
@@ -218,6 +228,7 @@ export function ItemEditorDrawer({
       return;
     }
     setPhotoPath(null);
+    setPhotoCredit({ text: "", url: "" });
     const data = await res.json();
     if (data.item) onSaved(data.item as Item);
   };
@@ -431,6 +442,8 @@ export function ItemEditorDrawer({
           <span className="text-[11px] text-muted">or paste an image</span>
         </div>
       </div>
+
+      {photoPath && photoCredit.text ? <PhotoCredit credit={photoCredit.text} url={photoCredit.url} /> : null}
 
       <div className="grid grid-cols-2 gap-3">
         <div>

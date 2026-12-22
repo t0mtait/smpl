@@ -9,6 +9,7 @@ import { isOffloadedItem } from "@/lib/domain";
 import { IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { compressImage } from "@/lib/image-compression";
+import { requestAutoPhoto } from "@/lib/auto-photo-client";
 import { PasteImageButton } from "@/components/PasteImageButton";
 import { useImagePaste } from "@/components/useImagePaste";
 import { handleFormQuickSave, isQuickSaveKey } from "@/lib/keyboard";
@@ -292,6 +293,11 @@ export default function ItemForm({ item, initialCategories }: Props) {
         } catch {
           // Non-fatal if photo upload fails after item is saved
         }
+      }
+
+      // No chosen photo: give the automatic search a few seconds before leaving.
+      if (!photoFile && !(item && removePhoto)) {
+        await Promise.race([requestAutoPhoto(savedItemId), new Promise((r) => setTimeout(r, 6000))]);
       }
 
       router.push(`/items/${savedItemId}`);
