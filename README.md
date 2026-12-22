@@ -42,7 +42,7 @@ Built with **Next.js 15 (App Router)** and **Node 22's native `node:sqlite`**, i
 - **Framework:** [Next.js 15](https://nextjs.org/) (App Router, Server Actions, API routes)
 - **Runtime & Database:** [Node.js 22](https://nodejs.org/) with built-in `node:sqlite` (zero database servers or native C++ modules)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/) with a bespoke, accessible Warm Paper design system (WCAG AA certified)
-- **Typography:** Self-hosted *Inter* & *Fraunces* via `next/font/local` (fully offline, zero external font CDNs)
+- **Typography:** Self-hosted *Lora* via `next/font/local` (fully offline, zero external font CDNs)
 - **Testing:** Native Node test runner with 200+ unit and integration test assertions
 
 ---
@@ -114,6 +114,9 @@ The container runs on port `5011` by default with persistent SQLite data and upl
 | `RESEND_API_KEY` | *unset* | Sends cooldown and password-reset email through [Resend](https://resend.com). |
 | `EMAIL_WEBHOOK_URL` | *unset* | Alternative to Resend: POST reminder and reset messages as JSON to this URL. |
 | `EMAIL_FROM` | `smpl. <reminders@gosmpl.app>` | From address for outbound mail. |
+| `OPENVERSE_CLIENT_ID` | *unset* | [Openverse](https://openverse.org) credential for automatic item photos. They stay off until both credentials are set. |
+| `OPENVERSE_CLIENT_SECRET` | *unset* | The matching secret. |
+| `OPENVERSE_DAILY_LIMIT` | `200` | Photo searches per day across all accounts. |
 | `ADMIN_USER_ID` | `1` | The account allowed to use operator endpoints from a browser session (the first account, for single-owner installs) |
 | `SMPL_BACKUP_MIN_INTERVAL_MS` | `300000` | Minimum gap between automatic cloud backups (R2/S3) |
 
@@ -148,6 +151,8 @@ Run the full suite of unit and integration tests (money rounding, dates/DST, lif
 ```bash
 npm test
 ```
+
+`npm run smoke` builds the app and clicks through the five main screens in a headless browser, using a throwaway database.
 
 ---
 

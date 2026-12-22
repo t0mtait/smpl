@@ -30,6 +30,7 @@
 
 @layer base {
   :root {
+    --font-display: var(--font-sans);
     /* Warm paper neutrals — the whole app sits on these. */
     --c-paper: 246 244 239;
     --c-card: 255 255 255;
@@ -194,7 +195,7 @@
 
   body {
     @apply text-ink;
-    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans), ui-serif, Georgia, Cambria, serif;
     background-color: rgb(var(--c-paper));
     /* A very faint wash keeps the paper from reading as flat grey. The
        card colour is near-white in light mode and slightly lifted in
@@ -205,6 +206,10 @@
       rgb(var(--c-card) / 0) 60%
     );
     background-attachment: fixed;
+  }
+
+  kbd {
+    font-family: inherit;
   }
 
   /* Numeric data should line up in columns. */
@@ -247,14 +252,9 @@
 }
 
 @layer components {
-  /* Display headings use Fraunces — this is what gives the app a voice
-     instead of looking like every other Tailwind dashboard. */
+  /* Display headings share Lora with the rest of the UI. */
   .display {
-    font-family: var(--font-display), ui-serif, Georgia, serif;
-    /* Fraunces carries an optical-size axis: the browser picks the
-       letterforms that suit the rendered size, so large headings get
-       the high-contrast cut and small ones stay sturdy. */
-    font-optical-sizing: auto;
+    font-family: var(--font-display), ui-serif, Georgia, Cambria, serif;
     @apply font-normal text-ink;
   }
 

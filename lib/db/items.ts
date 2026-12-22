@@ -56,6 +56,9 @@ function toItem(row: Record<string, unknown>): Item {
     lastUsedAt: (row.last_used_at as string) ?? null,
     useFrequency: String(row.use_frequency) as UseFrequency,
     photoPath: (row.photo_path as string) ?? null,
+    photoSource: row.photo_source === "auto" ? "auto" : "",
+    photoCredit: String(row.photo_credit ?? ""),
+    photoCreditUrl: String(row.photo_credit_url ?? ""),
     priority: String(row.priority) as Priority,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
@@ -158,7 +161,7 @@ export function duplicateItem(ownerId: number, itemId: number): Item | null {
   const original = getItem(ownerId, itemId);
   if (!original) return null;
 
-  return createItem(ownerId, {
+  const copy = createItem(ownerId, {
     name: `${original.name} (Copy)`,
     brand: original.brand,
     category: original.category,
@@ -184,6 +187,15 @@ export function duplicateItem(ownerId: number, itemId: number): Item | null {
     photoPath: original.photoPath,
     priority: original.priority,
   });
+  getDb()
+    .prepare(
+      `UPDATE items
+       SET (photo_source, photo_credit, photo_credit_url, auto_photo_key) =
+           (SELECT photo_source, photo_credit, photo_credit_url, auto_photo_key FROM items WHERE id = ?)
+       WHERE id = ? AND owner_id = ?`
+    )
+    .run(original.id, copy.id, ownerId);
+  return getItem(ownerId, copy.id);
 }
 
 export function updateItem(ownerId: number, id: number, input: Partial<ItemInput>): Item | null {
@@ -255,8 +267,65 @@ export function updateItem(ownerId: number, id: number, input: Partial<ItemInput
       id,
       ownerId
     );
+  // A photo set this way is the user's own. auto_photo_key stays: it is what
+  // stops a removed automatic photo from coming back.
+  if (input.photoPath !== undefined && input.photoPath !== existing.photoPath) {
+    getDb()
+      .prepare("UPDATE items SET photo_source = '', photo_credit = '', photo_credit_url = '' WHERE id = ? AND owner_id = ?")
+      .run(id, ownerId);
+  }
   scheduleAutoBackup();
   return getItem(ownerId, id);
+}
+
+/** Point an item at another copy of the same photo, keeping its source and credit. */
+export function setItemPhotoFile(ownerId: number, id: number, photoPath: string): Item | null {
+  getDb()
+    .prepare("UPDATE items SET photo_path = ?, updated_at = datetime('now') WHERE id = ? AND owner_id = ?")
+    .run(photoPath, id, ownerId);
+  scheduleAutoBackup();
+  return getItem(ownerId, id);
+}
+
+/** The name and brand last searched for an automatic photo. */
+export function getAutoPhotoKey(ownerId: number, id: number): string {
+  const row = getDb()
+    .prepare("SELECT auto_photo_key FROM items WHERE id = ? AND owner_id = ?")
+    .get(id, ownerId) as { auto_photo_key?: string } | undefined;
+  return row?.auto_photo_key ?? "";
+}
+
+export function setAutoPhotoKey(ownerId: number, id: number, key: string): void {
+  getDb().prepare("UPDATE items SET auto_photo_key = ? WHERE id = ? AND owner_id = ?").run(key, id, ownerId);
+  scheduleAutoBackup();
+}
+
+/**
+ * Attach an automatic photo, unless the user added their own or renamed the
+ * item while the search was running. Returns null when it was not applied.
+ */
+export function saveAutoPhoto(
+  ownerId: number,
+  id: number,
+  searched: { name: string; brand: string },
+  photo: { path: string; credit: string; creditUrl: string; key: string }
+): { item: Item; previousPath: string | null } | null {
+  const result = withTransaction((d) => {
+    const before = getItem(ownerId, id);
+    if (!before || before.name !== searched.name || before.brand !== searched.brand) return null;
+    const res = d
+      .prepare(
+        `UPDATE items
+         SET photo_path = ?, photo_source = 'auto', photo_credit = ?, photo_credit_url = ?,
+             auto_photo_key = ?, updated_at = datetime('now')
+         WHERE id = ? AND owner_id = ? AND (photo_path IS NULL OR photo_source = 'auto')`
+      )
+      .run(photo.path, photo.credit, photo.creditUrl, photo.key, id, ownerId);
+    if (Number(res.changes) === 0) return null;
+    return { item: getItem(ownerId, id)!, previousPath: before.photoPath };
+  });
+  if (result) scheduleAutoBackup();
+  return result;
 }
 
 export function deleteItem(ownerId: number, id: number): boolean {

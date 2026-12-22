@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { getUserById, listUserCategories, updateUserSubscription } from "@/lib/db";
 import { isStripeConfigured, parseStripeSubscriptionState, stripe } from "@/lib/stripe";
+import { autoPhotoConfig } from "@/lib/auto-photo";
 import AccountClient from "./AccountClient";
 
 export const dynamic = "force-dynamic";
@@ -55,6 +56,7 @@ export default async function AccountPage({
       initialUser={freshUser}
       initialCategories={initialCategories}
       stripeEnabled={isStripeConfigured()}
+      autoPhotosAvailable={autoPhotoConfig() !== null}
     />
   );
 }

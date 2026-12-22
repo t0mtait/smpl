@@ -29,6 +29,8 @@ interface AccountClientProps {
   initialCategories?: UserCategoryData[];
   stats?: AccountStats;
   initialBackup?: unknown;
+  /** True when the server has photo-search credentials. */
+  autoPhotosAvailable?: boolean;
 }
 
 /**
@@ -43,7 +45,7 @@ function initialIntervalFor(user: User): Interval {
   return user.plan === "premium" ? "monthly" : "trial";
 }
 
-export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true }: AccountClientProps) {
+export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, autoPhotosAvailable = false }: AccountClientProps) {
   const router = useRouter();
 
   const [user, setUser] = useState<User>(initialUser);
@@ -151,6 +153,29 @@ export default function AccountClient({ initialUser, initialCategories = [], str
       return {
         ok: false,
         error: err instanceof Error ? err.message : "Failed to update reminders",
+      };
+    }
+  };
+
+  const handleToggleAutoPhotos = async (autoPhotos: boolean): Promise<ProfileResult> => {
+    try {
+      const res = await fetch("/api/user/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ autoPhotos }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || "Failed to update photo setting");
+      }
+      const data = (await res.json()) as { user?: User };
+      if (data.user) setUser(data.user);
+      router.refresh();
+      return { ok: true };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Failed to update photo setting",
       };
     }
   };
@@ -270,6 +295,8 @@ export default function AccountClient({ initialUser, initialCategories = [], str
         avatarBusy={avatarBusy}
         onSave={handleSaveProfile}
         onToggleReminders={handleToggleReminders}
+        autoPhotosAvailable={autoPhotosAvailable}
+        onToggleAutoPhotos={handleToggleAutoPhotos}
         onUploadAvatar={handleUploadAvatar}
         onRemoveAvatar={handleRemoveAvatar}
       />

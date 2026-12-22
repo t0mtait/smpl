@@ -1,6 +1,6 @@
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { getItem, duplicateItem, updateItem } from "@/lib/db";
+import { getItem, duplicateItem, setItemPhotoFile } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { getFile, saveFile } from "@/lib/storage";
 import { parsePositiveIntId } from "@/lib/validation";
@@ -34,7 +34,7 @@ export async function POST(_req: Request, { params }: Ctx) {
           buffer: file.buffer,
           contentType: file.contentType || "application/octet-stream",
         });
-        item = updateItem(user.id, item.id, { photoPath: filename }) ?? item;
+        item = setItemPhotoFile(user.id, item.id, filename) ?? item;
       }
     } catch (err) {
       console.warn("Could not copy photo for duplicated item:", err);

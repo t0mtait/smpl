@@ -46,6 +46,8 @@ const tsc = spawnSync(
     "tests/keyboard.test.ts",
     "tests/security.test.ts",
     "tests/account.test.ts",
+    "tests/clipboard.test.ts",
+    "tests/auto-photo.test.ts",
     "lib/db.ts",
     "lib/db/connection.ts",
     "lib/db/migrations.ts",
@@ -70,6 +72,8 @@ const tsc = spawnSync(
     "lib/keyboard.ts",
     "lib/account-privacy.ts",
     "lib/reminder-cron.ts",
+    "lib/clipboard-image.ts",
+    "lib/auto-photo.ts",
     "--outDir",
     OUT,
     "--module",
@@ -121,6 +125,8 @@ runSuite("permissions", [path.join(OUT, "tests", "permissions.test.js")]);
 runSuite("keyboard", [path.join(OUT, "tests", "keyboard.test.js")]);
 runSuite("security", [path.join(OUT, "tests", "security.test.js")]);
 runSuite("account", [path.join(OUT, "tests", "account.test.js")]);
+runSuite("clipboard", [path.join(OUT, "tests", "clipboard.test.js")]);
+runSuite("auto-photo", [path.join(OUT, "tests", "auto-photo.test.js")]);
 runSuite("import", [path.join(ROOT, "tests", "import.test.mjs")]);
 runSuite("csv-import", [path.join(ROOT, "tests", "csv-import.test.mjs")]);
 

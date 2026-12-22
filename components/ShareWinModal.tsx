@@ -5,7 +5,7 @@ import { formatShareMoney } from "@/lib/share-types";
 import { IconCheck, IconCopy, IconExport, IconSparkles, IconX } from "./icons";
 
 /** Canvas font stacks, resolved from the loaded next/font CSS variables. */
-let canvasFonts = { sans: "Inter, system-ui, sans-serif", display: "Fraunces, Georgia, serif" };
+let canvasFonts = { sans: "Lora, Georgia, serif", display: "Lora, Georgia, serif" };
 
 function resolveCanvasFonts() {
   if (typeof document === "undefined") return;
@@ -13,8 +13,8 @@ function resolveCanvasFonts() {
   const sans = cs.getPropertyValue("--font-sans").trim();
   const display = cs.getPropertyValue("--font-display").trim();
   canvasFonts = {
-    sans: sans ? `${sans}, system-ui, sans-serif` : "Inter, system-ui, sans-serif",
-    display: display ? `${display}, Georgia, serif` : "Fraunces, Georgia, serif",
+    sans: sans ? `${sans}, Georgia, serif` : "Lora, Georgia, serif",
+    display: display ? `${display}, Georgia, serif` : "Lora, Georgia, serif",
   };
 }
 

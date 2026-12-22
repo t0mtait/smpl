@@ -41,6 +41,9 @@ export interface Item {
   lastUsedAt: string | null;
   useFrequency: UseFrequency;
   photoPath: string | null;
+  photoSource: "auto" | "";
+  photoCredit: string;
+  photoCreditUrl: string;
   priority: Priority;
   createdAt: string;
   updatedAt: string;
@@ -63,6 +66,7 @@ export interface User {
   avatarPath?: string | null;
   currency: string;
   emailReminders: boolean;
+  autoPhotos: boolean;
   /** Public share token. Absent until the owner shares for the first time. */
   shareToken?: string | null;
   plan: "free" | "premium";

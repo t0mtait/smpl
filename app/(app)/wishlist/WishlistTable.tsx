@@ -1,0 +1,177 @@
+"use client";
+
+import type { WishlistItem } from "@/lib/db";
+import { daysSinceDate } from "@/lib/dates";
+import { sanitizeExternalUrl } from "@/lib/domain";
+import { formatMoney } from "@/lib/format";
+import { CategoryTag, PriorityRing } from "@/components/ui";
+import { InlineCell, InlineEditor } from "@/components/table/InlineCells";
+import { SortableTh } from "@/components/table/SortableTh";
+import type { SharedTableProps } from "@/components/table/useCellEditing";
+import { IconCheck, IconExternalLink, IconPlus, IconTrash } from "@/components/icons";
+import { getDomain } from "./WishlistMobileList";
+import { DEFAULT_COOLDOWN_DAYS, type WishlistSortKey } from "./wishlist-list";
+
+const COLUMNS: { key: WishlistSortKey; label: string; align?: "left" | "right" }[] = [
+  { key: "name", label: "Item" },
+  { key: "priority", label: "Priority" },
+  { key: "category", label: "Category" },
+  { key: "price", label: "Price", align: "right" },
+  { key: "url", label: "Store Link" },
+  { key: "waiting", label: "Cooldown", align: "right" },
+];
+
+/** Shared cell padding — the table itself only renders at sm and up. */
+const CELL = "px-4 py-2.5 align-middle";
+const CELL_R = "px-4 py-2.5 align-middle text-right";
+
+const clampPriority = (value: string) => Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
+const clampCooldown = (value: string) =>
+  Math.min(3650, Math.max(1, Math.round(Number(value) || DEFAULT_COOLDOWN_DAYS)));
+
+function CooldownRing({ days, total }: { days: number; total: number }) {
+  const d = Math.max(0, days);
+  const pct = Math.min(d / total, 1);
+  const r = 18.5;
+  const c = 2 * Math.PI * r;
+  const ready = d >= total;
+
+  return (
+    <span className="inline-flex items-center justify-end" title={`${d} ${d === 1 ? "day" : "days"} waiting${ready ? " — cooldown passed (ready to purchase)" : ` · ${total - d}d remaining of ${total}d`}`}>
+      <span className="relative inline-flex h-10 w-10 items-center justify-center">
+        <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90" aria-hidden="true">
+          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="3" className="stroke-line" />
+          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${pct * c} ${c}`} className={ready ? "stroke-accent" : "stroke-accent/70"} />
+        </svg>
+        <span className={`tabular relative text-[11px] font-semibold ${ready ? "text-accent" : "text-ink"}`}>{Math.round(pct * 100)}%</span>
+      </span>
+    </span>
+  );
+}
+
+export function WishlistTable({
+  items,
+  sort,
+  onSort,
+  selectedIds,
+  allPageSelected,
+  onToggleOne,
+  onToggleAll,
+  editing,
+  categoryOptions,
+  subOptions,
+  onOpen,
+  onSkip,
+  onConvert,
+}: SharedTableProps<WishlistItem, WishlistSortKey> & {
+  categoryOptions: { value: string; label: string }[];
+  subOptions: (category: string, current?: string) => string[];
+  onOpen: (item: WishlistItem) => void;
+  onSkip: (item: WishlistItem) => void;
+  onConvert: (item: WishlistItem) => void;
+}) {
+  const { isEditing, start: startEdit, cancel: cancelEdit, save: saveInline } = editing;
+
+  return (
+    <div className="relative hidden overflow-x-auto sm:block">
+      <table className="w-full min-w-[960px] border-collapse text-left">
+        <thead className="sticky top-0 z-10 bg-card">
+          <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+            <th scope="col" className="w-10 px-4 py-2.5 align-middle text-center">
+              <input type="checkbox" aria-label="Select all items on this page" checked={allPageSelected} onChange={onToggleAll} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
+            </th>
+            {COLUMNS.map((col) => (
+              <SortableTh key={col.key} label={col.label} active={sort.key === col.key} direction={sort.direction} onSort={() => onSort(col.key)} align={col.align ?? "left"} className="px-4" />
+            ))}
+            <th scope="col" className="px-4 py-2.5 align-middle text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => {
+            const daysWaiting = daysSinceDate(item.createdAt.slice(0, 10)) ?? 0;
+            const cooldown = item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS;
+            const safeHref = sanitizeExternalUrl(item.url);
+            return (
+              <tr key={item.id} onClick={() => onOpen(item)} className="cursor-pointer h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
+                <td className={`${CELL} w-10 text-center`} onClick={(e) => e.stopPropagation()}>
+                  <input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => onToggleOne(item.id)} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
+                </td>
+                {/* Item Name (click to open the edit popup) */}
+                <th scope="row" className={`${CELL} text-left font-normal`}>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-[240px] cursor-pointer truncate text-left font-medium text-ink transition-colors hover:text-accent" title="Click to edit item">
+                    <span className="group-hover:underline underline-offset-2">{item.name}</span>
+                  </button>
+                  {item.notes && <p className="max-w-[240px] truncate text-[11px] font-normal text-muted" title={item.notes}>{item.notes}</p>}
+                </th>
+                {/* Priority */}
+                <td className={`${CELL} w-16 px-2`}>
+                  <InlineCell editing={isEditing(item.id, "priority")} onStartEdit={() => startEdit(item.id, "priority")} type="number" value={String(item.priority)} onSave={(v) => saveInline(item.id, { priority: clampPriority(v) })} onCancel={cancelEdit} title="Click to edit priority (0–100)">
+                    <PriorityRing priority={item.priority} size={40} stroke={3} />
+                  </InlineCell>
+                </td>
+                {/* Category & Subcategory */}
+                <td className={`${CELL} min-w-[210px] whitespace-nowrap`}>
+                  {isEditing(item.id, "category") ? (
+                    <InlineEditor type="select" value={item.category} options={categoryOptions} onSave={(v) => saveInline(item.id, { category: v })} onCancel={cancelEdit} />
+                  ) : isEditing(item.id, "subcategory") ? (
+                    <InlineEditor type="select" value={item.subcategory || ""} options={[{ value: "", label: "None" }, ...subOptions(item.category, item.subcategory).map((s) => ({ value: s, label: s }))]} onSave={(v) => saveInline(item.id, { subcategory: v })} onCancel={cancelEdit} />
+                  ) : (
+                    <CategoryTag category={item.category} subcategory={item.subcategory} showSubcategory onCategoryClick={(e) => { e.stopPropagation(); startEdit(item.id, "category"); }} onSubcategoryClick={(e) => { e.stopPropagation(); startEdit(item.id, "subcategory"); }} />
+                  )}
+                </td>
+                {/* Price */}
+                <td className={`${CELL_R} tabular text-[13px] font-medium text-ink`}>
+                  <InlineCell editing={isEditing(item.id, "price")} onStartEdit={() => startEdit(item.id, "price")} type="number" value={item.price === null ? "" : String(item.price)} onSave={(v) => saveInline(item.id, { price: v.trim() === "" ? null : Number(v) })} onCancel={cancelEdit} title="Click to edit price">
+                    {item.price !== null ? formatMoney(item.price) : <span className="text-muted">—</span>}
+                  </InlineCell>
+                </td>
+                {/* Store / Shopping Link */}
+                <td className={`${CELL} w-16 px-1 text-[13px]`}>
+                  {isEditing(item.id, "url") ? (
+                    <InlineEditor type="text" value={item.url} placeholder="https://..." onSave={(v) => saveInline(item.id, { url: v.trim() })} onCancel={cancelEdit} />
+                  ) : item.url ? (
+                    <div className="flex items-center gap-1.5">
+                      {safeHref ? (
+                        <a href={safeHref} onClick={(e) => e.stopPropagation()} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent hover:opacity-80 transition-opacity" title={`Visit ${item.url}`}>
+                          <IconExternalLink width={11} height={11} />
+                          <span className="max-w-[100px] truncate">{getDomain(item.url)}</span>
+                        </a>
+                      ) : (
+                        <span className="max-w-[100px] truncate text-[11px] text-muted" title={item.url}>{item.url}</span>
+                      )}
+                      <button type="button" onClick={(e) => { e.stopPropagation(); startEdit(item.id, "url"); }} className="text-[11px] text-muted hover:text-ink transition-colors" title="Edit link">Edit</button>
+                    </div>
+                  ) : (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); startEdit(item.id, "url"); }} className="inline-flex items-center gap-1 rounded border border-dashed border-line px-2 py-0.5 text-[11px] text-muted hover:border-line-strong hover:text-ink transition-colors" title="Add shopping link">
+                      <IconPlus width={11} height={11} />
+                      <span>Add link</span>
+                    </button>
+                  )}
+                </td>
+                {/* Cooldown */}
+                <td className={`${CELL_R} tabular text-[13px]`}>
+                  <InlineCell editing={isEditing(item.id, "cooldown")} onStartEdit={() => startEdit(item.id, "cooldown")} type="number" value={String(cooldown)} onSave={(v) => saveInline(item.id, { cooldownDays: clampCooldown(v) })} onCancel={cancelEdit} title="Click to edit cooldown days">
+                    <CooldownRing days={daysWaiting} total={cooldown} />
+                  </InlineCell>
+                </td>
+                {/* Actions: icon-only matching /items */}
+                <td className={`${CELL} text-right`}>
+                  <div className="inline-flex items-center justify-end gap-1">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onConvert(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft" title="I bought this: move to owned inventory">
+                      <IconCheck width={16} height={16} />
+                      <span className="sr-only">Mark as bought</span>
+                    </button>
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onSkip(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" title="Remove from wishlist">
+                      <IconTrash width={16} height={16} />
+                      <span className="sr-only">Remove from wishlist</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

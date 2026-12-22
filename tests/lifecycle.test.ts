@@ -396,6 +396,43 @@ console.log("\n── 9. Disposal, offload, wishlist undo ──");
 }
 
 /* -------------------------------------------------------------------------- */
+/* AUTOMATIC PHOTOS                                                           */
+/* -------------------------------------------------------------------------- */
+console.log("\n── Automatic photos ──");
+{
+  const lamp = db.createItem(user.id, {
+    name: "Desk lamp", brand: "Anglepoise", category: "home", description: "", location: "",
+    purchaseDate: null, purchasePrice: null, currentValue: null, status: "owned",
+    lastUsedAt: null, useFrequency: "unknown", photoPath: null, priority: "auto",
+  });
+  const searched = { name: lamp.name, brand: lamp.brand };
+  const found = (path: string) => ({ path, credit: "Lamp by Ann", creditUrl: "https://a.com", key: "anglepoise|desk lamp" });
+
+  const first = db.saveAutoPhoto(user.id, lamp.id, searched, found("auto-1.jpg"));
+  check("saveAutoPhoto works on an item with no photo", first?.item.photoPath === "auto-1.jpg");
+  check("saveAutoPhoto sets source and credit", first?.item.photoSource === "auto" && first.item.photoCredit === "Lamp by Ann");
+  const second = db.saveAutoPhoto(user.id, lamp.id, searched, found("auto-2.jpg"));
+  check("an automatic photo is replaced", second?.item.photoPath === "auto-2.jpg");
+  check("and the previous path is reported", second?.previousPath === "auto-1.jpg", String(second?.previousPath));
+  check("renamed during the search: not applied", db.saveAutoPhoto(user.id, lamp.id, { name: "Old name", brand: lamp.brand }, found("x.jpg")) === null);
+  check("another user's item: not applied", db.saveAutoPhoto(user.id + 999, lamp.id, searched, found("x.jpg")) === null);
+
+  const dup = db.duplicateItem(user.id, lamp.id);
+  check("a duplicate keeps source and credit", dup?.photoSource === "auto" && dup.photoCredit === "Lamp by Ann");
+  const moved = db.setItemPhotoFile(user.id, dup!.id, "copy.jpg");
+  check("giving the copy its own file keeps the credit", moved?.photoSource === "auto" && moved.photoCredit === "Lamp by Ann");
+
+  const mine = db.updateItem(user.id, lamp.id, { photoPath: "mine.jpg" });
+  check("an upload is the user's own", mine?.photoSource === "" && mine.photoCredit === "" && mine.photoCreditUrl === "");
+  check("saveAutoPhoto refuses the user's photo", db.saveAutoPhoto(user.id, lamp.id, searched, found("x.jpg")) === null);
+  check("the user's photo stays", db.getItem(user.id, lamp.id)?.photoPath === "mine.jpg");
+
+  db.updateItem(user.id, lamp.id, { photoPath: null });
+  check("removing a photo keeps the search key", db.getAutoPhotoKey(user.id, lamp.id) === "anglepoise|desk lamp");
+  check("schema version is 4", db.getSchemaVersion(db.getDb()) === 4);
+}
+
+/* -------------------------------------------------------------------------- */
 /* SUMMARY                                                                    */
 /* -------------------------------------------------------------------------- */
 console.log(`\nQA Lifecycle Suite: ${passed} passed, ${failed} failed`);

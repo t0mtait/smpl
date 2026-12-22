@@ -1,4 +1,6 @@
 /** Pure-helper checks: URL/redirect sanitising, id/email parsing, item predicates, DB migrations. */
+import fs from "node:fs";
+import path from "node:path";
 import {
   sanitizeExternalUrl,
   safeReturnTo,
@@ -99,6 +101,11 @@ check("reopen keeps busy_timeout 5000", reopenedTimeout.timeout === 5000, JSON.s
 check("reopen keeps the data", getItem(idemUser.id, idemItem.id)?.name === "Survives a reopen");
 runMigrations(reopened);
 check("re-running migrations is a no-op", getSchemaVersion(reopened) === versionBefore, String(getSchemaVersion(reopened)));
+
+const formatSource = fs.readFileSync(path.join(process.cwd(), "lib", "format.ts"), "utf8");
+for (let i = 1; i <= 8; i++) {
+  check(`chip ${i} is a literal Tailwind class`, formatSource.includes(`"bg-chip-${i}-soft text-chip-${i}"`));
+}
 
 if (failed) process.exit(1);
 console.log("security: all passed");

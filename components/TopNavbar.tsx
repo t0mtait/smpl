@@ -13,6 +13,8 @@ import {
   IconHouse,
   IconSparkles,
   IconTag,
+  IconArrowDown,
+  IconArrowUp,
 } from "@/components/icons";
 import { formatMoney } from "@/lib/format";
 
@@ -120,7 +122,7 @@ export function TopNavbar({
   const { title, icon, badgeClass } = resolveViewMeta(pathname, possessiveName);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-shell/90 backdrop-blur">
+    <header className="relative">
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
         {/* Left: Mobile brand mark + View icon & title */}
         <div className="flex items-center gap-2.5 min-w-0">
@@ -222,17 +224,19 @@ export function TopNavbar({
                 <span className="inline-flex items-center gap-0.5 text-[10px]">
                   <Link
                     href="/items?acquired=this_quarter"
-                    className="rounded px-0.5 text-clay hover:bg-clay-soft/60 hover:underline transition-colors"
+                    className="inline-flex items-center gap-0.5 rounded px-0.5 text-clay hover:bg-clay-soft/60 hover:underline transition-colors"
                     title={`View ${metrics.currentQuarterAcquired} acquired in ${metrics.currentQuarter}`}
                   >
-                    ↑{metrics.currentQuarterAcquired}
+                    <IconArrowUp aria-hidden="true" width={10} height={10} />
+                    {metrics.currentQuarterAcquired}
                   </Link>
                   <Link
                     href="/offloaded?quarter=this_quarter"
-                    className="rounded px-0.5 text-accent hover:bg-accent-soft/60 hover:underline transition-colors"
+                    className="inline-flex items-center gap-0.5 rounded px-0.5 text-accent hover:bg-accent-soft/60 hover:underline transition-colors"
                     title={`View ${metrics.currentQuarterOffloaded} offloaded in ${metrics.currentQuarter}`}
                   >
-                    ↓{metrics.currentQuarterOffloaded}
+                    <IconArrowDown aria-hidden="true" width={10} height={10} />
+                    {metrics.currentQuarterOffloaded}
                   </Link>
                 </span>
               </div>
@@ -290,7 +294,7 @@ export function TopNavbar({
       </div>
 
       {/* Compact mobile metrics row (< md) */}
-      <div className="md:hidden border-t border-line-soft bg-paper/60 px-2 py-1.5">
+      <div className="md:hidden px-2 py-1.5">
         <div className="grid grid-cols-4 divide-x divide-line text-center">
           <Link href="/items" className="px-1 block">
             <div className="text-[8px] font-semibold uppercase tracking-wider text-muted">Owned</div>
@@ -323,11 +327,13 @@ export function TopNavbar({
                   ? `+${metrics.currentQuarterNet}`
                   : metrics.currentQuarterNet}
               </Link>
-              <Link href="/items?acquired=this_quarter" className="text-[9px] text-clay">
-                ↑{metrics.currentQuarterAcquired}
+              <Link href="/items?acquired=this_quarter" className="inline-flex items-center gap-0.5 text-[9px] text-clay">
+                <IconArrowUp aria-hidden="true" width={10} height={10} />
+                {metrics.currentQuarterAcquired}
               </Link>
-              <Link href="/offloaded?quarter=this_quarter" className="text-[9px] text-accent">
-                ↓{metrics.currentQuarterOffloaded}
+              <Link href="/offloaded?quarter=this_quarter" className="inline-flex items-center gap-0.5 text-[9px] text-accent">
+                <IconArrowDown aria-hidden="true" width={10} height={10} />
+                {metrics.currentQuarterOffloaded}
               </Link>
             </div>
           </div>

@@ -351,10 +351,32 @@ function migrateV3(d: DatabaseSync): void {
   }
 }
 
+/** v4: automatic item photos — where a photo came from, and who to credit. */
+function migrateV4(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    ensureColumn(d, "items", "photo_source", "photo_source TEXT NOT NULL DEFAULT ''");
+    ensureColumn(d, "items", "photo_credit", "photo_credit TEXT NOT NULL DEFAULT ''");
+    ensureColumn(d, "items", "photo_credit_url", "photo_credit_url TEXT NOT NULL DEFAULT ''");
+    ensureColumn(d, "items", "auto_photo_key", "auto_photo_key TEXT NOT NULL DEFAULT ''");
+    ensureColumn(d, "users", "auto_photos", "auto_photos INTEGER NOT NULL DEFAULT 1");
+    d.exec("PRAGMA user_version = 4;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
   { version: 3, run: migrateV3 },
+  { version: 4, run: migrateV4 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

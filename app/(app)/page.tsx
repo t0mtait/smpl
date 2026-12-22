@@ -7,6 +7,7 @@ import { daysSinceDate } from "@/lib/dates";
 import { DashboardActionStrip } from "@/components/DashboardActionStrip";
 import { PossessionsOverTimeChart } from "@/components/PossessionsOverTimeChart";
 import { CategoryHierarchyChart } from "@/components/CategoryHierarchyChart";
+import { IconArrowRight } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -84,10 +85,11 @@ export default async function DashboardPage() {
           <h2 className="display text-lg">Items by category</h2>
           <Link
             href="/items?sort=category"
-            className="text-xs text-muted hover:text-accent font-medium transition-colors shrink-0"
+            className="inline-flex items-center gap-1 text-xs text-muted hover:text-accent font-medium transition-colors shrink-0"
             title="View all items sorted by category"
           >
-            View all →
+            View all
+            <IconArrowRight aria-hidden="true" />
           </Link>
         </div>
         <div className="flex-1 flex flex-col min-h-0">

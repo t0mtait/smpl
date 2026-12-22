@@ -7,6 +7,7 @@ import { getCachedDisposals } from "@/lib/queries";
 import { isOffloadedItem, safeReturnTo } from "@/lib/domain";
 import { parsePositiveIntId } from "@/lib/validation";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
+import { PhotoCredit } from "@/components/PhotoCredit";
 import { ActiveSectionSync } from "@/components/NavigationContext";
 import { StatusTag, CategoryTag } from "@/components/ui";
 import { IconArrowLeft, IconPencil } from "@/components/icons";
@@ -101,10 +102,17 @@ export default async function ItemPage({
         {/* ---------------- Main ---------------- */}
         <div className="space-y-6">
           <header className="animate-rise flex flex-col gap-5 sm:flex-row sm:items-start">
-            <PhotoLightbox
-              src={item.photoPath ? `/api/photos/${item.photoPath}` : null}
-              alt={item.name}
-            />
+            <div className="space-y-1.5">
+              <PhotoLightbox
+                src={item.photoPath ? `/api/photos/${item.photoPath}` : null}
+                alt={item.name}
+              />
+              {item.photoSource === "auto" && item.photoCredit ? (
+                <div className="max-w-[220px]">
+                  <PhotoCredit credit={item.photoCredit} url={item.photoCreditUrl} />
+                </div>
+              ) : null}
+            </div>
             <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="display text-4xl leading-[1.1]">{item.name}</h1>

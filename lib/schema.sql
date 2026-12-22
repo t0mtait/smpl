@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
   avatar_path   TEXT,
   currency      TEXT    NOT NULL DEFAULT 'USD',
   email_reminders INTEGER NOT NULL DEFAULT 1,
+  auto_photos   INTEGER NOT NULL DEFAULT 1,
   -- A bootstrap account holds data that predates accounts. It has no
   -- password, cannot log in, and is claimed by the first real registration.
   is_bootstrap  INTEGER NOT NULL DEFAULT 0,
@@ -92,6 +93,11 @@ CREATE TABLE IF NOT EXISTS items (
   last_used_at    TEXT,
   use_frequency   TEXT    NOT NULL DEFAULT 'unknown',
   photo_path      TEXT,
+  -- 'auto' for a photo found automatically; anything else is the owner's own.
+  photo_source     TEXT   NOT NULL DEFAULT '',
+  photo_credit     TEXT   NOT NULL DEFAULT '',
+  photo_credit_url TEXT   NOT NULL DEFAULT '',
+  auto_photo_key   TEXT   NOT NULL DEFAULT '',
   priority        TEXT    NOT NULL DEFAULT 'auto',
   created_at      TEXT    NOT NULL DEFAULT (datetime('now')),
   updated_at      TEXT    NOT NULL DEFAULT (datetime('now'))

@@ -30,6 +30,8 @@ export function UserAvatar({
 
   if (src && !imgError) {
     return (
+      // Served by an authenticated route, which the next/image optimizer cannot call.
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={src}
         alt={displayName}

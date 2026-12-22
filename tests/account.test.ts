@@ -14,7 +14,7 @@ import {
   planPasswordReset,
   settleBillingBeforeDelete,
 } from "../lib/account-privacy.ts";
-import { msUntilNextReminder, reminderCronConfig } from "../lib/reminder-cron.ts";
+import { msUntilNextReminder, reminderCronConfig, runReminderCall } from "../lib/reminder-cron.ts";
 
 let passed = 0;
 let failed = 0;
@@ -252,7 +252,32 @@ async function billingChecks(): Promise<void> {
   );
 }
 
+/* ------------------------------------------------------ the call's logging */
+async function reminderCallChecks() {
+  const secret = "s3cret-value";
+  const run = async (fetchImpl: Parameters<typeof runReminderCall>[2]) => {
+    const lines: string[] = [];
+    const push = (line: unknown) => void lines.push(String(line));
+    await runReminderCall("http://127.0.0.1:3000/x", secret, fetchImpl, { log: push, warn: push });
+    return lines.join("\n");
+  };
+  const reply = (status: number, json: () => Promise<unknown>) => async () => ({ ok: status < 300, status, json });
+
+  const ok = await run(reply(200, async () => ({ due: 2, sent: 1, skipped: 0, errors: ["a@b.com bounced"] })));
+  eq("a 200 logs only the counts", ok, "[reminders] due=2 sent=1 skipped=0 errors=1");
+  const bad = await run(reply(500, async () => ({})));
+  eq("a 500 logs the status", bad, "[reminders] daily cooldown call returned 500");
+  const rejected = await run(async () => {
+    throw new Error(`connect failed for Bearer ${secret}`);
+  });
+  eq("a rejected fetch is logged without the secret", rejected.includes(secret), false);
+  eq("and still says it failed", rejected.includes("daily cooldown call failed"), true);
+  const garbled = await run(reply(200, async () => JSON.parse("<html>")));
+  eq("a non-JSON body does not throw", garbled.includes("unreadable"), true);
+}
+
 billingChecks()
+  .then(reminderCallChecks)
   .then(() => {
     console.log(`\nAccount tests: ${passed} passed, ${failed} failed.`);
     if (failed > 0) process.exit(1);

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { IconArrowDown, IconArrowUp } from "@/components/icons";
 
 /** An accessible, sortable column heading (`aria-sort` + direction arrow). */
 export function SortableTh({
@@ -30,13 +31,17 @@ export function SortableTh({
       <button
         type="button"
         onClick={onSort}
-        className={`inline-flex items-center gap-1.5 rounded transition-colors hover:text-ink ${
+        className={`inline-flex items-center gap-1.5 rounded uppercase tracking-[inherit] transition-colors hover:text-ink ${
           active ? "text-ink" : "text-muted"
         }`}
       >
         {label}
         <span aria-hidden="true" className={`text-[9px] leading-none ${active ? "opacity-100" : "opacity-0"}`}>
-          {direction === "asc" ? "▲" : "▼"}
+          {direction === "asc" ? (
+            <IconArrowUp width={10} height={10} />
+          ) : (
+            <IconArrowDown width={10} height={10} />
+          )}
         </span>
       </button>
       {children}

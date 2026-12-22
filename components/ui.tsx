@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { formatCategory, getCategoryStyle, getSubcategoryStyle } from "@/lib/format";
 
 /** 28px thumbnail + name + location, used in table name cells. */

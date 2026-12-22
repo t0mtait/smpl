@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatCategory, formatMoney } from "@/lib/format";
 import type { CategoryHierarchy } from "@/lib/stats";
+import { IconArrowLeft } from "@/components/icons";
 
 interface CategoryHierarchyChartProps {
   hierarchy: CategoryHierarchy;
@@ -354,19 +355,20 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
   return (
     <div className="flex flex-1 flex-col gap-2 h-full">
       {/* Top control & inspection bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="min-h-[20px] flex items-center gap-2 text-muted">
+      <div className="flex flex-col gap-2 text-sm">
+        <div className="min-h-[28px] flex items-center gap-2 text-muted">
           {drilledLayout && (
             <button
               type="button"
               onClick={handleResetDrill}
               className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 text-[11px] font-medium text-ink hover:border-accent hover:text-accent transition-colors shrink-0"
             >
-              ← All categories
+              <IconArrowLeft aria-hidden="true" />
+              All categories
             </button>
           )}
           {activeSubObj ? (
-            <span className="flex flex-wrap items-center gap-1.5 text-ink">
+            <span className="flex flex-wrap items-center gap-1.5 text-[15px] text-ink">
               <span
                 className="inline-block h-2 w-2 rounded-full shrink-0"
                 style={{ backgroundColor: activeSubObj.cat.color }}
@@ -384,7 +386,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
               <span className="tabular text-muted">({activeSubObj.sub.pct}%)</span>
             </span>
           ) : activeCatObj ? (
-            <span className="flex flex-wrap items-center gap-1.5 text-ink">
+            <span className="flex flex-wrap items-center gap-1.5 text-[15px] text-ink">
               <span
                 className="inline-block h-2 w-2 rounded-full shrink-0"
                 style={{ backgroundColor: activeCatObj.color }}
@@ -400,11 +402,11 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
               <span className="tabular text-muted">({activeCatObj.pct}%)</span>
             </span>
           ) : drilledLayout ? (
-            <span className="text-[11px] text-muted">
+            <span className="text-[13px] text-muted">
               Click <span className="font-medium text-ink">{drilledLayout.label}</span> to view all or a subcategory to filter
             </span>
           ) : (
-            <span className="text-[11px] text-muted">
+            <span className="text-[13px] text-muted">
               Hover to inspect · Click a category to drill down or a subcategory to filter
             </span>
           )}
@@ -412,7 +414,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
 
         {/* Scale toggle: Count vs Value ($) */}
         <div
-          className="inline-flex rounded-lg border border-line bg-paper p-0.5 text-[11px]"
+          className="inline-flex self-start rounded-lg border border-line bg-paper p-0.5 text-[11px]"
           role="group"
           aria-label="Distribution scale"
         >
@@ -496,6 +498,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
               {/* Left Node Bar: Selected Category (clicking again redirects to /items?category=...) */}
               <g
                 className="cursor-pointer"
+                aria-label={`${drilledLayout.label}: ${drilledLayout.count} ${drilledLayout.count === 1 ? "item" : "items"}, ${formatMoney(drilledLayout.value, currency)} (100%)`}
                 onClick={() => router.push(drilledLayout.href)}
                 onMouseEnter={() => {
                   setHoveredCat(drilledLayout.category);
@@ -513,21 +516,11 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                   className="stroke-card"
                   strokeWidth="1"
                 />
-                <text
-                  x={x0 + leftBarW + 10}
-                  y={rootYTop + rootH / 2}
-                  dominantBaseline="middle"
-                  className="fill-ink text-[12px] font-semibold"
-                >
-                  {drilledLayout.label} · {drilledLayout.count} ·{" "}
-                  {formatMoney(drilledLayout.value, currency)}
-                </text>
               </g>
 
               {/* Right Node Bars: Subcategories */}
               {drilledLayout.subs.map((sub) => {
                 const h = sub.yBot - sub.yTop;
-                const midY = sub.yTop + h / 2;
                 const isSubActive = hoveredSub === sub.key;
                 const isCatActive = hoveredSub === null && hoveredCat === drilledLayout.category;
                 const isActive = isSubActive || isCatActive;
@@ -536,6 +529,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                 return (
                   <g
                     key={`drill-sub-${sub.key}`}
+                    aria-label={`${sub.label}: ${sub.count} ${sub.count === 1 ? "item" : "items"}, ${formatMoney(sub.value, currency)} (${sub.pct}%)`}
                     className="cursor-pointer"
                     onMouseEnter={() => {
                       setHoveredCat(drilledLayout.category);
@@ -554,24 +548,6 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                       className="stroke-card transition-opacity duration-150"
                       strokeWidth="1"
                     />
-                    {h >= 11 && (
-                      <text
-                        x={x2 - 8}
-                        y={midY}
-                        textAnchor="end"
-                        dominantBaseline="middle"
-                        className={`text-[11px] pointer-events-none transition-opacity duration-150 ${
-                          isActive
-                            ? "fill-ink font-semibold"
-                            : sub.subcategory
-                            ? "fill-ink font-medium"
-                            : "fill-muted italic"
-                        }`}
-                        opacity={isDimmed ? 0.4 : 1}
-                      >
-                        {sub.label} · {sub.count} · {formatMoney(sub.value, currency)} ({sub.pct}%)
-                      </text>
-                    )}
                   </g>
                 );
               })}
@@ -622,6 +598,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                 return (
                   <g
                     key={`cat-node-${cat.category}`}
+                    aria-label={`${cat.label}: ${cat.count} ${cat.count === 1 ? "item" : "items"}, ${formatMoney(cat.value, currency)} (${cat.pct}%)`}
                     className="cursor-pointer"
                     onMouseEnter={() => {
                       setHoveredCat(cat.category);
@@ -640,20 +617,6 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                       className="stroke-card transition-opacity duration-200"
                       strokeWidth="1"
                     />
-                    {h >= 12 && (
-                      <text
-                        x={x0 + leftBarW + 10}
-                        y={midY}
-                        textAnchor="start"
-                        dominantBaseline="middle"
-                        className={`text-[11px] transition-opacity duration-200 ${
-                          isActive ? "fill-ink font-semibold" : "fill-ink font-medium"
-                        }`}
-                        opacity={isDimmed ? 0.45 : 1}
-                      >
-                        {cat.label} · {cat.count} · {formatMoney(cat.value, currency)} ({cat.pct}%)
-                      </text>
-                    )}
                   </g>
                 );
               })}
@@ -662,7 +625,6 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
               {catLayouts.map((cat) =>
                 cat.subs.map((sub) => {
                   const h = sub.yBot - sub.yTop;
-                  const midY = sub.yTop + h / 2;
                   const isSubActive = hoveredSub === sub.key;
                   const isCatOnlyActive = hoveredSub === null && hoveredCat === cat.category;
                   const isActive = isSubActive || isCatOnlyActive;
@@ -671,6 +633,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                   return (
                     <g
                       key={`sub-node-${sub.key}`}
+                      aria-label={`${sub.label}: ${sub.count} ${sub.count === 1 ? "item" : "items"}, ${formatMoney(sub.value, currency)} (${sub.pct}%)`}
                       className="cursor-pointer"
                       onMouseEnter={() => {
                         setHoveredCat(cat.category);
@@ -689,24 +652,6 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                         className="stroke-card transition-opacity duration-200"
                         strokeWidth="1"
                       />
-                      {h >= 11 && (
-                        <text
-                          x={x2 - 8}
-                          y={midY}
-                          textAnchor="end"
-                          dominantBaseline="middle"
-                          className={`text-[10.5px] pointer-events-none transition-opacity duration-200 ${
-                            isActive
-                              ? "fill-ink font-semibold"
-                              : sub.subcategory
-                              ? "fill-ink font-medium"
-                              : "fill-muted italic"
-                          }`}
-                          opacity={isDimmed ? 0.4 : 1}
-                        >
-                          {sub.label} · {sub.count} · {formatMoney(sub.value, currency)} ({sub.pct}%)
-                        </text>
-                      )}
                     </g>
                   );
                 })
@@ -747,8 +692,9 @@ function CategoryBarsMobile({ hierarchy, currency }: CategoryHierarchyChartProps
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 text-xs text-muted">
           {cat ? (
-            <button type="button" className="font-medium text-accent" onClick={() => setSelected(null)}>
-              ← All categories
+            <button type="button" className="inline-flex items-center gap-1 font-medium text-accent" onClick={() => setSelected(null)}>
+              <IconArrowLeft aria-hidden="true" />
+              All categories
             </button>
           ) : (
             "Tap a category to drill in"

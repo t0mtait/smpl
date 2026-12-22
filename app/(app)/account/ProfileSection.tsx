@@ -28,6 +28,8 @@ interface ProfileSectionProps {
   avatarBusy: boolean;
   onSave: (payload: ProfilePayload) => Promise<ProfileResult>;
   onToggleReminders: (emailReminders: boolean) => Promise<ProfileResult>;
+  autoPhotosAvailable: boolean;
+  onToggleAutoPhotos: (autoPhotos: boolean) => Promise<ProfileResult>;
   onUploadAvatar: (file: File) => Promise<ProfileResult>;
   onRemoveAvatar: () => Promise<ProfileResult>;
 }
@@ -41,6 +43,8 @@ export default function ProfileSection({
   avatarBusy,
   onSave,
   onToggleReminders,
+  autoPhotosAvailable,
+  onToggleAutoPhotos,
   onUploadAvatar,
   onRemoveAvatar,
 }: ProfileSectionProps) {
@@ -80,6 +84,27 @@ export default function ProfileSection({
       });
     } else {
       setReminders(!next);
+      setProfileMsg({ type: "error", text: result.error });
+    }
+  };
+
+  const [autoPhotos, setAutoPhotos] = useState(user.autoPhotos);
+  const [autoPhotosBusy, setAutoPhotosBusy] = useState(false);
+
+  useEffect(() => {
+    setAutoPhotos(user.autoPhotos);
+  }, [user.autoPhotos]);
+
+  const handleToggleAutoPhotos = async (next: boolean) => {
+    setAutoPhotos(next);
+    setAutoPhotosBusy(true);
+    setProfileMsg(null);
+    const result = await onToggleAutoPhotos(next);
+    setAutoPhotosBusy(false);
+    if (result.ok) {
+      setProfileMsg({ type: "success", text: next ? "Automatic photos are on." : "Automatic photos are off." });
+    } else {
+      setAutoPhotos(!next);
       setProfileMsg({ type: "error", text: result.error });
     }
   };
@@ -338,6 +363,25 @@ export default function ProfileSection({
               </span>
             </span>
           </label>
+
+          {autoPhotosAvailable && (
+            <label className="flex items-start gap-2.5 text-xs text-ink">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={autoPhotos}
+                disabled={autoPhotosBusy}
+                onChange={(e) => void handleToggleAutoPhotos(e.target.checked)}
+              />
+              <span>
+                <span className="font-medium">Find photos for items automatically</span>
+                <span className="mt-0.5 block text-muted">
+                  Sends the item&apos;s name and brand to Openverse, a library of openly licensed images. Your own
+                  photos are never replaced. smpl. uses Openverse but is not endorsed or certified by it.
+                </span>
+              </span>
+            </label>
+          )}
 
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-2">

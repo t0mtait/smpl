@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { sans, display } from "./fonts";
+import { lora } from "./fonts";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://gosmpl.app"),
@@ -86,7 +86,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${display.variable}`}
+      className={lora.variable}
       // The initializer mutates <html> before React hydrates, so the
       // class and data-theme it sets will not match the server render.
       suppressHydrationWarning
