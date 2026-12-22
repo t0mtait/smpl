@@ -20,104 +20,159 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if let error {
-                    Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let error {
                         ErrorBanner(message: error)
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets())
                     }
-                }
-                if let message {
-                    Section {
+                    if let message {
                         Text(message)
-                            .font(.footnote)
+                            .font(Theme.sans(13))
                             .foregroundStyle(Theme.accent)
-                            .listRowBackground(Theme.accentSoft)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .background(Theme.accentSoft)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
-                }
 
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(session.user?.name.isEmpty == false ? session.user!.name : "Your account")
-                            .font(.system(.title3, design: .serif))
-                            .foregroundStyle(Theme.ink)
-                        Text(session.user?.email ?? "")
-                            .font(.subheadline)
+                    HStack(spacing: 14) {
+                        BrandMark(size: 48)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(session.user?.name.isEmpty == false ? session.user!.name : "Your account")
+                                .font(Theme.display(24))
+                                .foregroundStyle(Theme.ink)
+                            Text(session.user?.email ?? "")
+                                .font(Theme.sans(13))
+                                .foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
+                    }
+                    .smplCard()
+
+                    VStack(alignment: .leading, spacing: 0) {
+                        sectionTitle("Stats")
+                        statRow("Owned", "\(stats?.ownedCount ?? 0)")
+                        statRow("Wishlist", "\(stats?.wishlistCount ?? 0)")
+                        statRow("Purgatory", "\(stats?.purgatoryCount ?? 0)")
+                        statRow("Offloaded", "\(stats?.offloadedCount ?? 0)")
+                        statRow("Value owned", Formatters.money(money?.totalValueOwned, currency: session.currency))
+                        statRow("Recorded spend", Formatters.money(money?.totalSpent, currency: session.currency))
+                        statRow("Money not spent", Formatters.money(avoided?.total, currency: session.currency))
+                        statRow("Lifetime sales", Formatters.money(money?.lifetimeSalesEarnings, currency: session.currency))
+                        statRow("Never used", "\(money?.neverUsed ?? 0)")
+                        statRow("Idle over 90 days", "\(money?.idleOver90Days ?? 0)")
+                    }
+                    .smplCard()
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionTitle("Profile")
+                        SmplField(title: "Name", text: $name)
+                        SmplField(title: "Email", text: $email, keyboard: .emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("CURRENCY")
+                                .font(Theme.sans(11, weight: .semibold))
+                                .tracking(1.2)
+                                .foregroundStyle(Theme.muted)
+                            Picker("Currency", selection: $currency) {
+                                ForEach(Self.currencies, id: \.self) { code in
+                                    Text(code).tag(code)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .tint(Theme.ink)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(Theme.wash)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        Toggle("Email me when a cooldown ends", isOn: $reminders)
+                            .font(Theme.sans(14))
+                            .tint(Theme.accent)
+                        SmplPrimaryButton(
+                            title: saving ? "Saving…" : "Save profile",
+                            busy: saving,
+                            action: { Task { await saveProfile() } }
+                        )
+                    }
+                    .smplCard()
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionTitle("Appearance")
+                        HStack(spacing: 8) {
+                            ForEach(AppearancePreference.allCases) { option in
+                                Button {
+                                    appearance.preference = option
+                                } label: {
+                                    Text(option.label)
+                                        .font(Theme.sans(13, weight: .medium))
+                                        .foregroundStyle(appearance.preference == option ? Theme.brandFg : Theme.inkSoft)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 8)
+                                        .background(appearance.preference == option ? Theme.brand : Theme.wash)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        Text("Dark mode uses the same warm paper palette as the web app.")
+                            .font(Theme.sans(12))
                             .foregroundStyle(Theme.muted)
                     }
-                    .padding(.vertical, 4)
-                    .listRowBackground(Theme.card)
-                }
+                    .smplCard()
 
-                Section("Stats") {
-                    statRow("Owned", "\(stats?.ownedCount ?? 0)")
-                    statRow("Wishlist", "\(stats?.wishlistCount ?? 0)")
-                    statRow("Purgatory", "\(stats?.purgatoryCount ?? 0)")
-                    statRow("Offloaded", "\(stats?.offloadedCount ?? 0)")
-                    statRow("Value owned", Formatters.money(money?.totalValueOwned, currency: session.currency))
-                    statRow("Recorded spend", Formatters.money(money?.totalSpent, currency: session.currency))
-                    statRow("Money not spent", Formatters.money(avoided?.total, currency: session.currency))
-                    statRow("Lifetime sales", Formatters.money(money?.lifetimeSalesEarnings, currency: session.currency))
-                    statRow("Never used", "\(money?.neverUsed ?? 0)")
-                    statRow("Idle over 90 days", "\(money?.idleOver90Days ?? 0)")
-                }
-                .listRowBackground(Theme.card)
-
-                Section("Profile") {
-                    TextField("Name", text: $name)
-                    TextField("Email", text: $email)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.emailAddress)
-                        .autocorrectionDisabled()
-                    Picker("Currency", selection: $currency) {
-                        ForEach(Self.currencies, id: \.self) { code in
-                            Text(code).tag(code)
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionTitle("Password")
+                        if session.user?.hasPassword == true {
+                            SmplField(title: "Current password", text: $currentPassword, secure: true)
                         }
-                    }
-                    Toggle("Email me when a cooldown ends", isOn: $reminders)
-                    Button(saving ? "Saving…" : "Save profile") {
-                        Task { await saveProfile() }
-                    }
-                    .disabled(saving)
-                }
-                .listRowBackground(Theme.card)
-
-                Section("Appearance") {
-                    Picker("Theme", selection: $appearance.preference) {
-                        ForEach(AppearancePreference.allCases) { option in
-                            Text(option.label).tag(option)
+                        SmplField(title: "New password", text: $newPassword, secure: true)
+                        Button {
+                            Task { await savePassword() }
+                        } label: {
+                            Text("Update password")
+                                .font(Theme.sans(14, weight: .medium))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .foregroundStyle(Theme.inkSoft)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .stroke(Theme.line, lineWidth: 1)
+                                )
                         }
+                        .buttonStyle(.plain)
+                        .disabled(saving || newPassword.isEmpty)
+                        .opacity(saving || newPassword.isEmpty ? 0.5 : 1)
                     }
-                    .pickerStyle(.segmented)
-                    Text("Dark mode uses the same warm paper palette as the web app.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.muted)
-                }
-                .listRowBackground(Theme.card)
+                    .smplCard()
 
-                Section("Password") {
-                    if session.user?.hasPassword == true {
-                        SecureField("Current password", text: $currentPassword)
-                    }
-                    SecureField("New password", text: $newPassword)
-                    Button("Update password") {
-                        Task { await savePassword() }
-                    }
-                    .disabled(saving || newPassword.isEmpty)
-                }
-                .listRowBackground(Theme.card)
-
-                Section {
-                    Button("Sign out", role: .destructive) {
+                    Button {
                         Task { await session.signOut() }
+                    } label: {
+                        Text("Sign out")
+                            .font(Theme.sans(15, weight: .medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .foregroundStyle(Theme.danger)
+                            .background(Theme.dangerSoft)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
+                    .buttonStyle(.plain)
                 }
-                .listRowBackground(Theme.card)
+                .padding(16)
+                .padding(.bottom, 28)
             }
-            .scrollContentBackground(.hidden)
-            .paperBackground()
-            .navigationTitle("Profile")
+            .smplScreen()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("Profile")
+                        .font(Theme.display(20))
+                        .foregroundStyle(Theme.ink)
+                }
+            }
+            .safeAreaPadding(.bottom, 72)
             .refreshable { await load() }
             .task { await load() }
             .overlay {
@@ -128,14 +183,26 @@ struct ProfileView: View {
         }
     }
 
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title.uppercased())
+            .font(Theme.sans(11, weight: .semibold))
+            .tracking(1.4)
+            .foregroundStyle(Theme.muted)
+            .padding(.bottom, 8)
+    }
+
     private func statRow(_ title: String, _ value: String) -> some View {
         HStack {
-            Text(title).foregroundStyle(Theme.muted)
+            Text(title)
+                .font(Theme.sans(13))
+                .foregroundStyle(Theme.muted)
             Spacer()
             Text(value)
+                .font(Theme.sans(13, weight: .medium))
                 .foregroundStyle(Theme.ink)
                 .monospacedDigit()
         }
+        .padding(.vertical, 7)
     }
 
     private func load() async {
@@ -155,6 +222,7 @@ struct ProfileView: View {
         } catch APIClientError.notSignedIn {
             session.handleUnauthorized()
         } catch {
+            if APIClientError.isCancellation(error) { return }
             self.error = error.localizedDescription
         }
     }

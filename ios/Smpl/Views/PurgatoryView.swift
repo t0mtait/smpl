@@ -21,53 +21,82 @@ struct PurgatoryView: View {
                     ProgressView().tint(Theme.accent)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    List {
-                        Section {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
                             Text("Park what you are unsure about. After 30 days, keep it or let it go.")
-                                .font(.footnote)
+                                .font(Theme.sans(13))
                                 .foregroundStyle(Theme.muted)
-                                .listRowBackground(Color.clear)
-                        }
 
-                        if let error {
-                            Section {
+                            if let error {
                                 ErrorBanner(message: error)
-                                    .listRowBackground(Color.clear)
-                                    .listRowInsets(EdgeInsets())
                             }
-                        }
 
-                        if parked.isEmpty {
-                            Section {
+                            if parked.isEmpty {
                                 EmptyState(
                                     title: "Purgatory is empty",
                                     message: "Move something from inventory when you are not sure you still need it."
                                 )
-                                .listRowBackground(Color.clear)
-                            }
-                        } else {
-                            Section {
-                                ForEach(parked) { item in
-                                    NavigationLink(value: item) {
-                                        PurgatoryRow(item: item, currency: session.currency)
-                                    }
-                                    .listRowBackground(Theme.card)
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                        Button("Let go") { pendingLetGo = item }
-                                            .tint(Theme.clay)
-                                        Button("Keep") { pendingKeep = item }
-                                            .tint(Theme.accent)
+                            } else {
+                                VStack(spacing: 0) {
+                                    ForEach(parked) { item in
+                                        NavigationLink(value: item) {
+                                            PurgatoryRow(item: item, currency: session.currency)
+                                        }
+                                        .buttonStyle(.plain)
+                                        HStack(spacing: 8) {
+                                            Button {
+                                                pendingKeep = item
+                                            } label: {
+                                                HStack(spacing: 4) {
+                                                    SmplIcon(name: "IconUndo", size: 14)
+                                                    Text("Keep")
+                                                }
+                                            }
+                                            .font(Theme.sans(12, weight: .medium))
+                                            .foregroundStyle(Theme.accent)
+                                            Button {
+                                                pendingLetGo = item
+                                            } label: {
+                                                HStack(spacing: 4) {
+                                                    SmplIcon(name: "IconTrash", size: 14)
+                                                    Text("Let go")
+                                                }
+                                            }
+                                            .font(Theme.sans(12, weight: .medium))
+                                            .foregroundStyle(Theme.clay)
+                                            Spacer()
+                                        }
+                                        .padding(.horizontal, 12)
+                                        .padding(.bottom, 10)
+                                        if item.id != parked.last?.id {
+                                            Divider().overlay(Theme.lineSoft)
+                                        }
                                     }
                                 }
+                                .background(Theme.card)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .stroke(Theme.line, lineWidth: 1)
+                                )
                             }
                         }
+                        .padding(16)
+                        .padding(.bottom, 28)
                     }
-                    .scrollContentBackground(.hidden)
+                    .safeAreaPadding(.bottom, 24)
                     .refreshable { await load() }
                 }
             }
-            .paperBackground()
-            .navigationTitle("Purgatory")
+            .smplScreen()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("Purgatory")
+                        .font(Theme.display(20))
+                        .foregroundStyle(Theme.ink)
+                }
+            }
             .navigationDestination(for: InventoryItem.self) { item in
                 ItemDetailView(item: item, currency: session.currency)
             }
@@ -101,6 +130,7 @@ struct PurgatoryView: View {
         } catch APIClientError.notSignedIn {
             session.handleUnauthorized()
         } catch {
+            if APIClientError.isCancellation(error) { return }
             self.error = error.localizedDescription
         }
     }
@@ -127,27 +157,30 @@ private struct PurgatoryRow: View {
         let progress = min(Double(days) / Double(Cooldown.purgatoryDays), 1)
         let done = days >= Cooldown.purgatoryDays
 
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             ItemPhotoView(photoPath: item.photoPath)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(item.name)
-                    .font(.body.weight(.medium))
+                    .font(Theme.sans(15, weight: .medium))
                     .foregroundStyle(Theme.ink)
-                CategoryChip(category: item.category)
+                CategoryTag(category: item.category, subcategory: item.subcategory)
                 Text(done ? "Time to decide" : "\(Cooldown.purgatoryDays - days)d left")
-                    .font(.caption)
+                    .font(Theme.sans(12))
                     .foregroundStyle(done ? Theme.clay : Theme.muted)
             }
             Spacer()
-            MoneyText(value: item.currentValue, currency: currency)
-            ProgressRing(
-                progress: progress,
-                label: "\(days)",
-                complete: done,
-                completeColor: Theme.clay
-            )
+            VStack(alignment: .trailing, spacing: 6) {
+                MoneyText(value: item.currentValue, currency: currency)
+                ProgressRing(
+                    progress: progress,
+                    label: "\(days)",
+                    complete: done,
+                    completeColor: Theme.clay
+                )
+            }
         }
-        .padding(.vertical, 2)
+        .padding(12)
+        .contentShape(Rectangle())
     }
 }
 
@@ -165,38 +198,52 @@ struct LetGoSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
                     Text(item.name)
-                        .font(.headline)
-                    Picker("How it left", selection: $disposition) {
+                        .font(Theme.display(24))
+                        .foregroundStyle(Theme.ink)
+                    Text("HOW IT LEFT")
+                        .font(Theme.sans(11, weight: .semibold))
+                        .tracking(1.2)
+                        .foregroundStyle(Theme.muted)
+                    HStack(spacing: 8) {
                         ForEach(Disposition.allCases) { value in
-                            Text(value.label).tag(value)
+                            Button {
+                                disposition = value
+                            } label: {
+                                Text(value.label)
+                                    .font(Theme.sans(13, weight: .medium))
+                                    .foregroundStyle(disposition == value ? Theme.brandFg : Theme.inkSoft)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(disposition == value ? Theme.brand : Theme.wash)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     if disposition == .sold {
-                        TextField("Sale amount (blank if unknown)", text: $amountText)
-                            .keyboardType(.decimalPad)
+                        SmplField(title: "Sale amount (blank if unknown)", text: $amountText, keyboard: .decimalPad)
+                        Text("A blank sale amount stays unknown. Zero means it left for free.")
+                            .font(Theme.sans(12))
+                            .foregroundStyle(Theme.muted)
                     }
-                    TextField("Notes", text: $notes, axis: .vertical)
-                } footer: {
-                    Text("A blank sale amount stays unknown. Zero means it left for free.")
+                    SmplField(title: "Notes", text: $notes)
+                    if let error {
+                        ErrorBanner(message: error)
+                    }
+                    SmplPrimaryButton(title: "Confirm", busy: busy, action: { Task { await save() } })
                 }
-                if let error {
-                    Section { ErrorBanner(message: error) }
-                }
+                .padding(20)
             }
-            .scrollContentBackground(.hidden)
-            .paperBackground()
+            .smplScreen()
             .navigationTitle("Let it go")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Confirm") { Task { await save() } }
-                        .disabled(busy)
+                        .font(Theme.sans(14))
                 }
             }
         }

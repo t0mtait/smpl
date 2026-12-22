@@ -88,6 +88,7 @@ struct InventoryView: View {
                 || item.name.localizedCaseInsensitiveContains(query)
                 || item.location.localizedCaseInsensitiveContains(query)
                 || item.category.localizedCaseInsensitiveContains(query)
+                || item.subcategory.localizedCaseInsensitiveContains(query)
                 || item.brand.localizedCaseInsensitiveContains(query)
             let matchesCategory = categoryFilter == "all" || item.category == categoryFilter
             return matchesQuery && matchesCategory && usageFilter.matches(item)
@@ -102,6 +103,7 @@ struct InventoryView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                searchBar
                 if !ownedAll.isEmpty {
                     filterChips
                 }
@@ -110,19 +112,17 @@ struct InventoryView: View {
                         ProgressView().tint(Theme.accent)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
-                        List {
-                            if let error {
-                                Section {
+                        ScrollView {
+                            LazyVStack(spacing: 0) {
+                                if let error {
                                     ErrorBanner(message: error)
-                                        .listRowBackground(Color.clear)
-                                        .listRowInsets(EdgeInsets())
+                                        .padding(.horizontal, 16)
+                                        .padding(.top, 12)
                                 }
-                            }
 
-                            Section {
                                 HStack {
                                     Text(countLabel)
-                                        .font(.footnote)
+                                        .font(Theme.sans(12))
                                         .foregroundStyle(Theme.muted)
                                     Spacer()
                                     if filtersActive {
@@ -130,50 +130,58 @@ struct InventoryView: View {
                                             categoryFilter = "all"
                                             usageFilter = .all
                                         }
-                                        .font(.footnote)
+                                        .font(Theme.sans(12, weight: .medium))
+                                        .foregroundStyle(Theme.accent)
                                     }
                                 }
-                                .listRowBackground(Color.clear)
-                            }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
 
-                            if owned.isEmpty {
-                                Section {
+                                if owned.isEmpty {
                                     EmptyState(
                                         title: ownedAll.isEmpty ? "Nothing owned yet" : "No matches",
                                         message: ownedAll.isEmpty
                                             ? "Items you buy on purpose land here. Wishlist purchases show up after the cooldown."
                                             : "Try a different name, category, or usage filter."
                                     )
-                                    .listRowBackground(Color.clear)
-                                }
-                            } else {
-                                Section {
-                                    ForEach(owned) { item in
-                                        NavigationLink(value: item) {
-                                            InventoryRow(item: item, currency: session.currency)
-                                        }
-                                        .listRowBackground(Theme.card)
-                                        .swipeActions {
-                                            Button("Purgatory") { pendingPurgatory = item }
-                                                .tint(Theme.clay)
+                                } else {
+                                    VStack(spacing: 0) {
+                                        ForEach(owned) { item in
+                                            NavigationLink(value: item) {
+                                                InventoryRow(item: item, currency: session.currency)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .contextMenu {
+                                                Button("Move to Purgatory") { pendingPurgatory = item }
+                                            }
+                                            if item.id != owned.last?.id {
+                                                Divider().overlay(Theme.lineSoft)
+                                            }
                                         }
                                     }
+                                    .background(Theme.card)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                            .stroke(Theme.line, lineWidth: 1)
+                                    )
+                                    .padding(.horizontal, 16)
+                                    .padding(.bottom, 36)
                                 }
                             }
                         }
-                        .scrollContentBackground(.hidden)
                         .refreshable { await load() }
                     }
                 }
             }
-            .paperBackground()
-            .navigationTitle("Inventory")
-            .searchable(
-                text: $query,
-                placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Search inventory"
-            )
+            .smplScreen()
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("Inventory")
+                        .font(Theme.display(20))
+                        .foregroundStyle(Theme.ink)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Section("Sort") {
@@ -211,7 +219,8 @@ struct InventoryView: View {
                             }
                         }
                     } label: {
-                        Image(systemName: "arrow.up.arrow.down")
+                        SmplIcon(name: "IconSort", size: 20)
+                            .foregroundStyle(Theme.ink)
                     }
                     .accessibilityLabel("Sort inventory")
                 }
@@ -239,6 +248,37 @@ struct InventoryView: View {
         }
     }
 
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            SmplIcon(name: "IconSearch", size: 16)
+                .foregroundStyle(Theme.muted)
+            TextField("Search inventory", text: $query)
+                .font(Theme.sans(15))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Text("Clear")
+                        .font(Theme.sans(12, weight: .medium))
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Theme.card)
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Theme.line, lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+    }
+
     private var filterChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -257,7 +297,7 @@ struct InventoryView: View {
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.caption.weight(.medium))
+                .font(Theme.sans(12, weight: .medium))
                 .foregroundStyle(selected ? Theme.brandFg : Theme.inkSoft)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
@@ -328,6 +368,7 @@ struct InventoryView: View {
         } catch APIClientError.notSignedIn {
             session.handleUnauthorized()
         } catch {
+            if APIClientError.isCancellation(error) { return }
             self.error = error.localizedDescription
         }
     }
@@ -350,26 +391,35 @@ struct InventoryRow: View {
     let currency: String
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             ItemPhotoView(photoPath: item.photoPath)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(item.name)
-                    .font(.body.weight(.medium))
+                    .font(Theme.sans(15, weight: .medium))
                     .foregroundStyle(Theme.ink)
-                HStack(spacing: 8) {
-                    CategoryChip(category: item.category)
-                    if !item.location.isEmpty {
-                        Text(item.location)
-                            .font(.caption)
-                            .foregroundStyle(Theme.muted)
-                            .lineLimit(1)
-                    }
+                    .lineLimit(1)
+                if !meta.isEmpty {
+                    Text(meta)
+                        .font(Theme.sans(11))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
                 }
+                CategoryTag(category: item.category, subcategory: item.subcategory)
             }
-            Spacer()
-            MoneyText(value: item.currentValue, currency: currency)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 8) {
+                MoneyText(value: item.currentValue, currency: currency)
+                SmplIcon(name: "IconChevronRight", size: 14)
+                    .foregroundStyle(Theme.muted)
+            }
         }
-        .padding(.vertical, 2)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+    }
+
+    private var meta: String {
+        [item.brand, item.location].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
@@ -379,62 +429,85 @@ struct ItemDetailView: View {
     var onMoveToPurgatory: (() -> Void)?
 
     var body: some View {
-        List {
-            Section {
+        ScrollView {
+            VStack(spacing: 16) {
                 HStack(spacing: 14) {
                     ItemPhotoView(photoPath: item.photoPath)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.name)
-                            .font(.system(.title3, design: .serif))
+                            .font(Theme.display(24))
+                            .foregroundStyle(Theme.ink)
                         if !item.brand.isEmpty {
                             Text(item.brand)
+                                .font(Theme.sans(13))
                                 .foregroundStyle(Theme.muted)
                         }
+                        CategoryTag(category: item.category, subcategory: item.subcategory)
+                    }
+                    Spacer()
+                }
+                .smplCard()
+
+                VStack(spacing: 0) {
+                    labeled("Category", Formatters.category(item.category))
+                    if !item.subcategory.isEmpty { labeled("Subcategory", item.subcategory) }
+                    labeled("Location", item.location.isEmpty ? "—" : item.location)
+                    labeled("Acquired", Formatters.displayDate(item.purchaseDate))
+                    labeled("Paid", Formatters.money(item.purchasePrice, currency: currency))
+                    labeled("Value", Formatters.money(item.currentValue, currency: currency))
+                    if item.isPurgatory {
+                        labeled("In Purgatory since", Formatters.displayDate(item.purgatoryDate))
                     }
                 }
-                .listRowBackground(Theme.card)
-            }
+                .smplCard()
 
-            Section("Details") {
-                labeled("Category", Formatters.category(item.category))
-                if !item.subcategory.isEmpty { labeled("Type", item.subcategory) }
-                labeled("Location", item.location.isEmpty ? "—" : item.location)
-                labeled("Acquired", Formatters.displayDate(item.purchaseDate))
-                labeled("Paid", Formatters.money(item.purchasePrice, currency: currency))
-                labeled("Value", Formatters.money(item.currentValue, currency: currency))
-                if item.isPurgatory {
-                    labeled("In Purgatory since", Formatters.displayDate(item.purgatoryDate))
+                if !item.description.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("NOTES")
+                            .font(Theme.sans(11, weight: .semibold))
+                            .tracking(1.2)
+                            .foregroundStyle(Theme.muted)
+                        Text(item.description)
+                            .font(Theme.sans(14))
+                            .foregroundStyle(Theme.inkSoft)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .smplCard()
                 }
-            }
-            .listRowBackground(Theme.card)
 
-            if !item.description.isEmpty {
-                Section("Notes") {
-                    Text(item.description)
-                        .foregroundStyle(Theme.inkSoft)
-                }
-                .listRowBackground(Theme.card)
-            }
-
-            if item.isOwned, let onMoveToPurgatory {
-                Section {
-                    Button("Move to Purgatory", action: onMoveToPurgatory)
+                if item.isOwned, let onMoveToPurgatory {
+                    Button(action: onMoveToPurgatory) {
+                        HStack(spacing: 8) {
+                            SmplIcon(name: "IconFlame", size: 16)
+                            Text("Move to Purgatory")
+                                .font(Theme.sans(15, weight: .medium))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
                         .foregroundStyle(Theme.clay)
+                        .background(Theme.claySoft)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .listRowBackground(Theme.card)
             }
+            .padding(16)
         }
-        .scrollContentBackground(.hidden)
-        .paperBackground()
+        .smplScreen()
         .navigationTitle(item.name)
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private func labeled(_ title: String, _ value: String) -> some View {
         HStack {
-            Text(title).foregroundStyle(Theme.muted)
+            Text(title)
+                .font(Theme.sans(13))
+                .foregroundStyle(Theme.muted)
             Spacer()
-            Text(value).foregroundStyle(Theme.ink)
+            Text(value)
+                .font(Theme.sans(13, weight: .medium))
+                .foregroundStyle(Theme.ink)
         }
+        .padding(.vertical, 8)
     }
 }

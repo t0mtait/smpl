@@ -7,6 +7,12 @@ enum APIClientError: LocalizedError {
     case network(String)
     case decoding
 
+    static func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        if let urlError = error as? URLError, urlError.code == .cancelled { return true }
+        return false
+    }
+
     var errorDescription: String? {
         switch self {
         case .invalidURL:
@@ -224,6 +230,10 @@ final class APIClient {
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw error
         } catch {
             throw APIClientError.network("Could not reach the smpl server. Check the address and try again.")
         }

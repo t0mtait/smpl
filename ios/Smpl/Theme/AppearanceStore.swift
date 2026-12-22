@@ -9,7 +9,7 @@ enum AppearancePreference: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .system: return "Match device"
+        case .system: return "System"
         case .light: return "Light"
         case .dark: return "Dark"
         }

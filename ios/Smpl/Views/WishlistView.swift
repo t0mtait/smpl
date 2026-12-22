@@ -17,73 +17,87 @@ struct WishlistView: View {
                     ProgressView().tint(Theme.accent)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    List {
-                        Section {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("Money not spent")
-                                    .font(.caption.weight(.medium))
+                                Text("MONEY NOT SPENT")
+                                    .font(Theme.sans(11, weight: .semibold))
+                                    .tracking(1.4)
                                     .foregroundStyle(Theme.muted)
                                 Text(Formatters.money(avoided.total, currency: session.currency))
-                                    .font(.system(size: 28, weight: .semibold, design: .serif))
+                                    .font(Theme.display(32))
                                     .foregroundStyle(Theme.ink)
                                 Text(avoided.count == 1 ? "1 impulse you let pass" : "\(avoided.count) impulses you let pass")
-                                    .font(.footnote)
+                                    .font(Theme.sans(13))
                                     .foregroundStyle(Theme.muted)
                             }
-                            .padding(.vertical, 4)
-                            .listRowBackground(Theme.card)
-                        }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .smplCard()
 
-                        if let error {
-                            Section {
+                            if let error {
                                 ErrorBanner(message: error)
-                                    .listRowBackground(Color.clear)
-                                    .listRowInsets(EdgeInsets())
                             }
-                        }
 
-                        if items.isEmpty {
-                            Section {
+                            if items.isEmpty {
                                 EmptyState(
                                     title: "Nothing waiting",
                                     message: "When an impulse hits, put it here and wait. The cooldown does the rest."
                                 )
-                                .listRowBackground(Color.clear)
-                            }
-                        } else {
-                            Section("Waiting") {
-                                ForEach(items) { item in
-                                    WishlistRow(item: item, currency: session.currency)
-                                        .listRowBackground(Theme.card)
-                                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            } else {
+                                Text("WAITING")
+                                    .font(Theme.sans(11, weight: .semibold))
+                                    .tracking(1.4)
+                                    .foregroundStyle(Theme.muted)
+                                    .padding(.top, 4)
+
+                                VStack(spacing: 0) {
+                                    ForEach(items) { item in
+                                        WishlistRow(item: item, currency: session.currency)
+                                        HStack(spacing: 8) {
                                             Button("Skip") { pendingSkip = item }
-                                                .tint(Theme.clay)
+                                                .font(Theme.sans(12, weight: .medium))
+                                                .foregroundStyle(Theme.clay)
                                             Button("Bought") { pendingBuy = item }
-                                                .tint(Theme.accent)
+                                                .font(Theme.sans(12, weight: .medium))
+                                                .foregroundStyle(Theme.accent)
+                                            Spacer()
                                         }
+                                        .padding(.horizontal, 12)
+                                        .padding(.bottom, 10)
+                                        if item.id != items.last?.id {
+                                            Divider().overlay(Theme.lineSoft)
+                                        }
+                                    }
                                 }
+                                .background(Theme.card)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .stroke(Theme.line, lineWidth: 1)
+                                )
                             }
                         }
+                        .padding(16)
+                        .padding(.bottom, 28)
                     }
-                    .scrollContentBackground(.hidden)
+                    .safeAreaPadding(.bottom, 24)
                     .refreshable { await load() }
                 }
             }
-            .paperBackground()
-            .navigationTitle("Wishlist")
+            .smplScreen()
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Sign out") {
-                        Task { await session.signOut() }
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
+                ToolbarItem(placement: .principal) {
+                    Text("Wishlist")
+                        .font(Theme.display(20))
+                        .foregroundStyle(Theme.ink)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showAdd = true
                     } label: {
-                        Image(systemName: "plus")
+                        SmplIcon(name: "IconPlus", size: 20)
+                            .foregroundStyle(Theme.ink)
                     }
                     .accessibilityLabel("Add to wishlist")
                 }
@@ -132,6 +146,7 @@ struct WishlistView: View {
         } catch APIClientError.notSignedIn {
             session.handleUnauthorized()
         } catch {
+            if APIClientError.isCancellation(error) { return }
             self.error = error.localizedDescription
         }
     }
@@ -176,18 +191,18 @@ private struct WishlistRow: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.name)
-                    .font(.body.weight(.medium))
+                    .font(Theme.sans(15, weight: .medium))
                     .foregroundStyle(Theme.ink)
                 HStack(spacing: 8) {
                     MoneyText(value: item.price, currency: currency)
-                    CategoryChip(category: item.category, subcategory: item.subcategory)
+                    CategoryTag(category: item.category, subcategory: item.subcategory)
                 }
                 Text(ready ? "Cooldown done · ready to decide" : "\(remaining)d left · \(waiting)d waiting")
-                    .font(.caption)
+                    .font(Theme.sans(12))
                     .foregroundStyle(ready ? Theme.accent : Theme.muted)
                 if !item.notes.isEmpty {
                     Text(item.notes)
-                        .font(.caption)
+                        .font(Theme.sans(12))
                         .foregroundStyle(Theme.muted)
                         .lineLimit(2)
                 }
@@ -199,7 +214,7 @@ private struct WishlistRow: View {
                 complete: ready
             )
         }
-        .padding(.vertical, 4)
+        .padding(12)
     }
 }
 
@@ -218,33 +233,43 @@ struct AddWishlistSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("The impulse") {
-                    TextField("What are you tempted to buy?", text: $name)
-                    TextField("Price (leave blank if unknown)", text: $priceText)
-                        .keyboardType(.decimalPad)
-                    TextField("Store link", text: $url)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("The impulse")
+                        .font(Theme.display(24))
+                        .foregroundStyle(Theme.ink)
+                    SmplField(title: "What are you tempted to buy?", text: $name)
+                    SmplField(title: "Price (leave blank if unknown)", text: $priceText, keyboard: .decimalPad)
+                    SmplField(title: "Store link", text: $url, keyboard: .URL)
                         .textInputAutocapitalization(.never)
-                        .keyboardType(.URL)
-                    TextField("Notes", text: $notes, axis: .vertical)
-                        .lineLimit(2...4)
-                    Stepper("Cooldown: \(cooldownDays) days", value: $cooldownDays, in: 1...365)
+                    SmplField(title: "Notes", text: $notes)
+                    HStack {
+                        Text("Cooldown")
+                            .font(Theme.sans(14))
+                            .foregroundStyle(Theme.ink)
+                        Spacer()
+                        Stepper("\(cooldownDays) days", value: $cooldownDays, in: 1...365)
+                            .font(Theme.sans(14))
+                    }
+                    if let error {
+                        ErrorBanner(message: error)
+                    }
+                    SmplPrimaryButton(
+                        title: "Add",
+                        busy: busy,
+                        disabled: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                        action: { Task { await save() } }
+                    )
                 }
-                if let error {
-                    Section { ErrorBanner(message: error) }
-                }
+                .padding(20)
             }
-            .scrollContentBackground(.hidden)
-            .paperBackground()
+            .smplScreen()
             .navigationTitle("Wait on it")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { Task { await save() } }
-                        .disabled(busy || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .font(Theme.sans(14))
                 }
             }
         }
