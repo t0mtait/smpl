@@ -1,5 +1,5 @@
 import { getCachedDisposals, getCachedItems } from "@/lib/queries";
-import { isActiveOwnedItem, isOffloadedItem } from "@/lib/domain";
+import { isOffloadedItem } from "@/lib/domain";
 import { requireUser } from "@/lib/auth";
 import { currentQuarter } from "@/lib/dates";
 import OffloadedClient from "./OffloadedClient";
@@ -14,7 +14,6 @@ export default async function OffloadedPage({
   const user = await requireUser("/offloaded");
   const allItems = getCachedItems(user.id);
   const offloadedItems = allItems.filter(isOffloadedItem);
-  const ownedCount = allItems.filter(isActiveOwnedItem).length;
 
   // Sale proceeds live on the disposal record, not on the item's
   // currentValue — the same source the dashboard totals use.
@@ -39,7 +38,6 @@ export default async function OffloadedPage({
       disposalDates={disposalDates}
       currentQuarterLabel={currentQuarter()}
       initialQuarterFilter={initialQuarterFilter}
-      ownedCount={ownedCount}
     />
   );
 }

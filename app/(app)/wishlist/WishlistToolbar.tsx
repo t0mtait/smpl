@@ -51,20 +51,20 @@ export function WishlistToolbar({
 
         {/* Priorities and categories filter next to one another on mobile */}
         <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:gap-2.5">
-          <select value={priorityFilter} onChange={(e) => onPriorityChange(e.target.value)} className="input w-auto text-xs sm:text-sm px-2 py-1.5 sm:py-2" aria-label="Filter by priority">
+          <select value={priorityFilter} onChange={(e) => onPriorityChange(e.target.value)} className="input w-auto text-xs sm:text-sm h-10 px-2 py-1.5" aria-label="Filter by priority">
             <option value="all">All priorities</option>
             <option value="high">High (70–100)</option>
             <option value="medium">Medium (40–69)</option>
             <option value="low">Low (0–39)</option>
           </select>
-          <select value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)} className="input w-auto text-xs sm:text-sm px-2 py-1.5 sm:py-2" aria-label="Filter by category">
+          <select value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)} className="input w-auto text-xs sm:text-sm h-10 px-2 py-1.5" aria-label="Filter by category">
             <option value="all">All categories</option>
             {categories.map((c) => (<option key={c} value={c}>{formatCategory(c)}</option>))}
           </select>
         </div>
 
         {categoryFilter !== "all" && (
-          <select value={subcategoryFilter} onChange={(e) => onSubcategoryChange(e.target.value)} className="input w-full sm:w-auto text-xs sm:text-sm px-2 py-1.5 sm:py-2" aria-label="Filter by subcategory">
+          <select value={subcategoryFilter} onChange={(e) => onSubcategoryChange(e.target.value)} className="input w-full sm:w-auto text-xs sm:text-sm h-10 px-2 py-1.5" aria-label="Filter by subcategory">
             <option value="all">All subcategories</option>
             {subcategories.map((s) => (<option key={s} value={s}>{s}</option>))}
           </select>

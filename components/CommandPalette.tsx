@@ -47,7 +47,6 @@ export function CommandPalette() {
   const listRef = useRef<HTMLDivElement>(null);
   const placeholder = useTypewriter(
     inventoryItems.map((i) => i.name),
-    "Search possessions, jump to page, or run action…",
     open
   );
 

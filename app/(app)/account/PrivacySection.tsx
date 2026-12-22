@@ -52,11 +52,6 @@ export default function PrivacySection({ isPro }: PrivacySectionProps) {
   return (
     <div className="mt-4 border-t border-line-soft pt-4">
       <h2 className="display text-lg text-ink">Your data</h2>
-      <p className="mt-1 text-xs leading-relaxed text-muted">
-        Download a JSON file of your items, wishlist, money not spent, categories, and disposals.
-        Photos are linked in that file and stay available while this account exists.
-        {isPro ? " Spreadsheet and zip export stays here too." : " Spreadsheet export is on Pro."}
-      </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <a

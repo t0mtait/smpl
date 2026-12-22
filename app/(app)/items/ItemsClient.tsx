@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
+import { PAGE_SIZE, Pagination } from "@/components/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { Item } from "@/lib/db";
@@ -14,7 +15,6 @@ import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
 import { useUndoToast } from "@/components/UndoToast";
 import { DEFAULT_SORT, filterItems, sortItems, toggleSort, type SortDirection, type SortKey, type SortState } from "@/lib/sort";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
-import { PageSizePagination, usePageSize } from "@/components/table/PageSizePagination";
 import { ItemsFilterBar } from "./ItemsFilterBar";
 import { useCellEditing } from "@/components/table/useCellEditing";
 import { ItemsMobileList } from "./ItemsMobileList";
@@ -45,7 +45,6 @@ function InventoryInner({
   const [subcategory, setSubcategory] = useState(params.get("subcategory") ?? "all");
   const [acquired, setAcquired] = useState(params.get("acquired") ?? "all");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = usePageSize();
   const initialSortKey = (params.get("sort") as SortKey) ?? DEFAULT_SORT.key;
   const initialSortDir = (params.get("direction") as SortDirection) ?? DEFAULT_SORT.direction;
   const [sort, setSort] = useState<SortState>({ key: initialSortKey, direction: initialSortDir });
@@ -138,9 +137,9 @@ function InventoryInner({
     setPage(1);
   }, [query, status, category, subcategory, acquired]);
 
-  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const paginatedItems = sorted.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const paginatedItems = sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear, removeId } =
     useBulkSelection(paginatedItems.map((i) => i.id));
@@ -276,7 +275,6 @@ function InventoryInner({
         subcategory={subcategory} onSubcategoryChange={setSubcategory}
         acquired={acquired} onAcquiredChange={setAcquired}
         categories={categories} subcategories={subcategories}
-        onImport={() => setShowImportModal(true)}
         names={(items ?? []).map((i) => i.name)}
       />
 
@@ -345,8 +343,8 @@ function InventoryInner({
             onDelete={setDeletingItem}
           />
 
-          <PageSizePagination currentPage={safePage} totalItems={sorted.length} pageSize={pageSize}
-            onPageChange={setPage} onPageSizeChange={setPageSize} />
+          <Pagination currentPage={safePage} totalItems={sorted.length}
+            onPageChange={setPage} />
         </div>
       ) : null}
 

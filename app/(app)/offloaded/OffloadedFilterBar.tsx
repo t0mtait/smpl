@@ -2,7 +2,6 @@
 
 import type { RefObject } from "react";
 import { formatCategory } from "@/lib/format";
-import { IconSparkles } from "@/components/icons";
 import { SearchField } from "@/components/SearchField";
 
 export function OffloadedFilterBar({
@@ -17,7 +16,6 @@ export function OffloadedFilterBar({
   quarterFilter,
   onQuarterChange,
   currentQuarterLabel,
-  onShare,
   names,
 }: {
   searchInputRef: RefObject<HTMLInputElement | null>;
@@ -31,7 +29,6 @@ export function OffloadedFilterBar({
   quarterFilter: "all" | "this_quarter";
   onQuarterChange: (value: "all" | "this_quarter") => void;
   currentQuarterLabel: string;
-  onShare: () => void;
   names: string[];
 }) {
   return (
@@ -42,7 +39,7 @@ export function OffloadedFilterBar({
         <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-3">
           <div className="sm:w-36">
             <label className="label hidden sm:block" htmlFor="offload-status">Status</label>
-            <select id="offload-status" className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2" value={statusFilter} onChange={(e) => onStatusChange(e.target.value)}>
+            <select id="offload-status" className="input text-xs sm:text-sm h-10 px-2 py-1.5" value={statusFilter} onChange={(e) => onStatusChange(e.target.value)}>
               <option value="all">All statuses</option>
               <option value="sold">Sold</option>
               <option value="donated">Donated</option>
@@ -52,7 +49,7 @@ export function OffloadedFilterBar({
           </div>
           <div className="sm:w-40">
             <label className="label hidden sm:block" htmlFor="offload-cat">Category</label>
-            <select id="offload-cat" className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2" value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)}>
+            <select id="offload-cat" className="input text-xs sm:text-sm h-10 px-2 py-1.5" value={categoryFilter} onChange={(e) => onCategoryChange(e.target.value)}>
               <option value="all">All categories</option>
               {categories.map((c) => (<option key={c} value={c}>{formatCategory(c)}</option>))}
             </select>
@@ -60,16 +57,12 @@ export function OffloadedFilterBar({
           {currentQuarterLabel && (
             <div className="col-span-2 sm:col-span-1 sm:w-40">
               <label className="label hidden sm:block" htmlFor="offload-quarter">Quarter</label>
-              <select id="offload-quarter" className="input text-xs sm:text-sm px-2 py-1.5 sm:py-2" value={quarterFilter} onChange={(e) => onQuarterChange(e.target.value === "this_quarter" ? "this_quarter" : "all")}>
+              <select id="offload-quarter" className="input text-xs sm:text-sm h-10 px-2 py-1.5" value={quarterFilter} onChange={(e) => onQuarterChange(e.target.value === "this_quarter" ? "this_quarter" : "all")}>
                 <option value="all">All time</option>
                 <option value="this_quarter">This Qtr ({currentQuarterLabel})</option>
               </select>
             </div>
           )}
-        </div>
-
-        <div className="flex items-center sm:ml-auto">
-          <button type="button" onClick={onShare} className="btn-secondary text-xs sm:text-sm flex items-center gap-1.5" title="Share your declutter wins"><IconSparkles width={15} height={15} />Share win</button>
         </div>
       </div>
     </header>

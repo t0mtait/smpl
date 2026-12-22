@@ -71,7 +71,6 @@ const tsc = spawnSync(
     "lib/zip.ts",
     "lib/keyboard.ts",
     "lib/account-privacy.ts",
-    "lib/reminder-cron.ts",
     "lib/clipboard-image.ts",
     "lib/auto-photo.ts",
     "--outDir",

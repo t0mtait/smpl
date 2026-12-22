@@ -6,11 +6,10 @@ struct User: Codable, Equatable, Identifiable {
     let name: String
     let currency: String
     let plan: String?
-    let emailReminders: Bool
     let hasPassword: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, email, name, currency, plan, emailReminders, hasPassword
+        case id, email, name, currency, plan, hasPassword
     }
 
     init(from decoder: Decoder) throws {
@@ -20,7 +19,6 @@ struct User: Codable, Equatable, Identifiable {
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         currency = try c.decodeIfPresent(String.self, forKey: .currency) ?? "USD"
         plan = try c.decodeIfPresent(String.self, forKey: .plan)
-        emailReminders = try c.decodeIfPresent(Bool.self, forKey: .emailReminders) ?? true
         hasPassword = try c.decodeIfPresent(Bool.self, forKey: .hasPassword) ?? true
     }
 }

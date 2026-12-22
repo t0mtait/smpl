@@ -10,6 +10,8 @@ import ProfileSection, { type ProfilePayload, type ProfileResult } from "./Profi
 import CategoriesSection, { type UserCategoryData } from "./CategoriesSection";
 import SubscriptionSection from "./SubscriptionSection";
 import PrivacySection from "./PrivacySection";
+import ShareSection from "./ShareSection";
+import type { ShareWinStats } from "@/components/ShareWinModal";
 
 export type { UserCategoryData } from "./CategoriesSection";
 
@@ -31,6 +33,7 @@ interface AccountClientProps {
   initialBackup?: unknown;
   /** True when the server has photo-search credentials. */
   autoPhotosAvailable?: boolean;
+  shareStats: ShareWinStats;
 }
 
 /**
@@ -45,7 +48,7 @@ function initialIntervalFor(user: User): Interval {
   return user.plan === "premium" ? "monthly" : "trial";
 }
 
-export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, autoPhotosAvailable = false }: AccountClientProps) {
+export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, autoPhotosAvailable = false, shareStats }: AccountClientProps) {
   const router = useRouter();
 
   const [user, setUser] = useState<User>(initialUser);
@@ -131,29 +134,6 @@ export default function AccountClient({ initialUser, initialCategories = [], str
       };
     } finally {
       setProfileBusy(false);
-    }
-  };
-
-  const handleToggleReminders = async (emailReminders: boolean): Promise<ProfileResult> => {
-    try {
-      const res = await fetch("/api/user/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ emailReminders }),
-      });
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error || "Failed to update reminders");
-      }
-      const data = (await res.json()) as { user?: User };
-      if (data.user) setUser(data.user);
-      router.refresh();
-      return { ok: true };
-    } catch (err: unknown) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : "Failed to update reminders",
-      };
     }
   };
 
@@ -294,12 +274,12 @@ export default function AccountClient({ initialUser, initialCategories = [], str
         profileBusy={profileBusy}
         avatarBusy={avatarBusy}
         onSave={handleSaveProfile}
-        onToggleReminders={handleToggleReminders}
         autoPhotosAvailable={autoPhotosAvailable}
         onToggleAutoPhotos={handleToggleAutoPhotos}
         onUploadAvatar={handleUploadAvatar}
         onRemoveAvatar={handleRemoveAvatar}
       >
+        <ShareSection stats={shareStats} />
         <PrivacySection isPro={isPro} />
       </ProfileSection>
 

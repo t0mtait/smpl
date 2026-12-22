@@ -23,7 +23,7 @@ export function SearchField({
   /** The person's item names, typed out as the placeholder. */
   names: string[];
 }) {
-  const placeholder = useTypewriter(names, "Search…");
+  const placeholder = useTypewriter(names);
   return (
     <div className="w-full shrink-0 sm:w-72">
       <label className="label" htmlFor={id}>
