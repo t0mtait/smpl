@@ -100,7 +100,7 @@ export function ItemsTable({
         </caption>
         <thead className="sticky top-0 z-10 bg-card">
           <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-            <th scope="col" className="w-10 px-3 sm:px-4 py-2.5 align-middle text-center">
+            <th scope="col" className="w-10 px-3 2xl:px-4 py-2.5 align-middle text-center">
               <input type="checkbox" aria-label="Select all items on this page" checked={allPageSelected}
                 onChange={onToggleAll}
                 className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
@@ -116,15 +116,15 @@ export function ItemsTable({
                   className={compact
                     ? "w-14 sm:w-[70px] px-1.5 sm:px-2"
                     : col.key === "brand"
-                    ? "min-w-[150px] px-3 sm:px-4"
+                    ? "min-w-[150px] px-3 2xl:px-4"
                     : col.key === "category"
-                    ? "min-w-[210px] sm:min-w-[230px] px-3 sm:px-4"
-                    : "px-3 sm:px-4"}
+                    ? "min-w-[210px] px-3 2xl:px-4"
+                    : "px-3 2xl:px-4"}
                 />
               );
             })}
             <th scope="col"
-              className="whitespace-nowrap px-4 py-2.5 align-middle text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              className="whitespace-nowrap px-3 2xl:px-4 py-2.5 align-middle text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
               Actions
             </th>
           </tr>
@@ -143,7 +143,7 @@ export function ItemsTable({
             return (
               <tr key={item.id} className="h-[54px] border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
                 {/* Selection Checkbox */}
-                <td className="w-10 px-3 sm:px-4 py-2.5 align-middle text-center"
+                <td className="w-10 px-3 2xl:px-4 py-2.5 align-middle text-center"
                   onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={`Select ${item.name}`}
                     checked={selectedIds.has(item.id)} onChange={() => onToggleOne(item.id)}
@@ -151,7 +151,7 @@ export function ItemsTable({
                 </td>
 
                 {/* Item Name */}
-                <th scope="row" className="px-3 sm:px-4 py-2.5 align-middle text-left font-normal">
+                <th scope="row" className="px-3 2xl:px-4 py-2.5 align-middle text-left font-normal">
                   <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }}
                     className="min-w-0 text-left block group cursor-pointer" title="Click to edit item">
                     <span className="block font-medium text-ink group-hover:text-accent group-hover:underline underline-offset-2 transition-colors">
@@ -161,7 +161,7 @@ export function ItemsTable({
                 </th>
 
                 {/* Brand */}
-                <td className="min-w-[150px] px-4 py-2.5 align-middle text-[13px] text-ink-soft">
+                <td className="min-w-[150px] px-3 2xl:px-4 py-2.5 align-middle text-[13px] text-ink-soft">
                   <InlineValueCell
                     editing={isEditing(item.id, "brand")} onStartEdit={() => startEdit(item.id, "brand")}
                     onSave={(v) => saveInline(item.id, { brand: v.trim() })} onCancel={cancelEdit}
@@ -171,7 +171,7 @@ export function ItemsTable({
                 </td>
 
                 {/* Category & Subcategory: single connected tag on one row */}
-                <td className="min-w-[210px] sm:min-w-[230px] px-4 py-2.5 align-middle whitespace-nowrap">
+                <td className="min-w-[210px] px-3 2xl:px-4 py-2.5 align-middle whitespace-nowrap">
                   {isEditing(item.id, "category") ? (
                     <InlineEditor type="select" value={item.category} options={categoryOptions}
                       onSave={(v) => saveInline(item.id, { category: v })} onCancel={cancelEdit} />
@@ -208,7 +208,7 @@ export function ItemsTable({
                 </td>
 
                 {/* Acquired */}
-                <td className="tabular px-4 py-2.5 align-middle text-right text-[13px]">
+                <td className="tabular px-3 2xl:px-4 py-2.5 align-middle text-right text-[13px]">
                   <InlineValueCell
                     editing={isEditing(item.id, "acquired")} onStartEdit={() => startEdit(item.id, "acquired")}
                     onSave={(v) => saveInline(item.id, { purchaseDate: v.trim() || null })} onCancel={cancelEdit}
@@ -225,7 +225,7 @@ export function ItemsTable({
                 </td>
 
                 {/* Est. EOL */}
-                <td className="tabular px-4 py-2.5 align-middle text-right text-[13px]">
+                <td className="tabular px-3 2xl:px-4 py-2.5 align-middle text-right text-[13px]">
                   <InlineValueCell
                     editing={isEditing(item.id, "offloaded")} onStartEdit={() => startEdit(item.id, "offloaded")}
                     onSave={(v) => saveInline(item.id, { offloadedDate: v.trim() || null })} onCancel={cancelEdit}
@@ -242,7 +242,7 @@ export function ItemsTable({
                 </td>
 
                 {/* Actions */}
-                <td className="px-4 py-2.5 align-middle text-right">
+                <td className="px-3 2xl:px-4 py-2.5 align-middle text-right">
                   <ItemQuickActions
                     onMoveToPurgatory={() => onMoveToPurgatory(item.id)}
                     onDelete={() => onDelete(item)}
