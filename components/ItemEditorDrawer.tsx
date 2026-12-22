@@ -12,6 +12,8 @@ import { useUserCategories, type UserCategoryGroup } from "@/components/useUserC
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EditorSheet } from "@/components/EditorSheet";
 import { ItemPhoto } from "@/components/ui";
+import { PasteImageButton } from "@/components/PasteImageButton";
+import { useImagePaste } from "@/components/useImagePaste";
 import { useUndoToast } from "@/components/UndoToast";
 import { IconArrowRight, IconCopy, IconFlame, IconTrash, IconUndo } from "@/components/icons";
 
@@ -123,6 +125,10 @@ export function ItemEditorDrawer({
     return () => clearTimeout(t);
   }, [itemId]);
 
+  // uploadPhoto needs a loaded item, so the paste hook reaches it through a ref.
+  const uploadRef = useRef<(file: File) => void>(() => {});
+  useImagePaste(Boolean(item) && !confirmDelete && !photoBusy, (file) => uploadRef.current(file));
+
   if (!item) return null;
 
   const call = async (url: string, init: RequestInit): Promise<Response | null> => {
@@ -194,6 +200,8 @@ export function ItemEditorDrawer({
       setPhotoBusy(false);
     }
   };
+
+  uploadRef.current = (file) => void uploadPhoto(file);
 
   const removePhoto = async () => {
     setPhotoBusy(true);
@@ -409,6 +417,7 @@ export function ItemEditorDrawer({
           >
             {photoBusy ? "Working…" : photoPath ? "Replace photo" : "Add photo"}
           </button>
+          <PasteImageButton onImage={(file) => void uploadPhoto(file)} onError={setError} disabled={photoBusy} />
           {photoPath ? (
             <button
               type="button"
@@ -419,6 +428,7 @@ export function ItemEditorDrawer({
               Remove
             </button>
           ) : null}
+          <span className="text-[11px] text-muted">or paste an image</span>
         </div>
       </div>
 

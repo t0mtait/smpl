@@ -9,6 +9,8 @@ import { isOffloadedItem } from "@/lib/domain";
 import { IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { compressImage } from "@/lib/image-compression";
+import { PasteImageButton } from "@/components/PasteImageButton";
+import { useImagePaste } from "@/components/useImagePaste";
 import { handleFormQuickSave, isQuickSaveKey } from "@/lib/keyboard";
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -93,6 +95,19 @@ export default function ItemForm({ item, initialCategories }: Props) {
   );
   const [removePhoto, setRemovePhoto] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const choosePhoto = (file: File) => {
+    setPhotoFile(file);
+    setRemovePhoto(false);
+    setPhotoPreview(URL.createObjectURL(file));
+  };
+  useImagePaste(!saving && !confirmDelete, choosePhoto);
+
+  // Release a local preview when it is replaced, and on unmount.
+  useEffect(() => {
+    if (!photoPreview?.startsWith("blob:")) return;
+    return () => URL.revokeObjectURL(photoPreview);
+  }, [photoPreview]);
 
   const initialAcq = parseQuarterYear(item?.purchaseDate);
   const initialOff = parseQuarterYear(item?.offloadedDate);
@@ -588,11 +603,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
-                if (f) {
-                  setPhotoFile(f);
-                  setRemovePhoto(false);
-                  setPhotoPreview(URL.createObjectURL(f));
-                }
+                if (f) choosePhoto(f);
               }}
             />
             <div className="flex items-center gap-2">
@@ -603,6 +614,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
               >
                 {photoPreview && !removePhoto ? "Replace photo…" : "Choose photo…"}
               </button>
+              <PasteImageButton onImage={choosePhoto} onError={setError} disabled={saving} />
               {photoPreview && !removePhoto && (
                 <button
                   type="button"
@@ -618,7 +630,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
               )}
             </div>
             <p className="text-[11px] text-muted">
-              JPEG, PNG, WebP, AVIF up to 10MB.
+              JPEG, PNG, WebP, AVIF up to 10MB. You can also paste an image.
             </p>
           </div>
         </div>
