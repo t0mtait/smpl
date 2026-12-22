@@ -148,10 +148,23 @@ export function formatQuarter(value: string | null | undefined): string {
  * The chip palette: eight muted Warm Paper pairs, each a text colour with
  * a matching soft surface. Chips are labels, not signals, so they stay
  * low-saturation and never use a stock Tailwind colour.
+ *
+ * Written out in full on purpose. Tailwind only generates classes it can
+ * find as complete strings, so building these from a number drops them all.
  */
+const CHIP_STYLES = [
+  "bg-chip-1-soft text-chip-1",
+  "bg-chip-2-soft text-chip-2",
+  "bg-chip-3-soft text-chip-3",
+  "bg-chip-4-soft text-chip-4",
+  "bg-chip-5-soft text-chip-5",
+  "bg-chip-6-soft text-chip-6",
+  "bg-chip-7-soft text-chip-7",
+  "bg-chip-8-soft text-chip-8",
+] as const;
+
 export function chipStyle(n: number): string {
-  const i = ((n - 1) % 8) + 1;
-  return `bg-chip-${i}-soft text-chip-${i}`;
+  return CHIP_STYLES[(n - 1) % CHIP_STYLES.length];
 }
 
 /**
