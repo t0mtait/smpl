@@ -151,6 +151,22 @@ export interface AnalyticsSummary {
   day7RetainedUsers: number;
 }
 
+/** What became of one wishlist item. */
+export interface WishlistDecision {
+  id: number;
+  outcome: "skipped" | "bought";
+  name: string;
+  /** "" when unknown. */
+  category: string;
+  subcategory: string;
+  price: number | null;
+  paidPrice: number | null;
+  cooldownDays: number | null;
+  daysWaited: number | null;
+  itemId: number | null;
+  decidedAt: string;
+}
+
 /** A wishlist item the user decided not to buy ("money not spent"). */
 export interface AvoidedWishlistItem {
   id: number;

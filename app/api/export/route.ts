@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   getAvoidedTotals,
   listAvoidedWishlistItems,
+  listDecisions,
   listDisposals,
   listItems,
   listUserCategories,
@@ -74,6 +75,7 @@ export async function GET(req: Request) {
         wishlist: wishlistItems,
         wishlistAvoided: listAvoidedWishlistItems(user.id),
         avoidedTotals: getAvoidedTotals(user.id),
+        decisions: listDecisions(user.id),
         disposals: listDisposals(user.id),
         categories: userCategories,
         photos: allItems

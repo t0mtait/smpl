@@ -455,6 +455,55 @@ function migrateV8(d: DatabaseSync): void {
   }
 }
 
+/**
+ * v9: full wishlist decision history. The old "avoided" rows become skipped
+ * decisions with the same ids, and the old table goes, in one transaction.
+ */
+function migrateV9(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    d.exec(`
+      CREATE TABLE IF NOT EXISTS wishlist_decisions (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        outcome       TEXT    NOT NULL,            -- 'skipped' | 'bought'
+        name          TEXT    NOT NULL,
+        category      TEXT    NOT NULL DEFAULT '', -- '' = unknown (older rows)
+        subcategory   TEXT    NOT NULL DEFAULT '',
+        price         REAL,                        -- listed price
+        paid_price    REAL,                        -- bought only
+        cooldown_days INTEGER,                     -- NULL = unknown
+        days_waited   INTEGER,                     -- NULL = unknown
+        item_id       INTEGER REFERENCES items(id) ON DELETE SET NULL,
+        decided_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_wishlist_decisions_owner ON wishlist_decisions(owner_id, outcome);
+      CREATE INDEX IF NOT EXISTS idx_wishlist_decisions_item ON wishlist_decisions(item_id);
+    `);
+    if (tableExists(d, "wishlist_avoided")) {
+      const count = (sql: string) => Number((d.prepare(sql).get() as { c: number }).c);
+      const before = count("SELECT COUNT(*) AS c FROM wishlist_decisions");
+      d.exec(`
+        INSERT INTO wishlist_decisions (id, owner_id, outcome, name, price, decided_at)
+        SELECT id, owner_id, 'skipped', name, price, created_at FROM wishlist_avoided;
+      `);
+      const copied = count("SELECT COUNT(*) AS c FROM wishlist_decisions") - before;
+      const expected = count("SELECT COUNT(*) AS c FROM wishlist_avoided");
+      if (copied !== expected) throw new Error(`copied ${copied} of ${expected} avoided rows`);
+      d.exec("DROP TABLE wishlist_avoided;");
+    }
+    d.exec("PRAGMA user_version = 9;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
@@ -464,6 +513,7 @@ const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 6, run: migrateV6 },
   { version: 7, run: migrateV7 },
   { version: 8, run: migrateV8 },
+  { version: 9, run: migrateV9 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

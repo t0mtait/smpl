@@ -490,7 +490,7 @@ export function deleteUserAccount(userId: number): DeletedAccount | null {
     ).run(userId);
     d.prepare("DELETE FROM items WHERE owner_id = ?").run(userId);
     d.prepare("DELETE FROM wishlist_items WHERE owner_id = ?").run(userId);
-    d.prepare("DELETE FROM wishlist_avoided WHERE owner_id = ?").run(userId);
+    d.prepare("DELETE FROM wishlist_decisions WHERE owner_id = ?").run(userId);
     d.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
     d.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
     d.prepare("DELETE FROM users WHERE id = ?").run(userId);

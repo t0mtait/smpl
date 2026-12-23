@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiUser } from "@/lib/auth";
-import { getAvoidedTotals, listAvoidedWishlistItems } from "@/lib/db";
+import { getAvoidedTotals, listAvoidedWishlistItems, listDecisions } from "@/lib/db";
+import { decisionInsights } from "@/lib/decisions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,5 +13,6 @@ export async function GET() {
   return NextResponse.json({
     items: listAvoidedWishlistItems(user.id),
     avoided: getAvoidedTotals(user.id),
+    insights: decisionInsights(listDecisions(user.id)),
   });
 }

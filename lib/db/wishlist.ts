@@ -1,9 +1,10 @@
 import { getDb, withTransaction } from "./connection.ts";
 import { createItem } from "./items.ts";
 import { scheduleAutoBackup } from "../backup.ts";
-import { todayFor } from "./users.ts";
+import { getUserById, todayFor } from "./users.ts";
+import { wishlistDaysWaiting } from "../domain.ts";
 import { normalizeCategory } from "../format.ts";
-import type { AvoidedWishlistItem, Item, WishlistInput, WishlistItem } from "./types.ts";
+import type { AvoidedWishlistItem, Item, WishlistDecision, WishlistInput, WishlistItem } from "./types.ts";
 
 /* ---------------------------------------------------------------- wishlist */
 
@@ -130,6 +131,35 @@ export function updateWishlistItem(
   return getWishlistItem(ownerId, id);
 }
 
+/** Record what became of a wishlist item. Returns the decision's id. */
+function recordDecision(
+  wish: WishlistItem,
+  outcome: "skipped" | "bought",
+  paidPrice: number | null = null,
+  itemId: number | null = null
+): number {
+  const tz = getUserById(wish.ownerId)?.timezone ?? "";
+  const res = getDb()
+    .prepare(
+      `INSERT INTO wishlist_decisions
+         (owner_id, outcome, name, category, subcategory, price, paid_price, cooldown_days, days_waited, item_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      wish.ownerId,
+      outcome,
+      wish.name,
+      wish.category,
+      wish.subcategory,
+      wish.price,
+      paidPrice,
+      wish.cooldownDays,
+      wishlistDaysWaiting(wish, tz),
+      itemId
+    );
+  return Number(res.lastInsertRowid);
+}
+
 /**
  * Remove a wishlist item. With `avoided: true` the removal also counts as
  * money not spent. Returns the removed item and the avoided-row id (if any).
@@ -143,13 +173,7 @@ export function removeWishlistItem(
     const existing = getWishlistItem(ownerId, id);
     if (!existing) return null;
     d.prepare("DELETE FROM wishlist_items WHERE id = ? AND owner_id = ?").run(id, ownerId);
-    let avoidedId: number | null = null;
-    if (opts.avoided) {
-      const ins = d
-        .prepare("INSERT INTO wishlist_avoided (owner_id, name, price) VALUES (?, ?, ?)")
-        .run(ownerId, existing.name, existing.price);
-      avoidedId = Number(ins.lastInsertRowid);
-    }
+    const avoidedId = opts.avoided ? recordDecision(existing, "skipped") : null;
     return { item: existing, avoidedId };
   });
   if (result) scheduleAutoBackup();
@@ -206,7 +230,10 @@ export function restoreWishlistItem(
         created
       );
     if (avoidedId != null) {
-      d.prepare("DELETE FROM wishlist_avoided WHERE id = ? AND owner_id = ?").run(avoidedId, ownerId);
+      d.prepare("DELETE FROM wishlist_decisions WHERE id = ? AND owner_id = ? AND outcome = 'skipped'").run(
+        avoidedId,
+        ownerId
+      );
     }
     return getWishlistItem(ownerId, Number(res.lastInsertRowid))!;
   });
@@ -220,35 +247,62 @@ export function recordAvoidedWishlistItem(ownerId: number, name: string, price: 
   if (!cleanName) return;
   const cleanPrice = price !== null && Number.isFinite(price) && price >= 0 ? price : null;
   getDb()
-    .prepare("INSERT INTO wishlist_avoided (owner_id, name, price) VALUES (?, ?, ?)")
+    .prepare("INSERT INTO wishlist_decisions (owner_id, outcome, name, price) VALUES (?, 'skipped', ?, ?)")
     .run(ownerId, cleanName, cleanPrice);
   scheduleAutoBackup();
 }
 
 export function listAvoidedWishlistItems(ownerId: number): AvoidedWishlistItem[] {
   const rows = getDb()
-    .prepare("SELECT id, name, price, created_at FROM wishlist_avoided WHERE owner_id = ? ORDER BY created_at DESC, id DESC")
+    .prepare(
+      `SELECT id, name, price, decided_at FROM wishlist_decisions
+       WHERE owner_id = ? AND outcome = 'skipped' ORDER BY decided_at DESC, id DESC`
+    )
     .all(ownerId) as Record<string, unknown>[];
   return rows.map((r) => ({
     id: Number(r.id),
     name: String(r.name),
     price: r.price == null ? null : Number(r.price),
-    createdAt: String(r.created_at),
+    createdAt: String(r.decided_at),
   }));
 }
 
 export function deleteAvoidedWishlistItem(ownerId: number, id: number): boolean {
   const res = getDb()
-    .prepare("DELETE FROM wishlist_avoided WHERE id = ? AND owner_id = ?")
+    .prepare("DELETE FROM wishlist_decisions WHERE id = ? AND owner_id = ? AND outcome = 'skipped'")
     .run(id, ownerId);
   if (Number(res.changes) > 0) scheduleAutoBackup();
   return Number(res.changes) > 0;
 }
 
+/** Every decision, skipped and bought, newest first. */
+export function listDecisions(ownerId: number): WishlistDecision[] {
+  const rows = getDb()
+    .prepare("SELECT * FROM wishlist_decisions WHERE owner_id = ? ORDER BY decided_at DESC, id DESC")
+    .all(ownerId) as Record<string, unknown>[];
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return rows.map((r) => ({
+    id: Number(r.id),
+    outcome: r.outcome === "bought" ? "bought" : "skipped",
+    name: String(r.name),
+    category: String(r.category ?? ""),
+    subcategory: String(r.subcategory ?? ""),
+    price: num(r.price),
+    paidPrice: num(r.paid_price),
+    cooldownDays: num(r.cooldown_days),
+    daysWaited: num(r.days_waited),
+    itemId: num(r.item_id),
+    decidedAt: String(r.decided_at),
+  }));
+}
+
 /** Money the user decided not to spend: wishlist items removed without buying. */
 export function getAvoidedTotals(ownerId: number): { total: number; count: number } {
   const row = getDb()
-    .prepare("SELECT COALESCE(SUM(price), 0) AS total, COUNT(*) AS count FROM wishlist_avoided WHERE owner_id = ?")
+    .prepare(
+      `SELECT COALESCE(SUM(price), 0) AS total, COUNT(*) AS count
+       FROM wishlist_decisions WHERE owner_id = ? AND outcome = 'skipped'`
+    )
     .get(ownerId) as { total: number; count: number };
   return { total: Number(row.total) || 0, count: Number(row.count) || 0 };
 }
@@ -277,6 +331,7 @@ export function convertWishlistItemToInventory(
       photoPath: null,
       priority: "auto",
     });
+    recordDecision(wish, "bought", finalPrice, newItem.id);
     deleteWishlistItem(ownerId, id);
     return newItem;
   });

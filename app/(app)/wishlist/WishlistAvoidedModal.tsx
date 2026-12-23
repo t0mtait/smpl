@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatMoney } from "@/lib/format";
+import { formatCategory, formatMoney } from "@/lib/format";
+import { MIN_DECISIONS, type DecisionInsights } from "@/lib/decisions";
 import type { AvoidedWishlistItem } from "@/lib/db/types";
 
 export default function WishlistAvoidedModal({
@@ -15,16 +16,26 @@ export default function WishlistAvoidedModal({
 }) {
   const [rows, setRows] = useState<AvoidedWishlistItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [insights, setInsights] = useState<DecisionInsights | null>(null);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    if (open) return;
+    setRows(null);
+    setInsights(null);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
-    setRows(null);
     setError(null);
     fetch("/api/wishlist/avoided")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => setRows(d.items ?? []))
+      .then((d) => {
+        setRows(d.items ?? []);
+        setInsights(d.insights ?? null);
+      })
       .catch(() => setError("Couldn't load history."));
-  }, [open]);
+  }, [open, revision]);
 
   useEffect(() => {
     if (!open) return;
@@ -44,6 +55,7 @@ export default function WishlistAvoidedModal({
     const d = await res.json().catch(() => ({}));
     setRows((prev) => (prev ? prev.filter((r) => r.id !== id) : prev));
     if (d.avoided) onTotals(d.avoided);
+    setRevision((n) => n + 1);
   };
 
   return (
@@ -64,6 +76,7 @@ export default function WishlistAvoidedModal({
         {error && <p className="mb-2 text-xs text-danger">{error}</p>}
         {rows === null && !error && <p className="text-sm text-muted">Loading…</p>}
         {rows && rows.length === 0 && <p className="text-sm text-muted">Nothing skipped yet.</p>}
+        {insights && insights.decided >= MIN_DECISIONS && <Pattern insights={insights} />}
         <ul className="divide-y divide-line-soft">
           {rows?.map((r) => (
             <li key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">
@@ -79,5 +92,31 @@ export default function WishlistAvoidedModal({
         </ul>
       </div>
     </div>
+  );
+}
+
+function Pattern({ insights }: { insights: DecisionInsights }) {
+  return (
+    <section className="mb-3 rounded-lg border border-line bg-wash px-3 py-2 text-sm">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">Your pattern</h3>
+      <ul className="mt-1 space-y-0.5">
+        {insights.categories.length === 0 ? (
+          <li>
+            You skip {insights.skipRate}% of what you decide on ({insights.skipped} of {insights.decided})
+          </li>
+        ) : (
+          insights.categories.map((c) => (
+            <li key={c.category}>
+              You skip {c.skipRate}% of {formatCategory(c.category).toLowerCase()} ({c.skipped} of {c.decided})
+            </li>
+          ))
+        )}
+        {insights.boughtWithKnownWait > 0 && (
+          <li>
+            Bought before the wait ended: {insights.boughtEarly} of {insights.boughtWithKnownWait}
+          </li>
+        )}
+      </ul>
+    </section>
   );
 }
