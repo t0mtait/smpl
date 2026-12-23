@@ -11,12 +11,12 @@ export const dynamic = "force-dynamic";
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ session_id?: string; success?: string }>;
+  searchParams?: Promise<{ session_id?: string; success?: string; notice?: string }>;
 }) {
   const user = await requireUser("/account");
   let freshUser = getUserById(user.id) ?? user;
 
-  const { session_id } = (await searchParams) ?? {};
+  const { session_id, notice } = (await searchParams) ?? {};
 
   // Direct return from Stripe checkout. The session id is only honoured when
   // the session belongs to this user; webhooks handle every other upgrade.
@@ -62,6 +62,7 @@ export default async function AccountPage({
     <AccountClient
       shareStats={shareStats}
       initialUser={freshUser}
+      googleLinkedNotice={notice === "google-linked"}
       initialCategories={initialCategories}
       stripeEnabled={isStripeConfigured()}
       trialAvailable={!isTrialUsed(freshUser.id) && !freshUser.stripeSubscriptionId}

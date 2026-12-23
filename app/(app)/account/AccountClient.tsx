@@ -30,6 +30,8 @@ interface AccountClientProps {
   /** True while the account has never had a free trial or a subscription. */
   trialAvailable?: boolean;
   initialUser: User;
+  /** Set after Google sign-in removed an unproven password. */
+  googleLinkedNotice?: boolean;
   initialCategories?: UserCategoryData[];
   stats?: AccountStats;
   initialBackup?: unknown;
@@ -47,7 +49,7 @@ function initialIntervalFor(user: User, trialAvailable: boolean): Interval {
   return user.subscriptionInterval === "yearly" ? "yearly" : "monthly";
 }
 
-export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, trialAvailable = false, autoPhotosAvailable = false, shareStats }: AccountClientProps) {
+export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, trialAvailable = false, autoPhotosAvailable = false, googleLinkedNotice = false, shareStats }: AccountClientProps) {
   const router = useRouter();
 
   const [user, setUser] = useState<User>(initialUser);
@@ -263,6 +265,12 @@ export default function AccountClient({ initialUser, initialCategories = [], str
 
   return (
     <div className="space-y-4">
+      {googleLinkedNotice && (
+        <p role="status" className="rounded-lg border border-line bg-wash px-3 py-2 text-sm text-ink">
+          Google sign-in is now linked. We removed the old password because this email had never been
+          verified. You can set a new one below.
+        </p>
+      )}
       <ProfileSection
         user={user}
         hasPassword={initialUser.hasPassword !== false}

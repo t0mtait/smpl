@@ -48,13 +48,43 @@ export function findOAuthAccount(provider: string, providerId: string): (OAuthAc
   };
 }
 
-export function linkOAuthAccount(userId: number, provider: string, providerId: string, email: string): void {
-  getDb()
-    .prepare(
-      "INSERT OR IGNORE INTO oauth_accounts (user_id, provider, provider_id, email) VALUES (?, ?, ?, ?)"
-    )
-    .run(userId, provider, providerId, email);
+/**
+ * Join a Google identity (whose address Google has verified) to the existing
+ * account with that address.
+ *
+ * If nobody had ever proven control of the address, whoever set up the account
+ * may not be its owner, so every other way into it is removed. The data stays.
+ */
+export function linkVerifiedOAuthAccount(
+  userId: number,
+  provider: string,
+  providerId: string,
+  email: string
+): { accessReset: boolean } {
+  const accessReset = withTransaction((d) => {
+    const user = d
+      .prepare("SELECT password_hash, email_verified_at FROM users WHERE id = ?")
+      .get(userId) as { password_hash: string; email_verified_at: string | null } | undefined;
+    if (!user) throw new Error("No such account");
+
+    let removed = false;
+    if (!user.email_verified_at) {
+      const links = d.prepare("DELETE FROM oauth_accounts WHERE user_id = ?").run(userId);
+      removed = Boolean(user.password_hash) || Number(links.changes) > 0;
+      d.prepare("UPDATE users SET password_hash = '', share_token = NULL WHERE id = ?").run(userId);
+      d.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+      d.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
+    }
+    d.prepare(
+      "INSERT INTO oauth_accounts (user_id, provider, provider_id, email) VALUES (?, ?, ?, ?)"
+    ).run(userId, provider, providerId, email);
+    d.prepare(
+      "UPDATE users SET email_verified_at = COALESCE(email_verified_at, datetime('now')) WHERE id = ?"
+    ).run(userId);
+    return removed;
+  });
   scheduleAutoBackup();
+  return { accessReset };
 }
 
 export function checkRateLimit(key: string, maxAttempts: number, windowSeconds: number): { allowed: boolean; remaining: number } {
@@ -184,9 +214,12 @@ export function updateUserProfile(
     sets.push("name = ?");
     args.push(fields.name.trim());
   }
-  if (typeof fields.email === "string" && fields.email.trim()) {
-    sets.push("email = ?");
-    args.push(fields.email.trim().toLowerCase());
+  const newEmail = fields.email?.trim().toLowerCase();
+  const emailChanged = Boolean(newEmail) && newEmail !== existing.email.toLowerCase();
+  if (emailChanged) {
+    // Proof of the old address says nothing about the new one.
+    sets.push("email = ?", "email_verified_at = NULL");
+    args.push(newEmail!);
   }
   if (typeof fields.passwordHash === "string" && fields.passwordHash) {
     sets.push("password_hash = ?");
@@ -208,9 +241,11 @@ export function updateUserProfile(
   if (sets.length === 0) return existing;
 
   args.push(id);
-  getDb()
-    .prepare(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`)
-    .run(...args);
+  withTransaction((d) => {
+    d.prepare(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`).run(...args);
+    // Reset links mailed to the old address must stop working.
+    if (emailChanged) d.prepare("DELETE FROM password_resets WHERE user_id = ?").run(id);
+  });
 
   scheduleAutoBackup();
   return getUserById(id);
@@ -374,7 +409,10 @@ export function consumePasswordResetToken(
     if (row.used_at) return { ok: false, reason: "used" };
     if (row.expires_at <= now.toISOString()) return { ok: false, reason: "expired" };
     const usedAt = now.toISOString();
-    d.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(newPasswordHash, row.user_id);
+    // Using the emailed link also proves control of the address.
+    d.prepare(
+      "UPDATE users SET password_hash = ?, email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?"
+    ).run(newPasswordHash, usedAt, row.user_id);
     d.prepare("UPDATE password_resets SET used_at = ? WHERE id = ?").run(usedAt, row.id);
     d.prepare("DELETE FROM sessions WHERE user_id = ?").run(row.user_id);
     return { ok: true, userId: Number(row.user_id) };

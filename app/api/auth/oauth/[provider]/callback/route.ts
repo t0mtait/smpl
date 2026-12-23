@@ -13,7 +13,7 @@ import {
   createUser,
   findOAuthAccount,
   getUserByEmail,
-  linkOAuthAccount,
+  linkVerifiedOAuthAccount,
 } from "@/lib/db";
 import {
   exchangeGoogleCode,
@@ -71,22 +71,23 @@ export async function GET(req: Request, { params }: Ctx) {
   const existingLink = findOAuthAccount(userInfo.provider, userInfo.providerId);
   let userId: number;
 
+  let accessReset = false;
   if (existingLink) {
     userId = existingLink.userId;
   } else {
-    // 2. Check if a user with this email already exists
-    // Only trust the email when the provider has verified it, otherwise
-    // anyone could take over an account by registering its address at Google.
+    // 2. Only trust the email when the provider has verified it, otherwise
+    // anyone could take over an account by registering its address at Google,
+    // or squat on an address they do not own.
+    if (userInfo.emailVerified !== true) {
+      return NextResponse.redirect(
+        `${baseUrl}/auth/login?error=${encodeURIComponent("Please verify your Google email first")}`
+      );
+    }
     const existingUser = getUserByEmail(userInfo.email);
     if (existingUser && !existingUser.isBootstrap) {
-      if (userInfo.emailVerified !== true) {
-        return NextResponse.redirect(
-          `${baseUrl}/auth/login?error=${encodeURIComponent("Please verify your Google email first")}`
-        );
-      }
       userId = existingUser.id;
     } else {
-      // 3. Create a new user (with random dummy password hash)
+      // 3. Create a new user (with no password)
       const newUser = createUser(userInfo.email, userInfo.name, "");
       userId = newUser.id;
       // First registered user claims any bootstrap inventory
@@ -94,8 +95,7 @@ export async function GET(req: Request, { params }: Ctx) {
         claimBootstrapData(userId);
       }
     }
-    // Link OAuth account
-    linkOAuthAccount(userId, userInfo.provider, userInfo.providerId, userInfo.email);
+    ({ accessReset } = linkVerifiedOAuthAccount(userId, userInfo.provider, userInfo.providerId, userInfo.email));
   }
 
   // Set session cookie
@@ -106,5 +106,5 @@ export async function GET(req: Request, { params }: Ctx) {
     sessionCookieOptions(expiresAt, await isSecureRequest())
   );
 
-  return NextResponse.redirect(`${baseUrl}${returnTo}`);
+  return NextResponse.redirect(`${baseUrl}${accessReset ? "/account?notice=google-linked" : returnTo}`);
 }

@@ -157,6 +157,60 @@ const future = new Date(Date.now() + 86400000).toISOString();
   check("missing account delete is a no-op", db.deleteUserAccount(alice.id) === null);
 }
 
+/* ----------------------------------------------- joining a Google identity */
+
+{
+  const squatted = db.createUser("victim@example.com", "Squatter", hashPassword("attacker-password"));
+  const theirs = db.createItem(squatted.id, {
+    name: "Kept lamp",
+    category: "home",
+    description: "",
+    location: "",
+    purchaseDate: null,
+    purchasePrice: null,
+    currentValue: null,
+    status: "owned",
+    lastUsedAt: null,
+    useFrequency: "unknown",
+    photoPath: null,
+    priority: "auto",
+  });
+  db.createSession(squatted.id, "attacker-session", future);
+  db.getOrCreateShareToken(squatted.id);
+  d.prepare("INSERT INTO oauth_accounts (user_id, provider, provider_id) VALUES (?, 'google', 'attacker')").run(squatted.id);
+
+  const linked = db.linkVerifiedOAuthAccount(squatted.id, "google", "victim", "victim@example.com");
+  eq("access is reported as reset", linked.accessReset, true);
+  eq("the password is gone", db.getUserByEmail("victim@example.com")?.passwordHash, "");
+  eq("sessions are gone", db.findSessionUser("attacker-session"), null);
+  eq("the other Google link is gone", db.findOAuthAccount("google", "attacker"), null);
+  eq("the new link exists", db.findOAuthAccount("google", "victim")?.userId, squatted.id);
+  eq("the share link is gone", db.getUserById(squatted.id)?.shareToken, null);
+  eq("items remain", db.getItem(squatted.id, theirs.id)?.name, "Kept lamp");
+
+  // Verified by using a reset link: a later Google link keeps the password.
+  const owner = db.createUser("verified@example.com", "Owner", hashPassword("owner-password"));
+  db.consumePasswordResetToken(db.createPasswordResetToken(owner.id).token, hashPassword("new-password"));
+  const kept = db.linkVerifiedOAuthAccount(owner.id, "google", "owner", "verified@example.com");
+  eq("nothing is reset for a verified account", kept.accessReset, false);
+  check(
+    "its password still works",
+    verifyPassword("new-password", db.getUserByEmail("verified@example.com")!.passwordHash)
+  );
+
+  const pending = db.createPasswordResetToken(owner.id);
+  db.updateUserProfile(owner.id, { email: "moved@example.com" });
+  const row = d.prepare("SELECT email_verified_at FROM users WHERE id = ?").get(owner.id) as {
+    email_verified_at: string | null;
+  };
+  eq("a new email is unverified", row.email_verified_at, null);
+  eq(
+    "old reset links stop working",
+    db.consumePasswordResetToken(pending.token, hashPassword("irrelevant-pass")).ok,
+    false
+  );
+}
+
 /* ---------------------------------------------------------- export rules */
 
 {
