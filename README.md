@@ -11,7 +11,7 @@
 
 **smpl.** is a lightweight, privacy-first web application built around a simple habit: instead of checking out when an impulse hits, put the item on a **30-day cooldown wishlist** (or any duration you choose). When the timer ends, buy it on purpose — or skip it and watch your **money-not-spent** total grow. It also gives you a calm, searchable home for the things you already own, a 30-day Purgatory box for items you're unsure about keeping, and lifetime sales & donation tracking.
 
-Built with **Next.js 15 (App Router)** and **Node 22's native `node:sqlite`**, it requires zero external database services, zero native binary dependencies, and runs smoothly on any basic VPS or home server.
+Built with **Next.js 16 (App Router)** and **Node 22's native `node:sqlite`**, it requires zero external database services, zero native binary dependencies, and runs smoothly on any basic VPS or home server.
 
 ---
 
@@ -39,7 +39,7 @@ Built with **Next.js 15 (App Router)** and **Node 22's native `node:sqlite`**, i
 
 ## Tech Stack
 
-- **Framework:** [Next.js 15](https://nextjs.org/) (App Router, API routes)
+- **Framework:** [Next.js 16](https://nextjs.org/) (App Router, API routes)
 - **Runtime & Database:** [Node.js 22](https://nodejs.org/) with built-in `node:sqlite` (zero database servers or native C++ modules)
 - **Styling:** [Tailwind CSS](https://tailwindcss.com/) with a bespoke, accessible Warm Paper design system (contrast checked against WCAG AA)
 - **Typography:** Self-hosted *Lora* via `next/font/local` (fully offline, zero external font CDNs)

@@ -24,7 +24,7 @@ Instead of checking out, you put the item on a 30-day cooldown wishlist (or any 
 
 A few architectural and design decisions:
 
-1. **Zero Database Servers & Zero C++ Bindings:** Built on Next.js 15 App Router and Node 22’s built-in `node:sqlite` (DatabaseSync). There is no PostgreSQL/MySQL to configure, no native compilation dependencies (like better-sqlite3), and no external DB daemon. A single Docker container persists everything cleanly to `./data/smpl.db`.
+1. **Zero Database Servers & Zero C++ Bindings:** Built on Next.js 16 App Router and Node 22’s built-in `node:sqlite` (DatabaseSync). There is no PostgreSQL/MySQL to configure, no native compilation dependencies (like better-sqlite3), and no external DB daemon. A single Docker container persists everything cleanly to `./data/smpl.db`.
 2. **Offline-First Typography & Assets:** Zero CDNs or external fonts. Lora is bundled offline via `next/font/local`.
 3. **Try Before Signup:** Guests can start a cooldown right on the landing page in `localStorage`, and items sync automatically on first sign-in.
 4. **30-Day Purgatory & Inventory:** A calm home for what you already own, plus a 30-day Purgatory timer for items you're unsure about keeping.
@@ -47,7 +47,7 @@ I'd love your feedback on the cooldown UX, mobile flow, and SQLite architecture!
 
 **Title:**
 ```text
-I built smpl. — A lightweight, self-hosted inventory & decluttering companion (Next.js 15 + Node 22 native SQLite, MIT)
+I built smpl. — A lightweight, self-hosted inventory & decluttering companion (Next.js 16 + Node 22 native SQLite, MIT)
 ```
 
 **Post Body:**
@@ -155,7 +155,7 @@ Would love to hear your thoughts and feedback!
 * **Section:** Miscellaneous / Personal Dashboards / Inventory Management
 * **Entry:**
   ```markdown
-  * [smpl.](https://github.com/t0mtait/smpl) - A mindful, lightweight personal inventory and decluttering companion built with Next.js 15 and Node 22 native SQLite. `MIT` `NodeJS/Docker`
+  * [smpl.](https://github.com/t0mtait/smpl) - A mindful, lightweight personal inventory and decluttering companion built with Next.js 16 and Node 22 native SQLite. `MIT` `NodeJS/Docker`
   ```
 
 ### AlternativeTo (alternativeto.net)

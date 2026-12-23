@@ -61,7 +61,7 @@ smpl. focuses on mindful possession lifecycles:
 - **Disposal History & Lifetime Proceeds**: Tracks what you sold, donated, or recycled, including realized sales earnings and net items per quarter.
 
 Tech stack:
-- Next.js 15 (App Router, React Server Components)
+- Next.js 16 (App Router, React Server Components)
 - SQLite with WAL mode (`node:sqlite`) for fast, zero-latency local queries
 - Automated daily backups (raw SQLite snapshot + structured JSON dump)
 - Zero ad tracking or third-party behavioral analytics scripts

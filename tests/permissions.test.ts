@@ -504,11 +504,11 @@ async function run(): Promise<void> {
   /* -------------------------------------------------------------------------- */
   console.log("\n── 8. Stripe Webhook & Subscription Lifecycle Security ──");
 
-  // Verify middleware config prevents regression where stripe webhook is blocked by session auth
-  const middlewareSource = fs.readFileSync(path.join(process.cwd(), "middleware.ts"), "utf8");
+  // Verify proxy config prevents regression where stripe webhook is blocked by session auth
+  const proxySource = fs.readFileSync(path.join(process.cwd(), "proxy.ts"), "utf8");
   check(
-    "middleware PUBLIC_PREFIXES MUST include /api/stripe/webhook",
-    middlewareSource.includes('"/api/stripe/webhook"')
+    "proxy PUBLIC_PREFIXES MUST include /api/stripe/webhook",
+    proxySource.includes('"/api/stripe/webhook"')
   );
 
   // Test subscription lifecycle with Stripe customer and trial interval

@@ -10,7 +10,7 @@ import type { NextRequest } from "next/server";
  *
  * The cookie value is only checked for *presence* here. It is never
  * trusted: every page and API route re-resolves the session against the
- * database and re-checks ownership. This middleware is a fast path, not the
+ * database and re-checks ownership. This proxy is a fast path, not the
  * security boundary.
  */
 const SESSION_COOKIE = "smpl_session";
@@ -58,7 +58,7 @@ const PUBLIC_SUFFIXES = [
   ".webmanifest",
 ];
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
 
   if (PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) {
