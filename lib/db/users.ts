@@ -394,6 +394,12 @@ export function deleteUserAccount(userId: number): DeletedAccount | null {
     const paths = new Set<string>();
     for (const row of itemPhotos) paths.add(String(row.photo_path));
     if (avatar?.avatar_path) paths.add(String(avatar.avatar_path));
+    // Photos still waiting out the deletion delay go now too.
+    const trashed = d.prepare("SELECT path FROM photo_trash WHERE owner_id = ?").all(userId) as {
+      path: string;
+    }[];
+    for (const row of trashed) paths.add(String(row.path));
+    d.prepare("DELETE FROM photo_trash WHERE owner_id = ?").run(userId);
 
     d.prepare(
       "DELETE FROM disposals WHERE item_id IN (SELECT id FROM items WHERE owner_id = ?)"

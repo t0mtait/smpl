@@ -4,7 +4,11 @@ export async function register() {
       const { tryRestoreDatabaseFromStorage } = await import("./lib/backup");
       await tryRestoreDatabaseFromStorage();
     } catch (err) {
-      console.warn("[Startup] Database restore check encountered an error:", err);
+      console.error(
+        "[Startup] Database restore failed. Startup stopped to protect existing backups:",
+        err
+      );
+      process.exit(1);
     }
   }
 }

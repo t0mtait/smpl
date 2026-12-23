@@ -13,7 +13,7 @@ import {
   getAnalyticsSummary,
 } from "../lib/db.ts";
 import { parseGuestAvoided } from "../lib/guest-wishlist.ts";
-import { cleanupOrphanedPhotos } from "../lib/storage.ts";
+import { cleanupOrphanedPhotos, purgeExpiredPhotos } from "../lib/storage.ts";
 import { formatFileSize } from "../lib/image-compression.ts";
 import { createZip } from "../lib/zip.ts";
 
@@ -83,8 +83,13 @@ async function run() {
   // Run cleanupOrphanedPhotos
   const res = await cleanupOrphanedPhotos();
   check("Cleanup completed successfully", res !== null);
-  eq("Cleanup deleted 2 orphan files", res.deleted, 2);
-  check("Freed bytes > 0", res.freedBytes > 0);
+  eq("Cleanup trashed 2 orphan files", res.trashed, 2);
+  eq("Cleanup deletes nothing at once", res.deleted, 0);
+  check("Orphan photo 1 is still on disk", fs.existsSync(path.join(UPLOAD_DIR, orphanPhoto1)));
+  check("Orphan photo 2 is still on disk", fs.existsSync(path.join(UPLOAD_DIR, orphanPhoto2)));
+
+  const purged = await purgeExpiredPhotos({ now: Date.now() + 31 * 86400000 });
+  eq("Purge 31 days later deletes 2 files", purged.deleted, 2);
   check("Active photo still exists", fs.existsSync(path.join(UPLOAD_DIR, activePhoto)));
   check("Orphan photo 1 was removed", !fs.existsSync(path.join(UPLOAD_DIR, orphanPhoto1)));
   check("Orphan photo 2 was removed", !fs.existsSync(path.join(UPLOAD_DIR, orphanPhoto2)));

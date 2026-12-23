@@ -122,11 +122,17 @@ const future = new Date(Date.now() + 86400000).toISOString();
   db.createSession(bob.id, "bob-session", future);
   db.createPasswordResetToken(alice.id);
   db.updateUserProfile(alice.id, { avatarPath: "u-alice-avatar.jpg" });
+  db.insertPhotoTrash("u-alice-trashed.jpg", alice.id, Date.now());
+  db.insertPhotoTrash("u-bob-trashed.jpg", bob.id, Date.now());
 
   const removed = db.deleteUserAccount(alice.id);
   check("delete returns the account", removed !== null);
   check("delete lists the item photo", removed?.photoPaths.includes("u-alice-camera.jpg") === true);
   check("delete lists the avatar", removed?.photoPaths.includes("u-alice-avatar.jpg") === true);
+  check("delete lists the trashed photo", removed?.photoPaths.includes("u-alice-trashed.jpg") === true);
+  check("delete leaves other users' trash out", removed?.photoPaths.includes("u-bob-trashed.jpg") === false);
+  check("deleted account trash rows are gone", !db.hasPhotoTrash("u-alice-trashed.jpg"));
+  check("other account keeps its trash row", db.hasPhotoTrash("u-bob-trashed.jpg"));
   check("deleted account is gone", db.getUserById(alice.id) === null);
   eq("deleted account items are gone", db.listItems(alice.id).length, 0);
   eq("deleted wishlist is gone", db.listWishlist(alice.id).length, 0);

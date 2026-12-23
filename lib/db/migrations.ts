@@ -372,11 +372,36 @@ function migrateV4(d: DatabaseSync): void {
   }
 }
 
+/** v5: photos are deleted after a delay, not at once. */
+function migrateV5(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    d.exec(`
+      CREATE TABLE IF NOT EXISTS photo_trash (
+        path       TEXT PRIMARY KEY,
+        owner_id   INTEGER NOT NULL,
+        trashed_at INTEGER NOT NULL  -- Unix milliseconds
+      );
+      CREATE INDEX IF NOT EXISTS idx_photo_trash_time ON photo_trash(trashed_at);
+    `);
+    d.exec("PRAGMA user_version = 5;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
   { version: 3, run: migrateV3 },
   { version: 4, run: migrateV4 },
+  { version: 5, run: migrateV5 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

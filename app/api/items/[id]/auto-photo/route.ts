@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit, getAutoPhotoKey, getItem, saveAutoPhoto, setAutoPhotoKey } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { autoPhotoConfig, downloadPhoto, findPhoto, photoQueries, photoQueryKey } from "@/lib/auto-photo";
-import { deleteFile, safeDeleteItemPhoto, saveFile } from "@/lib/storage";
+import { deleteFile, trashPhoto, saveFile } from "@/lib/storage";
 import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -69,6 +69,6 @@ export async function POST(_req: Request, { params }: Ctx) {
     await deleteFile(filename);
     return reply("kept");
   }
-  if (saved.previousPath && saved.previousPath !== filename) await safeDeleteItemPhoto(saved.previousPath);
+  if (saved.previousPath && saved.previousPath !== filename) await trashPhoto(saved.previousPath, user.id);
   return NextResponse.json({ status: "added", item: saved.item });
 }

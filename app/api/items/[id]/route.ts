@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { deleteItem, getItem, restoreItem, updateItem } from "@/lib/db";
 import type { ItemInput } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
-import { safeDeleteItemPhoto } from "@/lib/storage";
+import { trashPhoto } from "@/lib/storage";
 import { parsePositiveIntId, parseItemPatchPayload } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -45,7 +45,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
   const item = updateItem(user.id, itemId, patch);
   if (parsed.clearPhoto && existing.photoPath) {
-    await safeDeleteItemPhoto(existing.photoPath);
+    await trashPhoto(existing.photoPath, user.id);
   }
   return NextResponse.json({ item });
 }
@@ -61,7 +61,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
 
   const ok = deleteItem(user.id, itemId);
   if (!ok) return NextResponse.json({ error: "Item not found" }, { status: 404 });
-  await safeDeleteItemPhoto(existing.photoPath);
+  await trashPhoto(existing.photoPath, user.id);
   return NextResponse.json({ ok: true });
 }
 

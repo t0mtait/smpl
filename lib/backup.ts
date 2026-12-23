@@ -265,21 +265,37 @@ async function runBackup(): Promise<BackupResult> {
   }
 }
 
-/** Keep only the newest N timestamped snapshot pairs in the bucket. */
+/** The newest N timestamped snapshot pairs are always kept. */
 export const BACKUP_RETENTION = 14;
+/** Plus the newest snapshot of each UTC day for this many days. */
+export const DAILY_BACKUP_RETENTION_DAYS = 30;
 export const AUTO_BACKUP_MIN_INTERVAL_MS = 5 * 60 * 1000;
+
+/** Which snapshot stamps (e.g. 2026-12-23T03-00-00-000Z) may be deleted. */
+export function selectStaleBackupStamps(stamps: string[], now: Date): string[] {
+  const newestFirst = Array.from(new Set(stamps)).sort().reverse();
+  const today = now.toISOString().slice(0, 10); // stamps are UTC by design
+  const oldest = new Date(now.getTime() - (DAILY_BACKUP_RETENTION_DAYS - 1) * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  const seenDates = new Set<string>();
+  return newestFirst.filter((stamp, index) => {
+    const date = stamp.slice(0, 10);
+    const newestOfDay = !seenDates.has(date);
+    seenDates.add(date);
+    const daily = newestOfDay && date >= oldest && date <= today;
+    return index >= BACKUP_RETENTION && !daily;
+  });
+}
 
 async function pruneTimestampedBackups(): Promise<void> {
   try {
     const objects = await listFiles("backups/smpl-");
     const stamped = objects.filter((o) => /^backups\/smpl-\d{4}-.*\.(sqlite|json)$/.test(o.key));
-    const stamps = Array.from(
-      new Set(stamped.map((o) => o.key.replace(/^backups\/smpl-/, "").replace(/\.(sqlite|json)$/, "")))
-    ).sort(); // ISO timestamps sort chronologically
-    const stale = new Set(stamps.slice(0, Math.max(0, stamps.length - BACKUP_RETENTION)));
+    const stampOf = (key: string) => key.replace(/^backups\/smpl-/, "").replace(/\.(sqlite|json)$/, "");
+    const stale = new Set(selectStaleBackupStamps(stamped.map((o) => stampOf(o.key)), new Date()));
     for (const o of stamped) {
-      const stamp = o.key.replace(/^backups\/smpl-/, "").replace(/\.(sqlite|json)$/, "");
-      if (stale.has(stamp)) await deleteFile(o.key);
+      if (stale.has(stampOf(o.key))) await deleteFile(o.key);
     }
   } catch (err) {
     console.warn("[Backup] Failed to prune old backups:", err);
@@ -379,21 +395,21 @@ export async function tryRestoreDatabaseFromStorage(): Promise<boolean> {
   console.log("[Restore] No local SQLite database found. Searching Cloudflare R2 for backups...");
   const candidates = ["backups/smpl-latest.sqlite", "backups/declutter-latest.sqlite"];
 
+  // Only a confirmed-missing object moves on to the next candidate. Anything
+  // else throws, so an older backup never silently replaces a newer one.
   for (const key of candidates) {
-    try {
-      const file = await getFile(key);
-      if (file && file.buffer && file.buffer.length > 0) {
-        const targetPath = path.join(DATA_DIR, "smpl.db");
-        fs.mkdirSync(DATA_DIR, { recursive: true });
-        fs.writeFileSync(targetPath, file.buffer);
-        console.log(
-          `[Restore] Restored database from ${key} (${file.buffer.length} bytes) to ${targetPath}`
-        );
-        return true;
-      }
-    } catch (err) {
-      console.warn(`[Restore] Error checking ${key}:`, err);
-    }
+    const file = await getFile(key);
+    if (!file) continue;
+    if (file.buffer.length === 0) throw new Error(`Backup ${key} is empty`);
+
+    const targetPath = path.join(DATA_DIR, "smpl.db");
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    // Rename into place: a half-written database would skip the next restore.
+    const partPath = `${targetPath}.restoring`;
+    fs.writeFileSync(partPath, file.buffer);
+    fs.renameSync(partPath, targetPath);
+    console.log(`[Restore] Restored database from ${key} (${file.buffer.length} bytes) to ${targetPath}`);
+    return true;
   }
 
   console.log("[Restore] No previous backup found in Cloudflare R2. Initializing new database.");

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import path from "node:path";
 import { updateUserProfile } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
-import { saveFile, deleteFile } from "@/lib/storage";
+import { saveFile, trashPhoto } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,16 +47,14 @@ export async function POST(req: Request) {
     );
   }
 
-  // Remove previous avatar file if exists
-  if (user.avatarPath) {
-    await deleteFile(path.basename(user.avatarPath));
-  }
-
   const filename = `u${user.id}-avatar-${Date.now()}.${ext}`;
   const buf = Buffer.from(await file.arrayBuffer());
   await saveFile({ filename, buffer: buf, contentType: file.type });
 
   const updated = updateUserProfile(user.id, { avatarPath: filename });
+  if (user.avatarPath) {
+    await trashPhoto(path.basename(user.avatarPath), user.id);
+  }
   return NextResponse.json({ user: updated });
 }
 
@@ -65,10 +63,9 @@ export async function DELETE() {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  if (user.avatarPath) {
-    await deleteFile(path.basename(user.avatarPath));
-  }
-
   const updated = updateUserProfile(user.id, { avatarPath: null });
+  if (user.avatarPath) {
+    await trashPhoto(path.basename(user.avatarPath), user.id);
+  }
   return NextResponse.json({ user: updated });
 }

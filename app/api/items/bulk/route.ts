@@ -3,7 +3,7 @@ import { apiUser } from "@/lib/auth";
 import { getDb, offloadItem, restoreItem, withTransaction } from "@/lib/db";
 import type { Disposition } from "@/lib/db";
 import { scheduleAutoBackup } from "@/lib/backup";
-import { safeDeleteItemPhoto } from "@/lib/storage";
+import { trashPhoto } from "@/lib/storage";
 import { currentQuarter, today } from "@/lib/dates";
 import { normalizeCategory } from "@/lib/format";
 import { parseMoneyInput, parsePositiveIntId } from "@/lib/validation";
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
 
     // Photos go after the rows, and only when nothing else references them.
     for (const photo of new Set(ownedItems.map((i) => i.photo_path).filter(Boolean) as string[])) {
-      await safeDeleteItemPhoto(photo);
+      await trashPhoto(photo, user.id);
     }
 
     scheduleAutoBackup();
