@@ -51,6 +51,7 @@ const tsc = spawnSync(
     "tests/storage-r2.test.ts",
     "tests/billing.test.ts",
     "tests/decisions.test.ts",
+    "tests/restore.test.ts",
     "lib/db.ts",
     "lib/db/connection.ts",
     "lib/db/migrations.ts",
@@ -78,6 +79,10 @@ const tsc = spawnSync(
     "lib/auto-photo.ts",
     "lib/billing.ts",
     "lib/decisions.ts",
+    "lib/restore.ts",
+    "lib/export-format.ts",
+    "lib/export-json.ts",
+    "lib/db/restore.ts",
     "lib/stripe.ts",
     "lib/stripe-sync.ts",
     "--outDir",
@@ -146,6 +151,7 @@ runSuite("auto-photo", [path.join(OUT, "tests", "auto-photo.test.js")]);
 runSuite("storage-r2", [path.join(OUT, "tests", "storage-r2.test.js")]);
 runSuite("billing", [path.join(OUT, "tests", "billing.test.js")]);
 runSuite("decisions", [path.join(OUT, "tests", "decisions.test.js")]);
+runSuite("restore", [path.join(OUT, "tests", "restore.test.js")]);
 runSuite("import", [path.join(ROOT, "tests", "import.test.mjs")]);
 runSuite("csv-import", [path.join(ROOT, "tests", "csv-import.test.mjs")]);
 

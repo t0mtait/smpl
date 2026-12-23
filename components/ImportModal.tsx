@@ -39,6 +39,10 @@ export function ImportModal({ isOpen, onClose, onSuccess }: ImportModalProps) {
   };
 
   const readFile = (file: File) => {
+    if (/\.json$/i.test(file.name)) {
+      setError("To restore a JSON export, use “Restore from JSON” under Your data in Account.");
+      return;
+    }
     const looksLikeCsv =
       /\.(csv|txt)$/i.test(file.name) || file.type === "text/csv" || file.type === "text/plain";
     if (!looksLikeCsv) {
@@ -227,7 +231,7 @@ export function ImportModal({ isOpen, onClose, onSuccess }: ImportModalProps) {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".csv,text/csv,text/plain"
+                  accept=".json,.csv,text/csv,text/plain"
                   className="hidden"
                   onChange={handleFileChange}
                 />

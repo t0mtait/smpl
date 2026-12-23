@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DELETE_CONFIRMATION } from "@/lib/account-privacy";
 import { IconExport, IconTrash } from "@/components/icons";
+import RestoreBackup from "./RestoreBackup";
 
 interface PrivacySectionProps {
   isPro: boolean;
@@ -62,6 +63,7 @@ export default function PrivacySection({ isPro }: PrivacySectionProps) {
           <IconExport width={13} height={13} />
           <span>Download my data</span>
         </a>
+        <RestoreBackup />
         {isPro ? (
           <a
             href="/api/export"

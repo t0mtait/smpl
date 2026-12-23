@@ -219,6 +219,18 @@ try {
     assert(!/coming soon/i.test(await card.innerText()), "plan card still says Coming soon");
   });
 
+  await step("restore a JSON export from Account", async () => {
+    const exported = await page.request.get(`${base}/api/export?type=json`);
+    assert(exported.ok(), `export returned ${exported.status()}`);
+    await page.getByLabel("JSON export to restore").setInputFiles({
+      name: "export.json",
+      mimeType: "application/json",
+      buffer: await exported.body(),
+    });
+    await page.getByRole("button", { name: "Restore", exact: true }).click();
+    await page.getByText("0 items added, 1 skipped").waitFor();
+  });
+
   await step("self-hosted: a sixth category can be added", async () => {
     const added = await page.request.post(`${base}/api/user/categories`, {
       data: { action: "add_category", category: "smoke-sixth" },

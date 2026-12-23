@@ -1,13 +1,6 @@
 import { NextResponse } from "next/server";
-import {
-  getAvoidedTotals,
-  listAvoidedWishlistItems,
-  listDecisions,
-  listDisposals,
-  listItems,
-  listUserCategories,
-  listWishlist,
-} from "@/lib/db";
+import { listItems, listWishlist } from "@/lib/db";
+import { buildJsonExport } from "@/lib/export-json";
 import { isOffloadedItem } from "@/lib/domain";
 import { todayIn } from "@/lib/dates";
 import { apiUser } from "@/lib/auth";
@@ -57,34 +50,9 @@ export async function GET(req: Request) {
 
   const allItems = listItems(user.id);
   const wishlistItems = listWishlist(user.id);
-  const userCategories = listUserCategories(user.id);
 
   // Builders for individual data representations
-  const photoUrl = (photoPath: string | null | undefined): string | null => {
-    if (!photoPath) return null;
-    const name = photoPath.split("/").pop();
-    return name ? `/api/photos/${encodeURIComponent(name)}` : null;
-  };
-
-  const buildJson = () =>
-    JSON.stringify(
-      {
-        exportedAt: new Date().toISOString(),
-        user: { name: user.name, email: user.email, avatarUrl: photoUrl(user.avatarPath) },
-        items: allItems,
-        wishlist: wishlistItems,
-        wishlistAvoided: listAvoidedWishlistItems(user.id),
-        avoidedTotals: getAvoidedTotals(user.id),
-        decisions: listDecisions(user.id),
-        disposals: listDisposals(user.id),
-        categories: userCategories,
-        photos: allItems
-          .filter((i) => i.photoPath)
-          .map((i) => ({ itemId: i.id, path: i.photoPath, url: photoUrl(i.photoPath) })),
-      },
-      null,
-      2
-    );
+  const buildJson = () => buildJsonExport(user);
 
   const buildInventoryCsv = () => {
     const owned = allItems.filter((i) => i.status === "owned");

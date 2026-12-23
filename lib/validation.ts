@@ -204,6 +204,33 @@ export interface ImportRow {
   saleProceeds?: number | null;
 }
 
+/** One row of a CSV import or a restored export, or null if it has no name. */
+export function parseImportRow(record: Record<string, unknown>): ImportRow | null {
+  const f = parseItemFields(record);
+  if (!f.name) return null;
+  const item: ImportRow = {
+    name: f.name,
+    brand: f.brand ?? "",
+    category: f.category ?? "misc",
+    subcategory: f.subcategory ?? "",
+    quality: f.quality ?? "",
+    description: f.description ?? "",
+    location: f.location ?? "",
+    purchaseDate: f.purchaseDate ?? null,
+    offloadedDate: f.offloadedDate ?? null,
+    purchasePrice: f.purchasePrice ?? null,
+    currentValue: f.currentValue ?? null,
+    status: f.status ?? "owned",
+    lastUsedAt: f.lastUsedAt ?? null,
+    useFrequency: f.useFrequency ?? "unknown",
+    priority: f.priority ?? "auto",
+  };
+  // Keep sale proceeds on the row they belong to. A later skip must not
+  // slide one item's proceeds onto the next.
+  if ("saleProceeds" in record) item.saleProceeds = parseMoneyInput(record.saleProceeds);
+  return item;
+}
+
 /** Validate and sanitise the `items` array of /api/items/import. */
 export function parseImportItemsPayload(
   rawItems: unknown
@@ -220,32 +247,11 @@ export function parseImportItemsPayload(
       skipped++;
       continue;
     }
-    const record = raw as Record<string, unknown>;
-    const f = parseItemFields(record);
-    if (!f.name) {
+    const item = parseImportRow(raw as Record<string, unknown>);
+    if (!item) {
       skipped++;
       continue;
     }
-    const item: ImportRow = {
-      name: f.name,
-      brand: f.brand ?? "",
-      category: f.category ?? "misc",
-      subcategory: f.subcategory ?? "",
-      quality: f.quality ?? "",
-      description: f.description ?? "",
-      location: f.location ?? "",
-      purchaseDate: f.purchaseDate ?? null,
-      offloadedDate: f.offloadedDate ?? null,
-      purchasePrice: f.purchasePrice ?? null,
-      currentValue: f.currentValue ?? null,
-      status: f.status ?? "owned",
-      lastUsedAt: f.lastUsedAt ?? null,
-      useFrequency: f.useFrequency ?? "unknown",
-      priority: f.priority ?? "auto",
-    };
-    // Keep sale proceeds on the row they belong to. A later skip must not
-    // slide one item's proceeds onto the next.
-    if ("saleProceeds" in record) item.saleProceeds = parseMoneyInput(record.saleProceeds);
     items.push(item);
   }
   return { ok: true, items, skipped };
