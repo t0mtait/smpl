@@ -314,7 +314,7 @@ export default function AccountClient({ initialUser, initialCategories = [], str
         message={
           <div className="space-y-2 text-left">
             <p className="text-ink">
-              Your account will be moved to the Free tier.
+              Cancellation finishes on Stripe&apos;s page. Continue there to confirm it.
             </p>
             <p className="font-semibold text-ink text-xs">
               All your data is safely preserved:
@@ -329,7 +329,7 @@ export default function AccountClient({ initialUser, initialCategories = [], str
             </p>
           </div>
         }
-        confirmLabel="Confirm cancellation"
+        confirmLabel="Continue to Stripe"
         cancelLabel="Keep Pro"
         variant="warn"
         busy={subBusy}

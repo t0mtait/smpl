@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth";
-import { getUserById, listUserCategories, updateUserSubscription } from "@/lib/db";
-import { isStripeConfigured, parseStripeSubscriptionState, stripe } from "@/lib/stripe";
+import { getUserById, listUserCategories } from "@/lib/db";
+import { isStripeConfigured, stripe } from "@/lib/stripe";
+import { syncCustomerSubscriptions } from "@/lib/stripe-sync";
 import { autoPhotoConfig } from "@/lib/auto-photo";
 import { buildShareSnapshot } from "@/lib/share";
 import AccountClient from "./AccountClient";
@@ -33,17 +34,11 @@ export default async function AccountPage({
         (session.status === "complete" || session.payment_status === "paid") &&
         session.subscription
       ) {
-        const sub = await stripe.subscriptions.retrieve(session.subscription as string);
-        const state = parseStripeSubscriptionState(sub);
-        const updated = updateUserSubscription(
-          freshUser.id,
-          state.plan,
-          state.interval,
-          state.renewsAt,
-          (session.customer as string) || freshUser.stripeCustomerId,
-          sub.id
-        );
-        if (updated) freshUser = updated;
+        const customerId = (session.customer as string) || freshUser.stripeCustomerId;
+        if (customerId) {
+          const updated = await syncCustomerSubscriptions(freshUser, customerId);
+          if (updated) freshUser = updated;
+        }
       }
     } catch (err) {
       console.error("Failed to verify checkout session on account page:", err);

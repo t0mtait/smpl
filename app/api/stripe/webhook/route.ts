@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import type Stripe from "stripe";
-import { parseStripeSubscriptionState, stripe } from "@/lib/stripe";
+import { stripe } from "@/lib/stripe";
+import { syncCustomerSubscriptions } from "@/lib/stripe-sync";
 import {
   getUserById,
   getUserByEmail,
   getUserByStripeCustomer,
-  updateUserSubscription,
 } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -42,74 +42,37 @@ export async function POST(req: Request) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         const customerId = session.customer as string;
-        const subscriptionId = session.subscription as string;
         const userIdStr = session.client_reference_id || session.metadata?.userId;
 
-        let userId = userIdStr ? Number(userIdStr) : null;
-        if (!userId && session.customer_details?.email) {
-          const userByEmail = getUserByEmail(session.customer_details.email);
-          if (userByEmail) userId = userByEmail.id;
+        let user = userIdStr ? getUserById(Number(userIdStr)) : null;
+        if (!user && session.customer_details?.email) {
+          user = getUserByEmail(session.customer_details.email);
         }
 
-        if (userId && subscriptionId) {
-          const sub = await stripe.subscriptions.retrieve(subscriptionId);
-          const state = parseStripeSubscriptionState(sub);
-          updateUserSubscription(userId, state.plan, state.interval, state.renewsAt, customerId, subscriptionId);
+        if (user && customerId && session.subscription) {
+          await syncCustomerSubscriptions(user, customerId);
         }
         break;
       }
 
       case "customer.subscription.created":
-      case "customer.subscription.updated": {
-        const sub = event.data.object as any;
+      case "customer.subscription.updated":
+      case "customer.subscription.deleted": {
+        const sub = event.data.object as Stripe.Subscription;
         const customerId = sub.customer as string;
-        const subscriptionId = sub.id as string;
-        const status = sub.status as string;
 
         let user = getUserByStripeCustomer(customerId);
         if (!user && sub.metadata?.userId) {
           user = getUserById(Number(sub.metadata.userId));
         }
         if (!user) {
-          try {
-            const customer = (await stripe.customers.retrieve(customerId)) as any;
-            if (customer && !customer.deleted && customer.email) {
-              user = getUserByEmail(customer.email);
-            }
-          } catch {}
-        }
-
-        if (user) {
-          if (status === "active" || status === "trialing") {
-            const state = parseStripeSubscriptionState(sub);
-            updateUserSubscription(user.id, state.plan, state.interval, state.renewsAt, customerId, subscriptionId);
-          } else if (status === "canceled" || status === "unpaid") {
-            updateUserSubscription(user.id, "free", null, null, customerId, null);
+          const customer = await stripe.customers.retrieve(customerId);
+          if (!customer.deleted && customer.email) {
+            user = getUserByEmail(customer.email);
           }
         }
-        break;
-      }
 
-      case "customer.subscription.deleted": {
-        const sub = event.data.object as any;
-        const customerId = sub.customer as string;
-        let user = getUserByStripeCustomer(customerId);
-        if (!user && sub.metadata?.userId) {
-          user = getUserById(Number(sub.metadata.userId));
-        }
-        if (!user) {
-          try {
-            const customer = (await stripe.customers.retrieve(customerId)) as any;
-            if (customer && !customer.deleted && customer.email) {
-              user = getUserByEmail(customer.email);
-            }
-          } catch {}
-        }
-
-        if (user) {
-          const state = parseStripeSubscriptionState(sub);
-          updateUserSubscription(user.id, state.plan, state.interval, state.renewsAt, customerId, null);
-        }
+        if (user) await syncCustomerSubscriptions(user, customerId);
         break;
       }
 

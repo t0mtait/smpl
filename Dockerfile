@@ -50,6 +50,7 @@ COPY --from=builder --chown=node:node /app/lib/db ./lib/db
 COPY --from=builder --chown=node:node /app/lib/domain.ts ./lib/domain.ts
 COPY --from=builder --chown=node:node /app/lib/validation.ts ./lib/validation.ts
 COPY --from=builder --chown=node:node /app/lib/dates.ts ./lib/dates.ts
+COPY --from=builder --chown=node:node /app/lib/billing.ts ./lib/billing.ts
 COPY --from=builder --chown=node:node /app/lib/format.ts ./lib/format.ts
 COPY --from=builder --chown=node:node /app/lib/storage.ts ./lib/storage.ts
 COPY --from=builder --chown=node:node /app/lib/backup.ts ./lib/backup.ts
