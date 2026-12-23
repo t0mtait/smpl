@@ -11,6 +11,9 @@ import {
   getAvoidedTotals,
   trackEvent,
   getAnalyticsSummary,
+  listWishlist,
+  removeWishlistItem,
+  restoreWishlistItem,
 } from "../lib/db.ts";
 import { parseGuestAvoided } from "../lib/guest-wishlist.ts";
 import { cleanupOrphanedPhotos, purgeExpiredPhotos } from "../lib/storage.ts";
@@ -172,6 +175,23 @@ async function run() {
   const avoidedTotals = getAvoidedTotals(user.id);
   eq("avoided count incremented", avoidedTotals.count, 1);
   eq("avoided total matches", avoidedTotals.total, 199);
+
+  // Skipping counts as money not spent; removing does not; undo puts back both.
+  const shopper = createUser("shopper@example.com", "Shopper", "x");
+  const wishes = [["A", 100], ["B", 50], ["Typo", 999]].map(([name, price]) =>
+    createWishlistItem(shopper.id, { name: String(name), price: Number(price) })
+  );
+  getDb().prepare("UPDATE wishlist_items SET created_at = '2026-01-02 03:04:05' WHERE owner_id = ?").run(shopper.id);
+  const skipped = wishes.slice(0, 2).map((w) => removeWishlistItem(shopper.id, w.id, { avoided: true })!);
+  const removed = removeWishlistItem(shopper.id, wishes[2].id, { avoided: false })!;
+  eq("only the skipped two count", getAvoidedTotals(shopper.id).total, 150);
+  for (const r of [...skipped, removed]) restoreWishlistItem(shopper.id, r.item, r.avoidedId);
+  eq("undo returns the total to zero", getAvoidedTotals(shopper.id).total, 0);
+  eq("all three are back", listWishlist(shopper.id).length, 3);
+  check(
+    "the original createdAt is kept",
+    listWishlist(shopper.id).every((w) => w.createdAt === "2026-01-02 03:04:05")
+  );
 
   // 6. Lightweight analytics
   trackEvent("landing_view", { anonId: "anon-1" });

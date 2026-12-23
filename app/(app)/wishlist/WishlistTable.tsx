@@ -162,9 +162,9 @@ export function WishlistTable({
                       <IconCheck width={16} height={16} />
                       <span className="sr-only">Mark as bought</span>
                     </button>
-                    <button type="button" onClick={(e) => { e.stopPropagation(); onSkip(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" title="Remove from wishlist">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onSkip(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" title="Skip — counts as money not spent">
                       <IconTrash width={16} height={16} />
-                      <span className="sr-only">Remove from wishlist</span>
+                      <span className="sr-only">Skip</span>
                     </button>
                   </div>
                 </td>

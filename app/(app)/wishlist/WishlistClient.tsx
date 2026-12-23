@@ -77,7 +77,7 @@ export default function WishlistClient({
 
   // Multi-select bulk actions
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [confirmBulkRemoval, setConfirmBulkRemoval] = useState<"skip" | "remove" | null>(null);
   const [confirmBulkConvert, setConfirmBulkConvert] = useState(false);
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
 
@@ -151,7 +151,7 @@ export default function WishlistClient({
     );
   };
 
-  const executeBulkAction = async (action: "delete" | "convert" | "category", extra: Record<string, unknown> = {}) => {
+  const executeBulkAction = async (action: "skip" | "remove" | "convert" | "category", extra: Record<string, unknown> = {}) => {
     if (selectedIds.size === 0) return;
     setBulkBusy(true);
     setError(null);
@@ -164,10 +164,11 @@ export default function WishlistClient({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Bulk action failed");
 
-      if (action === "delete" || action === "convert") {
+      if (action === "skip" || action === "remove" || action === "convert") {
         setItems((prev) => (prev ? prev.filter((i) => !selectedIds.has(i.id)) : null));
-        if (action === "delete" && data.avoided) setAvoided(data.avoided);
+        if (data.avoided) setAvoided(data.avoided);
         if (action === "convert" && typeof data.count === "number") setSavedCount((c) => c + data.count);
+        if (action !== "convert") offerUndo(action === "skip", data.removed ?? []);
       } else if (action === "category" && typeof extra.category === "string") {
         setItems((prev) =>
           prev ? prev.map((i) => (selectedIds.has(i.id) ? { ...i, category: extra.category as string, subcategory: "" } : i)) : null
@@ -175,7 +176,7 @@ export default function WishlistClient({
       }
 
       clear();
-      setConfirmBulkDelete(false);
+      setConfirmBulkRemoval(null);
       setConfirmBulkConvert(false);
       setShowBulkCategoryModal(false);
     } catch (err: unknown) {
@@ -183,6 +184,27 @@ export default function WishlistClient({
     } finally {
       setBulkBusy(false);
     }
+  };
+
+  /** Undo toast for items just skipped or removed. */
+  const offerUndo = (counted: boolean, removed: { item: WishlistItem; avoidedId: number | null }[]) => {
+    if (removed.length === 0) return;
+    const what = removed.length === 1 ? `“${removed[0].item.name}”` : `${removed.length} items`;
+    const total = removed.reduce((sum, r) => sum + (r.item.price ?? 0), 0);
+    showUndoToast({
+      message: counted ? `Skipped ${what} · +${formatShareMoney(total, currency)} not spent` : `Removed ${what}`,
+      onUndo: async () => {
+        for (const entry of removed) {
+          const r = await fetch("/api/wishlist/restore", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(entry),
+          });
+          if (!r.ok) setError("Couldn't restore every item.");
+        }
+        await load();
+      },
+    });
   };
 
   // Inline cell save
@@ -216,19 +238,7 @@ export default function WishlistClient({
       if (data.avoided) setAvoided(data.avoided);
       setItems((prev) => (prev ? prev.filter((i) => i.id !== item.id) : prev));
       setSavedCount((c) => Math.max(0, c - 1));
-      showUndoToast({
-        message: counted
-          ? `Skipped “${item.name}” · +${formatShareMoney(item.price ?? 0, currency)} not spent`
-          : `Removed “${item.name}”`,
-        onUndo: async () => {
-          const r = await fetch("/api/wishlist/restore", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ item, avoidedId: data.avoidedId ?? null }),
-          });
-          if (r.ok) load();
-        },
-      });
+      offerUndo(counted, [{ item, avoidedId: data.avoidedId ?? null }]);
     } catch {
       setError("Network error while removing item.");
     }
@@ -372,8 +382,8 @@ export default function WishlistClient({
         onClearSelection={clear}
         bulkBusy={bulkBusy}
         onBulkAction={executeBulkAction}
-        confirmBulkDelete={confirmBulkDelete}
-        setConfirmBulkDelete={setConfirmBulkDelete}
+        confirmBulkRemoval={confirmBulkRemoval}
+        setConfirmBulkRemoval={setConfirmBulkRemoval}
         confirmBulkConvert={confirmBulkConvert}
         setConfirmBulkConvert={setConfirmBulkConvert}
         showBulkCategoryModal={showBulkCategoryModal}

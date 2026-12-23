@@ -198,7 +198,7 @@ try {
   });
 
   await step("skip it: money-not-spent goes up", async () => {
-    await row(WISH).getByRole("button", { name: "Remove from wishlist" }).click();
+    await row(WISH).getByRole("button", { name: "Skip", exact: true }).click();
     await page.getByRole("button", { name: /\$300 kept by skipping 1 purchase/ }).waitFor();
     await row(WISH).waitFor({ state: "detached" });
   });
