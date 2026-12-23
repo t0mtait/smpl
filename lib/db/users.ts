@@ -135,6 +135,20 @@ export function updateUserSubscription(
   return getUserById(userId);
 }
 
+export function isTrialUsed(userId: number): boolean {
+  const row = getDb().prepare("SELECT trial_used_at FROM users WHERE id = ?").get(userId) as
+    | { trial_used_at: string | null }
+    | undefined;
+  return Boolean(row?.trial_used_at);
+}
+
+export function markTrialUsed(userId: number): void {
+  const res = getDb()
+    .prepare("UPDATE users SET trial_used_at = datetime('now') WHERE id = ? AND trial_used_at IS NULL")
+    .run(userId);
+  if (Number(res.changes) > 0) scheduleAutoBackup();
+}
+
 export function getUserByStripeCustomer(customerId: string): User | null {
   const row = getDb()
     .prepare("SELECT * FROM users WHERE stripe_customer_id = ?")

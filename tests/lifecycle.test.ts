@@ -429,7 +429,7 @@ console.log("\n── Automatic photos ──");
 
   db.updateItem(user.id, lamp.id, { photoPath: null });
   check("removing a photo keeps the search key", db.getAutoPhotoKey(user.id, lamp.id) === "anglepoise|desk lamp");
-  check("schema version is 5", db.getSchemaVersion(db.getDb()) === 5);
+  check("schema is at the latest version", db.getSchemaVersion(db.getDb()) === db.LATEST_SCHEMA_VERSION);
 }
 
 /* -------------------------------------------------------------------------- */

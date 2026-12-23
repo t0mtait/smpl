@@ -27,6 +27,8 @@ interface AccountStats {
 
 interface AccountClientProps {
   stripeEnabled?: boolean;
+  /** True while the account has never had a free trial or a subscription. */
+  trialAvailable?: boolean;
   initialUser: User;
   initialCategories?: UserCategoryData[];
   stats?: AccountStats;
@@ -37,18 +39,15 @@ interface AccountClientProps {
 }
 
 /**
- * The billing interval the account is actually on. A Pro subscriber must never
- * start on "trial": the plan card would then offer them "Switch to Free Trial"
- * (spec 5.2).
+ * The interval the plan card starts on. "trial" is only offered to a Free
+ * account that has not had one, so nobody is offered "Switch to Free Trial".
  */
-function initialIntervalFor(user: User): Interval {
-  const interval = user.subscriptionInterval;
-  if (interval === "yearly" || interval === "monthly" || interval === "trial") return interval;
-  // No interval on file: a Pro account falls back to a paid interval, never the trial.
-  return user.plan === "premium" ? "monthly" : "trial";
+function initialIntervalFor(user: User, trialAvailable: boolean): Interval {
+  if (user.plan !== "premium" && trialAvailable) return "trial";
+  return user.subscriptionInterval === "yearly" ? "yearly" : "monthly";
 }
 
-export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, autoPhotosAvailable = false, shareStats }: AccountClientProps) {
+export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, trialAvailable = false, autoPhotosAvailable = false, shareStats }: AccountClientProps) {
   const router = useRouter();
 
   const [user, setUser] = useState<User>(initialUser);
@@ -59,7 +58,9 @@ export default function AccountClient({ initialUser, initialCategories = [], str
   const [profileBusy, setProfileBusy] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
 
-  const [subInterval, setSubInterval] = useState<Interval>(() => initialIntervalFor(initialUser));
+  const [subInterval, setSubInterval] = useState<Interval>(() =>
+    initialIntervalFor(initialUser, trialAvailable)
+  );
   const [subBusy, setSubBusy] = useState(false);
   const [subMsg, setSubMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [confirmCancelSub, setConfirmCancelSub] = useState(false);
@@ -73,14 +74,8 @@ export default function AccountClient({ initialUser, initialCategories = [], str
 
   const isPro = user.plan === "premium";
 
-  // The free trial is only ever offered to an account that is not already on
-  // one, so a Pro user is never offered "Switch to Free Trial" (spec 5.2).
-  const uiSubInterval: Interval =
-    isPro && subInterval === "trial" && user.subscriptionInterval !== "trial"
-      ? user.subscriptionInterval === "yearly"
-        ? "yearly"
-        : "monthly"
-      : subInterval;
+  const offerTrial = trialAvailable && !isPro;
+  const uiSubInterval: Interval = subInterval === "trial" && !offerTrial ? "monthly" : subInterval;
 
   const mutateCategories = async (body: Record<string, unknown>) => {
     setCatBusy(true);
@@ -299,6 +294,7 @@ export default function AccountClient({ initialUser, initialCategories = [], str
           user={user}
           isPro={isPro}
           stripeEnabled={stripeEnabled}
+          offerTrial={offerTrial}
           subInterval={uiSubInterval}
           setSubInterval={setSubInterval}
           subBusy={subBusy}

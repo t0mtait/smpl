@@ -2,8 +2,10 @@
  * Plan rules and the webhook sync, against a fake Stripe client. Nothing
  * here talks to Stripe.
  */
+import { DatabaseSync } from "node:sqlite";
 import * as db from "../lib/db.ts";
 import {
+  hasUsedTrial,
   liveSubscriptions,
   parseStripeSubscriptionState,
   pickSubscription,
@@ -54,6 +56,40 @@ const fake = (subs: SubscriptionLike[]): SubscriptionLister => ({
   eq("unpaid is live", liveSubscriptions([sub("u", "unpaid", 1), old]).length, 1);
 }
 
+/* ------------------------------------------------------------- the trial */
+{
+  eq("a real trial counts", hasUsedTrial([sub("t", "canceled", 1, { trial_start: 1000 })], "price_old"), true);
+  const legacy = sub("l", "canceled", 1);
+  legacy.items.data[0].price = { id: "price_old" };
+  eq("the legacy trial price counts", hasUsedTrial([legacy], "price_old"), true);
+  eq("neither means unused", hasUsedTrial([sub("p", "active", 1)], "price_old"), false);
+
+  const end = Date.UTC(2027, 0, 20, 12) / 1000;
+  const trialing = parseStripeSubscriptionState(
+    sub("tr", "trialing", 1, { trial_end: end, current_period_end: end + 86400 * 30 })
+  );
+  eq("trialing is the trial interval", trialing.interval, "trial");
+  eq("renewal is the trial end", trialing.renewsAt, "2027-01-20");
+}
+
+/* ------------------------------------------------------- migration to v6 */
+{
+  const old = new DatabaseSync(":memory:");
+  old.exec(db.readSchema());
+  old.exec("ALTER TABLE users DROP COLUMN trial_used_at; ALTER TABLE users DROP COLUMN email_verified_at;");
+  old.exec("INSERT INTO users (email, subscription_interval) VALUES ('t@example.com', 'trial'), ('m@example.com', 'monthly');");
+  old.exec("PRAGMA user_version = 5;");
+  db.runMigrations(old);
+  const rows = old.prepare("SELECT trial_used_at, email_verified_at FROM users ORDER BY id").all() as {
+    trial_used_at: string | null;
+    email_verified_at: string | null;
+  }[];
+  check("a past trial is backfilled", Boolean(rows[0].trial_used_at));
+  eq("a monthly account is not", rows[1].trial_used_at, null);
+  eq("nobody is marked verified", rows[0].email_verified_at, null);
+  old.close();
+}
+
 /* ---------------------------------------------------------- the webhook */
 async function syncChecks(): Promise<void> {
   const user = db.createUser("sync@example.com", "Sync", "x");
@@ -67,6 +103,10 @@ async function syncChecks(): Promise<void> {
   eq("live subscription makes Pro", synced?.plan, "premium");
   eq("its id is stored", synced?.stripeSubscriptionId, "sub_new");
   eq("the customer is stored", synced?.stripeCustomerId, "cus_1");
+
+  eq("no trial yet", db.isTrialUsed(user.id), false);
+  await syncCustomerSubscriptions(user, "cus_1", fake([sub("sub_new", "active", 2, { trial_start: 5 })]));
+  eq("a trial seen in Stripe is recorded", db.isTrialUsed(user.id), true);
 
   // An event about another customer does not end this one.
   const other = await syncCustomerSubscriptions(synced!, "cus_other", fake([]));

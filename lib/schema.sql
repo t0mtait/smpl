@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS users (
   -- share card reachable. It is the ONLY secret in the share URL, so
   -- it must be long and random rather than a derivable id.
   share_token   TEXT,
+  -- Set once control of the address is proven (Google, or a reset link).
+  email_verified_at TEXT,
+  -- Set once the account has had its free trial.
+  trial_used_at TEXT,
   created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 

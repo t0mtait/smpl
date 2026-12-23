@@ -720,11 +720,11 @@ const FAQS = [
   },
   {
     q: "What is included in the Free tier vs. Pro?",
-    a: "Free includes unlimited items, the full wishlist cooldown with custom durations, the money-not-spent counter, purgatory, analytics, a JSON download of your data, and limited custom categories. Pro ($4.29/mo or $34.99/yr, with a 14-day free trial) adds unlimited custom categories and subcategories, plus spreadsheet and zip export.",
+    a: "Free includes unlimited items, the full wishlist cooldown with custom durations, the money-not-spent counter, purgatory, analytics, a JSON download of your data, and limited custom categories. Pro ($4.29/mo or $34.99/yr, with a 14-day free trial that needs a card) adds unlimited custom categories and subcategories, plus spreadsheet and zip export.",
   },
   {
     q: "Is there a free trial for Pro?",
-    a: "Yes. Pro has a 14-day free trial: unlimited custom categories and subcategories, plus spreadsheet and zip export. You can cancel anytime with a single click.",
+    a: "Yes. Pro has a 14-day free trial: unlimited custom categories and subcategories, plus spreadsheet and zip export. A card is required to start. Cancel anytime from Account.",
   },
   {
     q: "If I downgrade from Pro to Free, do I lose my wishlist or category data?",

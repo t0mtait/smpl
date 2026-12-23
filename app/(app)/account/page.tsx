@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { getUserById, listUserCategories } from "@/lib/db";
+import { getUserById, isTrialUsed, listUserCategories } from "@/lib/db";
 import { isStripeConfigured, stripe } from "@/lib/stripe";
 import { syncCustomerSubscriptions } from "@/lib/stripe-sync";
 import { autoPhotoConfig } from "@/lib/auto-photo";
@@ -64,6 +64,7 @@ export default async function AccountPage({
       initialUser={freshUser}
       initialCategories={initialCategories}
       stripeEnabled={isStripeConfigured()}
+      trialAvailable={!isTrialUsed(freshUser.id) && !freshUser.stripeSubscriptionId}
       autoPhotosAvailable={autoPhotoConfig() !== null}
     />
   );

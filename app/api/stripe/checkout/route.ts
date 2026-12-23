@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { apiUser } from "@/lib/auth";
-import { getUserById, setStripeCustomerId } from "@/lib/db";
-import { stripe, STRIPE_PRICES, APP_URL } from "@/lib/stripe";
+import { getUserById, isTrialUsed, setStripeCustomerId } from "@/lib/db";
+import { stripe, STRIPE_PRICES, LEGACY_TRIAL_PRICE, APP_URL } from "@/lib/stripe";
 import { listCustomerSubscriptions } from "@/lib/stripe-sync";
-import { liveSubscriptions, type SubscriptionLike } from "@/lib/billing";
+import { hasUsedTrial, liveSubscriptions, type SubscriptionLike } from "@/lib/billing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +21,8 @@ export async function POST(req: Request) {
   } catch {}
 
   const interval = body.interval === "yearly" ? "yearly" : body.interval === "trial" ? "trial" : "monthly";
-  const priceId = STRIPE_PRICES[interval];
+  // The trial is the monthly price with a trial period in front of it.
+  const priceId = STRIPE_PRICES[interval === "trial" ? "monthly" : interval];
 
   if (!priceId) {
     return NextResponse.json({ error: "Stripe Price ID not configured" }, { status: 500 });
@@ -43,9 +44,17 @@ export async function POST(req: Request) {
     // 2. A customer who already has a subscription changes it in the billing
     // portal. A second checkout would bill them twice. If the list cannot be
     // read, this throws and no checkout session is created.
-    const live = liveSubscriptions(await listCustomerSubscriptions(customerId));
+    const subs = await listCustomerSubscriptions(customerId);
+    const live = liveSubscriptions(subs);
     if (live.length > 0) {
       return NextResponse.json({ url: await portalUrl(customerId, live, priceId) });
+    }
+
+    if (interval === "trial" && (isTrialUsed(user.id) || hasUsedTrial(subs, LEGACY_TRIAL_PRICE))) {
+      return NextResponse.json(
+        { error: "You have already used your free trial. Choose monthly or yearly." },
+        { status: 409 }
+      );
     }
 
     // 3. Expire unfinished checkouts, so two tabs cannot both subscribe.
@@ -68,6 +77,7 @@ export async function POST(req: Request) {
         interval,
       },
       subscription_data: {
+        ...(interval === "trial" ? { trial_period_days: 14 } : {}),
         metadata: {
           userId: String(user.id),
           interval,

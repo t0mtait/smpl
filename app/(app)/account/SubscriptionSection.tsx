@@ -9,6 +9,7 @@ export default function SubscriptionSection({
   user,
   isPro,
   stripeEnabled,
+  offerTrial,
   subInterval,
   setSubInterval,
   subBusy,
@@ -19,6 +20,7 @@ export default function SubscriptionSection({
   user: User;
   isPro: boolean;
   stripeEnabled: boolean;
+  offerTrial: boolean;
   subInterval: Interval;
   setSubInterval: (v: Interval) => void;
   subBusy: boolean;
@@ -58,9 +60,13 @@ export default function SubscriptionSection({
 
           <p className="mt-1 text-xs text-muted">
             {isPro
-              ? `Unlocked on a ${
-                  user.subscriptionInterval === "trial" ? "2-week free trial" : user.subscriptionInterval || "monthly"
-                } plan${user.subscriptionRenewsAt ? ` (renews on ${user.subscriptionRenewsAt})` : ""}.`
+              ? user.subscriptionInterval === "trial"
+                ? user.subscriptionRenewsAt
+                  ? `Free trial until ${user.subscriptionRenewsAt}, then $4.29/mo.`
+                  : "Free trial, then $4.29/mo."
+                : `Unlocked on a ${user.subscriptionInterval || "monthly"} plan${
+                    user.subscriptionRenewsAt ? ` (renews on ${user.subscriptionRenewsAt})` : ""
+                  }.`
               : "Upgrade to unlock unlimited categories and full data export."}
           </p>
 
@@ -86,7 +92,7 @@ export default function SubscriptionSection({
           {/* Pricing selector */}
           <div className="mt-3.5 flex items-center justify-center">
             <div className="inline-flex flex-wrap justify-center rounded-xl border border-line bg-paper p-0.5 shadow-sm gap-0.5">
-              {!isPro && (
+              {offerTrial && (
                 <button
                   type="button"
                   onClick={() => setSubInterval("trial")}
@@ -96,7 +102,7 @@ export default function SubscriptionSection({
                       : "text-muted hover:text-ink"
                   }`}
                 >
-                  <span>Free Trial (2 wks)</span>
+                  <span>Free Trial (14 days)</span>
                   <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold text-accent">
                     $0
                   </span>
@@ -161,7 +167,7 @@ export default function SubscriptionSection({
                   </span>
                   <span className="text-[11px] text-muted">
                     {subInterval === "trial"
-                      ? "USD for 2 weeks, then $4.29/mo"
+                      ? "for 14 days, then $4.29/mo. Card required. Cancel anytime."
                       : subInterval === "yearly"
                       ? "USD / yr ($2.92/mo)"
                       : "USD / month"}
@@ -195,13 +201,9 @@ export default function SubscriptionSection({
                     >
                       {subBusy
                         ? "Updating…"
-                        : `Switch to ${
-                            subInterval === "trial"
-                              ? "Free Trial (2 weeks)"
-                              : subInterval === "yearly"
-                              ? "Yearly ($34.99/yr)"
-                              : "Monthly ($4.29/mo)"
-                          }`}
+                        : user.subscriptionInterval === "trial" && subInterval === "monthly"
+                        ? "Manage billing"
+                        : `Switch to ${subInterval === "yearly" ? "Yearly ($34.99/yr)" : "Monthly ($4.29/mo)"}`}
                     </button>
                   ) : (
                     <div className="rounded-lg bg-accent-soft py-1.5 text-center text-xs font-semibold text-accent">
@@ -219,7 +221,7 @@ export default function SubscriptionSection({
                     {subBusy
                       ? "Upgrading…"
                       : subInterval === "trial"
-                      ? "Start 2-Week Free Trial — $0"
+                      ? "Start 14-Day Free Trial — $0"
                       : `Upgrade to Pro — ${subInterval === "yearly" ? "$34.99/yr" : "$4.29/mo"}`}
                   </button>
                 )}
@@ -229,14 +231,14 @@ export default function SubscriptionSection({
         </div>
 
         {/* Free Trial & Cancellation */}
-        <div className="mt-3.5 border-t border-line-soft pt-3 shrink-0">
-          <div className="flex items-start gap-2 text-[11px] text-muted leading-relaxed">
-            <span className="font-semibold text-ink shrink-0">14-Day Free Trial:</span>
-            <span>
-              We offer a 14-day free Pro trial so you can experience all premium features risk-free.
-            </span>
+        {offerTrial && (
+          <div className="mt-3.5 border-t border-line-soft pt-3 shrink-0">
+            <div className="flex items-start gap-2 text-[11px] text-muted leading-relaxed">
+              <span className="font-semibold text-ink shrink-0">14-Day Free Trial:</span>
+              <span>Try every Pro feature for 14 days. A card is required. Cancel anytime.</span>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Self-Hosting note */}
         <div className="mt-2.5 border-t border-line-soft pt-2.5 shrink-0">

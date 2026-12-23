@@ -3,15 +3,16 @@
  * Reading current state (not the event payload) makes late or out-of-order
  * webhooks harmless.
  */
-import { getUserById, updateUserSubscription } from "./db.ts";
+import { getUserById, markTrialUsed, updateUserSubscription } from "./db.ts";
 import type { User } from "./db.ts";
 import {
+  hasUsedTrial,
   liveSubscriptions,
   parseStripeSubscriptionState,
   pickSubscription,
   type SubscriptionLike,
 } from "./billing.ts";
-import { stripe } from "./stripe.ts";
+import { LEGACY_TRIAL_PRICE, stripe } from "./stripe.ts";
 
 export interface SubscriptionLister {
   subscriptions: {
@@ -46,6 +47,7 @@ export async function syncCustomerSubscriptions(
   // Re-read after the await: another event may have written in the meantime.
   const current = getUserById(user.id);
   if (!current) return null;
+  if (hasUsedTrial(subs, LEGACY_TRIAL_PRICE)) markTrialUsed(current.id);
 
   const picked = pickSubscription(subs);
   if (picked) {

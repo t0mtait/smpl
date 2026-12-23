@@ -396,12 +396,35 @@ function migrateV5(d: DatabaseSync): void {
   }
 }
 
+/** v6: verified email addresses and one free trial per account. */
+function migrateV6(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    // email_verified_at stays NULL: there is no proof for existing accounts.
+    ensureColumn(d, "users", "email_verified_at", "email_verified_at TEXT");
+    ensureColumn(d, "users", "trial_used_at", "trial_used_at TEXT");
+    d.exec(
+      "UPDATE users SET trial_used_at = datetime('now') WHERE subscription_interval = 'trial' AND trial_used_at IS NULL;"
+    );
+    d.exec("PRAGMA user_version = 6;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
   { version: 3, run: migrateV3 },
   { version: 4, run: migrateV4 },
   { version: 5, run: migrateV5 },
+  { version: 6, run: migrateV6 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
