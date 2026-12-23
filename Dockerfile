@@ -55,6 +55,10 @@ COPY --from=builder --chown=node:node /app/lib/restore.ts ./lib/restore.ts
 COPY --from=builder --chown=node:node /app/lib/export-format.ts ./lib/export-format.ts
 COPY --from=builder --chown=node:node /app/lib/format.ts ./lib/format.ts
 COPY --from=builder --chown=node:node /app/lib/storage.ts ./lib/storage.ts
+COPY --from=builder --chown=node:node /app/lib/bucket-config.ts ./lib/bucket-config.ts
+COPY --from=builder --chown=node:node /app/scripts/restore-drill.mjs ./scripts/restore-drill.mjs
+COPY --from=builder --chown=node:node /app/scripts/restore-photos.mjs ./scripts/restore-photos.mjs
+COPY --from=builder --chown=node:node /app/scripts/bucket-store.mjs ./scripts/bucket-store.mjs
 COPY --from=builder --chown=node:node /app/lib/backup.ts ./lib/backup.ts
 COPY --from=builder --chown=node:node /app/lib/stuffdb-map.ts ./lib/stuffdb-map.ts
 COPY --from=builder --chown=node:node /app/.next/standalone ./

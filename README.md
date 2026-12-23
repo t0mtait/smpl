@@ -106,7 +106,28 @@ With R2/S3 configured, database snapshots are uploaded under `backups/`.
 - **Kept:** the 14 newest snapshots, plus the newest snapshot of each UTC day for 30 days.
 - **Deleted photos** stay in storage for 30 days, so restoring an older database does not leave broken images. Deleting an account removes its photos at once.
 - **Startup:** with no local database, the app restores the latest snapshot. If R2 cannot be read, it stops instead of starting empty, so existing backups are not overwritten.
-- **Photos have no copy outside the main bucket.** Snapshots contain the database only.
+- **Snapshots contain the database only.** For a second copy of the photos, set up a backup bucket.
+
+#### Backup bucket
+
+Set `BACKUP_S3_BUCKET` to keep a second copy. `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` are optional and default to the main storage's values. Use a different provider, or at least a different account: a copy behind the same login is lost with it. The main storage must be configured, and a backup bucket with the same endpoint and name is refused.
+
+- Each new photo is copied there, and deletions are applied to both.
+- Once a day (UTC) a database snapshot is written as `backups/smpl-daily-YYYY-MM-DD.sqlite` and kept for 30 days.
+- `POST /api/backup` also copies any photo the backup bucket is missing. `GET /api/backup` shows the result.
+- If the main bucket cannot serve a photo, the app reads the copy. Database snapshots are never read from the backup bucket automatically.
+
+### Restoring
+
+Check the backups first. This changes nothing and never opens the live database:
+
+```bash
+node scripts/restore-drill.mjs --from=main     # or --from=backup
+```
+
+- **Lost database:** stop the app, then run `node scripts/restore-db.mjs`, which takes the latest snapshot from the main bucket. A fresh volume also restores it on startup.
+- **Lost photos:** `node scripts/restore-photos.mjs` lists what the main bucket is missing. Add `--apply` to copy them back.
+- **Lost main bucket:** create a new one and point `R2_BUCKET` (and endpoint and keys) at it. Run `node scripts/restore-photos.mjs --apply`. If the database is lost too, download the newest `smpl-daily-` snapshot from the backup bucket and save it as `smpl.db` in the data directory before starting the app.
 
 ### Railway
 

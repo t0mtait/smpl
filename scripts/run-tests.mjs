@@ -72,6 +72,7 @@ const tsc = spawnSync(
     "lib/sort.ts",
     "lib/backup.ts",
     "lib/storage.ts",
+    "lib/bucket-config.ts",
     "lib/image-compression.ts",
     "lib/zip.ts",
     "lib/keyboard.ts",
@@ -156,6 +157,7 @@ runSuite("decisions", [path.join(OUT, "tests", "decisions.test.js")]);
 runSuite("restore", [path.join(OUT, "tests", "restore.test.js")]);
 runSuite("deleted", [path.join(OUT, "tests", "deleted.test.js")]);
 runSuite("import", [path.join(ROOT, "tests", "import.test.mjs")]);
+runSuite("restore-drill", [path.join(ROOT, "tests", "restore-drill.test.mjs")]);
 runSuite("csv-import", [path.join(ROOT, "tests", "csv-import.test.mjs")]);
 
 fs.rmSync(OUT, { recursive: true, force: true });

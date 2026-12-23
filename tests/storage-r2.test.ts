@@ -9,6 +9,7 @@ process.env.R2_ENDPOINT = "http://r2.invalid";
 process.env.R2_ACCESS_KEY_ID = "test";
 process.env.R2_SECRET_ACCESS_KEY = "test";
 process.env.R2_BUCKET = "test";
+process.env.BACKUP_S3_BUCKET = "test-backup";
 // Keep the debounced auto-backup from firing mid-test.
 process.env.SMPL_BACKUP_MIN_INTERVAL_MS = "600000";
 
@@ -52,6 +53,33 @@ const fake = {
   },
 };
 
+/** The second bucket. */
+const copies = new Map<string, Buffer>();
+let copyError: Error | null = null;
+
+const fakeBackup = {
+  async send(command: { constructor: { name: string }; input: Record<string, unknown> }) {
+    const kind = command.constructor.name;
+    const key = String(command.input.Key ?? "");
+    if (copyError) throw copyError;
+    if (kind === "PutObjectCommand") {
+      copies.set(key, Buffer.from(command.input.Body as Buffer));
+    } else if (kind === "GetObjectCommand") {
+      const body = copies.get(key);
+      if (!body) throw Object.assign(new Error("missing"), { name: "NoSuchKey" });
+      return { Body: { transformToByteArray: async () => body } };
+    } else if (kind === "DeleteObjectCommand") {
+      copies.delete(key);
+    } else if (kind === "ListObjectsV2Command") {
+      const prefix = String(command.input.Prefix);
+      return { Contents: [...copies.keys()].filter((k) => k.startsWith(prefix)).map((Key) => ({ Key })) };
+    }
+    return {};
+  },
+};
+
+const settle = () => new Promise((r) => setImmediate(r));
+
 const DAY = 86400000;
 
 async function rejects(fn: () => Promise<unknown>): Promise<unknown> {
@@ -68,6 +96,7 @@ async function run() {
   const backup = await import("../lib/backup.ts");
   const { DATA_DIR } = await import("../lib/db/connection.ts");
   storage.setS3ClientForTesting(fake as never);
+  storage.setBackupS3ClientForTesting(fakeBackup as never);
 
   /* getFile */
   check("missing object returns null", (await storage.getFile("u1-item-none.jpg")) === null);
@@ -158,7 +187,10 @@ async function run() {
     objects.set(`backups/smpl-${stamp}.sqlite`, Buffer.from("x"));
     objects.set(`backups/smpl-${stamp}.json`, Buffer.from("x"));
   }
+  copies.set("backups/smpl-daily-2000-01-01.sqlite", Buffer.from("old"));
   check("backup succeeds", (await backup.performDatabaseBackup()).ok);
+  const dailies = () => [...copies.keys()].filter((k) => k.startsWith("backups/smpl-daily-"));
+  check("one daily copy, old ones removed", dailies().length === 1 && !dailies()[0].includes("2000-01-01"));
   const gone = (stamp: string) =>
     !objects.has(`backups/smpl-${stamp}.sqlite`) && !objects.has(`backups/smpl-${stamp}.json`);
   // 15 old snapshots plus the new one: the two oldest fall outside the 14.
@@ -168,6 +200,67 @@ async function run() {
     "-latest keys are never deleted",
     objects.has("backups/smpl-latest.sqlite") && objects.has("backups/smpl-latest.json")
   );
+
+  /* backup bucket */
+  const { backupBucketConfig } = await import("../lib/bucket-config.ts");
+  const env = { R2_ENDPOINT: "http://r2.invalid", R2_BUCKET: "b", R2_ACCESS_KEY_ID: "k", R2_SECRET_ACCESS_KEY: "s" };
+  check("no backup bucket means off", backupBucketConfig(env).config === null && !backupBucketConfig(env).error);
+  const same = backupBucketConfig({ ...env, BACKUP_S3_BUCKET: "b", BACKUP_S3_ENDPOINT: "HTTP://r2.invalid/" });
+  check("the main bucket is refused as its own backup", same.config === null && !!same.error);
+  check(
+    "the same name at another endpoint is allowed",
+    backupBucketConfig({ ...env, BACKUP_S3_BUCKET: "b", BACKUP_S3_ENDPOINT: "http://else.invalid" }).config !== null
+  );
+
+  objects.clear();
+  copies.clear();
+  const upload = (filename: string) =>
+    storage.saveFile({ filename, buffer: Buffer.from(filename), contentType: "image/jpeg" });
+  const one = `u${user.id}-item-9-1.jpg`;
+  const two = `u${user.id}-item-9-2.jpg`;
+  await upload(one);
+  await upload("backups/smpl-x.json");
+  await settle();
+  check("an upload reaches both buckets", objects.has(one) && copies.has(one));
+  check("only photos are copied on upload", !copies.has("backups/smpl-x.json"));
+
+  copyError = new Error("backup down");
+  check("a backup failure does not fail the upload", (await rejects(() => upload(two))) === null && objects.has(two));
+  await settle();
+  copyError = null;
+
+  const owned = db.createUser("sync@example.com", "Sync", "hash");
+  db.updateUserProfile(owned.id, { avatarPath: two });
+  const orphaned = `u${user.id}-item-9-3.jpg`;
+  objects.set(orphaned, Buffer.from("deleted earlier"));
+  const synced = await storage.syncPhotoBackup();
+  check("sync copies only what is missing", synced.copied === 1 && synced.errors === 0 && copies.has(two));
+  check("sync does not revive a deleted photo", !copies.has(orphaned));
+  db.updateUserProfile(owned.id, { avatarPath: `u${user.id}-item-gone.jpg` });
+  check("sync counts lost photos", (await storage.syncPhotoBackup()).missing === 1);
+
+  objects.delete(one);
+  check("a lost photo is read from the backup", (await storage.getFile(one))?.buffer.toString() === one);
+  getError = new Error("r2 down");
+  check("so is one the main bucket cannot read", (await storage.getFile(two))?.buffer.toString() === two);
+  getError = null;
+  copies.set("backups/smpl-latest.sqlite", Buffer.from("copy"));
+  check("snapshots are never read from the backup", (await storage.getFile("backups/smpl-latest.sqlite")) === null);
+
+  copyError = new Error("backup down");
+  check("a failed backup deletion reports failure", (await storage.deleteFile(two)) === false);
+  copyError = null;
+  check("and a retry removes both", (await storage.deleteFile(two)) && !objects.has(two) && !copies.has(two));
+
+  copies.clear();
+  check("a second backup the same day", (await backup.performDatabaseBackup()).ok);
+  check("writes no second daily copy", dailies().length === 0);
+  const statusFile = path.join(DATA_DIR, "backup-status.json");
+  check("backup with a second bucket succeeds", (await backup.performDatabaseBackup()).ok);
+  check("its date is recorded", !!JSON.parse(fs.readFileSync(statusFile, "utf8")).dailyCopyDate);
+  await backup.runPhotoSync();
+  check("the sync result is in the backup status", !!backup.getBackupStatus().lastPhotoSync);
+  check("and the daily date survives it", !!backup.getBackupStatus().dailyCopyDate);
 
   console.log(`\nStorage R2 tests: ${passed} passed, ${failed} failed.`);
   process.exit(failed > 0 ? 1 : 0);

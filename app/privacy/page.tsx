@@ -46,6 +46,7 @@ export default function PrivacyPage() {
         <ul>
           <li>Railway: hosting, in the EU.</li>
           <li>Cloudflare R2: photos and database backups.</li>
+          <li>A second storage provider, if one is set up, holds another copy of photos and backups.</li>
           <li>Stripe: payments.</li>
           <li>Resend: password reset email.</li>
           <li>Google: only if you use it to sign in.</li>

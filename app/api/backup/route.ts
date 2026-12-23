@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { adminDenial, apiUser } from "@/lib/auth";
-import { getBackupStatus, performDatabaseBackup } from "@/lib/backup";
+import { getBackupStatus, performDatabaseBackup, runPhotoSync } from "@/lib/backup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,9 +19,10 @@ export async function POST(req: Request) {
   if (denial) return NextResponse.json({ error: denial.error }, { status: denial.status });
 
   const result = await performDatabaseBackup();
+  const photoSync = await runPhotoSync();
   if (!result.ok) {
     return NextResponse.json({ error: result.error || "Backup failed" }, { status: 500 });
   }
 
-  return NextResponse.json(result);
+  return NextResponse.json({ ...result, photoSync });
 }

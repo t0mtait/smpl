@@ -15,6 +15,7 @@ import {
   isPhotoReferenced,
   listExpiredPhotoTrash,
 } from "./db/items.ts";
+import { PHOTO_KEY, backupBucketConfig } from "./bucket-config.ts";
 import { PHOTO_TRASH_DAYS } from "./domain.ts";
 
 // Cloudflare R2 / S3 Configuration from environment
@@ -52,6 +53,62 @@ function getS3Client(): S3Client {
     });
   }
   return s3Client;
+}
+
+const backup = backupBucketConfig(process.env);
+if (backup.error) console.error(`[storage] Photo backup is off: ${backup.error}`);
+export const backupBucket = backup.config?.bucket ?? null;
+
+let backupClient: S3Client | null = null;
+function sendToBackup(): { client: S3Client; bucket: string } | null {
+  if (!backup.config) return null;
+  const { bucket, endpoint, region, accessKeyId, secretAccessKey } = backup.config;
+  backupClient ??= new S3Client({ region, endpoint, credentials: { accessKeyId, secretAccessKey } });
+  return { client: backupClient, bucket };
+}
+
+/** Tests only: swap in an in-memory client. */
+export function setBackupS3ClientForTesting(client: Pick<S3Client, "send"> | null): void {
+  backupClient = client as S3Client | null;
+}
+
+export async function saveBackupFile({ filename, buffer, contentType }: PutFileOptions): Promise<void> {
+  const target = sendToBackup();
+  if (!target) return;
+  await target.client.send(
+    new PutObjectCommand({ Bucket: target.bucket, Key: normalizeKey(filename), Body: buffer, ContentType: contentType })
+  );
+}
+
+export async function listBackupFiles(prefix: string): Promise<StoredObject[]> {
+  const target = sendToBackup();
+  return target ? listBucket(target.client, target.bucket, prefix) : [];
+}
+
+export async function deleteBackupFile(filename: string): Promise<void> {
+  const target = sendToBackup();
+  if (!target) return;
+  await target.client.send(new DeleteObjectCommand({ Bucket: target.bucket, Key: normalizeKey(filename) }));
+}
+
+async function readObject(client: S3Client, bucket: string, key: string) {
+  const res = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  if (!res.Body) throw new Error("Response had no body");
+  return { buffer: Buffer.from(await res.Body.transformToByteArray()), contentType: res.ContentType };
+}
+
+/** The backup copy of a photo, or null. Never used for database snapshots. */
+async function readFromBackup(key: string): Promise<{ buffer: Buffer; contentType?: string } | null> {
+  const target = PHOTO_KEY.test(key) ? sendToBackup() : null;
+  if (!target) return null;
+  try {
+    return await readObject(target.client, target.bucket, key);
+  } catch (err) {
+    if ((err as { name?: string }).name !== "NoSuchKey") {
+      console.warn(`[storage] Failed to read ${key} from the backup bucket:`, err);
+    }
+    return null;
+  }
 }
 
 /** Tests only: swap in an in-memory client. */
@@ -100,6 +157,12 @@ export async function saveFile({ filename, buffer, contentType }: PutFileOptions
         ContentType: contentType,
       })
     );
+    // Not awaited: the upload succeeded, and the daily sync covers a failed copy.
+    if (PHOTO_KEY.test(key)) {
+      void saveBackupFile({ filename: key, buffer, contentType }).catch((err) =>
+        console.warn(`[storage] Failed to copy ${key} to the backup bucket:`, err)
+      );
+    }
     return key;
   }
 
@@ -120,20 +183,10 @@ export async function getFile(filename: string): Promise<{ buffer: Buffer; conte
 
   if (isS3Configured) {
     try {
-      const client = getS3Client();
-      const res = await client.send(
-        new GetObjectCommand({
-          Bucket: S3_BUCKET,
-          Key: key,
-        })
-      );
-      if (!res.Body) throw new Error("Response had no body");
-      const byteArray = await res.Body.transformToByteArray();
-      return {
-        buffer: Buffer.from(byteArray),
-        contentType: res.ContentType,
-      };
+      return await readObject(getS3Client(), S3_BUCKET!, key);
     } catch (err: unknown) {
+      const copy = await readFromBackup(key);
+      if (copy) return copy;
       if ((err as { name?: string }).name === "NoSuchKey") {
         return null;
       }
@@ -173,6 +226,15 @@ export async function deleteFile(filename: string): Promise<boolean> {
       );
     } catch (err) {
       console.warn(`[storage] Failed to delete ${key} from the bucket:`, err);
+      ok = false;
+    }
+  }
+
+  if (PHOTO_KEY.test(key)) {
+    try {
+      await deleteBackupFile(key);
+    } catch (err) {
+      console.warn(`[storage] Failed to delete ${key} from the backup bucket:`, err);
       ok = false;
     }
   }
@@ -229,17 +291,17 @@ export async function purgeExpiredPhotos({
   return { deleted, errors };
 }
 
-/**
- * Lists object keys under a prefix (cloud storage only; local mode returns []).
- */
-export async function listFiles(prefix: string): Promise<{ key: string; lastModified: Date | null }[]> {
-  if (!isS3Configured) return [];
-  const client = getS3Client();
-  const out: { key: string; lastModified: Date | null }[] = [];
+export interface StoredObject {
+  key: string;
+  lastModified: Date | null;
+}
+
+async function listBucket(client: S3Client, bucket: string, prefix: string): Promise<StoredObject[]> {
+  const out: StoredObject[] = [];
   let token: string | undefined;
   do {
     const res = await client.send(
-      new ListObjectsV2Command({ Bucket: S3_BUCKET, Prefix: normalizeKey(prefix), ContinuationToken: token })
+      new ListObjectsV2Command({ Bucket: bucket, Prefix: normalizeKey(prefix), ContinuationToken: token })
     );
     for (const o of res.Contents ?? []) {
       if (o.Key) out.push({ key: o.Key, lastModified: o.LastModified ?? null });
@@ -247,6 +309,72 @@ export async function listFiles(prefix: string): Promise<{ key: string; lastModi
     token = res.IsTruncated ? res.NextContinuationToken : undefined;
   } while (token);
   return out;
+}
+
+/**
+ * Lists object keys under a prefix (cloud storage only; local mode returns []).
+ */
+export async function listFiles(prefix: string): Promise<StoredObject[]> {
+  return isS3Configured ? listBucket(getS3Client(), S3_BUCKET!, prefix) : [];
+}
+
+export interface PhotoSyncResult {
+  copied: number;
+  /** Referenced photos the main bucket no longer holds and no copy exists of. */
+  missing: number;
+  errors: number;
+}
+
+let inFlightSync: Promise<PhotoSyncResult> | null = null;
+
+/** Copy photos the backup bucket lacks. Overlapping calls share one run. */
+export function syncPhotoBackup(): Promise<PhotoSyncResult> {
+  inFlightSync ??= runPhotoBackupSync().finally(() => {
+    inFlightSync = null;
+  });
+  return inFlightSync;
+}
+
+async function runPhotoBackupSync(): Promise<PhotoSyncResult> {
+  const result: PhotoSyncResult = { copied: 0, missing: 0, errors: 0 };
+  const target = sendToBackup();
+  if (!target) return result;
+
+  const photoKeys = (objects: StoredObject[]) => new Set(objects.map((o) => o.key).filter((k) => PHOTO_KEY.test(k)));
+  const main = photoKeys(await listFiles("u"));
+  const copies = photoKeys(await listBackupFiles("u"));
+
+  for (const key of main) {
+    if (copies.has(key)) continue;
+    // Checked just before writing, so a photo deleted meanwhile is not revived.
+    const wanted = () => isPhotoReferenced(key) || hasPhotoTrash(key);
+    if (!wanted()) continue;
+    try {
+      const file = await readObject(getS3Client(), S3_BUCKET!, key);
+      if (!wanted()) continue;
+      await saveBackupFile({
+        filename: key,
+        buffer: file.buffer,
+        contentType: file.contentType || "application/octet-stream",
+      });
+      result.copied++;
+    } catch (err) {
+      console.warn(`[storage] Failed to back up ${key}:`, err);
+      result.errors++;
+    }
+  }
+
+  const referenced = getDb()
+    .prepare(
+      `SELECT photo_path AS p FROM items WHERE photo_path IS NOT NULL
+       UNION SELECT avatar_path FROM users WHERE avatar_path IS NOT NULL`
+    )
+    .all() as { p: string }[];
+  result.missing = referenced.filter(({ p }) => {
+    const key = path.basename(p);
+    return PHOTO_KEY.test(key) && !main.has(key) && !copies.has(key);
+  }).length;
+  return result;
 }
 
 /**
@@ -267,9 +395,6 @@ export interface CleanupResult {
   deleted: number;
   errors: number;
 }
-
-/** The only bucket keys cleanup may touch: uploaded item photos and avatars. */
-const PHOTO_KEY = /^u\d+-(item|avatar)-[^/]+$/;
 
 /**
  * Scans local disk and the bucket for photos that no item or user avatar

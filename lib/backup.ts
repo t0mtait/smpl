@@ -1,7 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, getDb } from "./db/connection.ts";
-import { isS3Configured, saveFile, getFile, getStorageConfig, listFiles, deleteFile } from "./storage.ts";
+import {
+  isS3Configured,
+  saveFile,
+  getFile,
+  getStorageConfig,
+  listFiles,
+  deleteFile,
+  backupBucket,
+  saveBackupFile,
+  listBackupFiles,
+  deleteBackupFile,
+  syncPhotoBackup,
+  type PhotoSyncResult,
+} from "./storage.ts";
 
 export interface BackupCounts {
   users: number;
@@ -20,6 +33,12 @@ export interface BackupStatus {
   sqliteSize?: number;
   jsonSize?: number;
   counts?: BackupCounts;
+  /** The second bucket, when one is configured. */
+  backupBucket?: string | null;
+  lastPhotoSync?: PhotoSyncResult & { time: string };
+  /** UTC date of the newest database copy in the backup bucket. */
+  dailyCopyDate?: string;
+  dailyCopyError?: string | null;
 }
 
 export interface BackupResult {
@@ -90,7 +109,49 @@ export function getBackupStatus(): BackupStatus {
     ...current,
     configured: config.isConfigured,
     bucket: config.bucket,
+    backupBucket,
   };
+}
+
+/** Copy missing photos to the backup bucket and record the outcome. */
+export async function runPhotoSync(): Promise<PhotoSyncResult | null> {
+  if (!backupBucket) return null;
+  let result: PhotoSyncResult;
+  try {
+    result = await syncPhotoBackup();
+  } catch (err) {
+    console.error("[Backup] Photo backup failed:", err);
+    result = { copied: 0, missing: 0, errors: 1 };
+  }
+  saveBackupStatus({ ...readSavedStatus(), lastPhotoSync: { ...result, time: new Date().toISOString() } });
+  return result;
+}
+
+const DAILY_COPY = /^backups\/smpl-daily-(\d{4}-\d{2}-\d{2})\.sqlite$/;
+
+/** Once per UTC day, a database snapshot in the backup bucket. Never throws. */
+async function copyDatabaseToBackupBucket(sqlite: Buffer, now: Date): Promise<void> {
+  if (!backupBucket) return;
+  const today = now.toISOString().slice(0, 10); // stamps are UTC by design
+  if (readSavedStatus().dailyCopyDate === today) return;
+  try {
+    await saveBackupFile({
+      filename: `backups/smpl-daily-${today}.sqlite`,
+      buffer: sqlite,
+      contentType: "application/vnd.sqlite3",
+    });
+    const oldest = new Date(now.getTime() - DAILY_BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    for (const { key } of await listBackupFiles("backups/smpl-daily-")) {
+      const date = DAILY_COPY.exec(key)?.[1];
+      if (date && date < oldest) await deleteBackupFile(key);
+    }
+    saveBackupStatus({ ...readSavedStatus(), dailyCopyDate: today, dailyCopyError: null });
+  } catch (err) {
+    console.error("[Backup] Failed to copy the database to the backup bucket:", err);
+    saveBackupStatus({ ...readSavedStatus(), dailyCopyError: err instanceof Error ? err.message : String(err) });
+  }
 }
 
 /**
@@ -213,9 +274,11 @@ async function runBackup(): Promise<BackupResult> {
       }
       uploadedToCloud = true;
       await pruneTimestampedBackups();
+      await copyDatabaseToBackupBucket(sqliteBuffer, new Date());
     }
 
     const newStatus: BackupStatus = {
+      ...readSavedStatus(),
       configured: config.isConfigured,
       bucket: config.bucket,
       lastBackupTime: new Date().toISOString(),
