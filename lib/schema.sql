@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT    NOT NULL DEFAULT '',
   avatar_path   TEXT,
   currency      TEXT    NOT NULL DEFAULT 'USD',
+  timezone      TEXT    NOT NULL DEFAULT '',  -- IANA name; '' = unknown
   email_reminders INTEGER NOT NULL DEFAULT 1,
   auto_photos   INTEGER NOT NULL DEFAULT 0,
   -- A bootstrap account holds data that predates accounts. It has no

@@ -1,8 +1,8 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import type { WishlistItem } from "@/lib/db";
-import { daysSinceDate } from "@/lib/dates";
-import { sanitizeExternalUrl } from "@/lib/domain";
+import { sanitizeExternalUrl, wishlistDaysWaiting } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
 import { CategoryTag } from "@/components/ui";
 import { DEFAULT_COOLDOWN_DAYS } from "./wishlist-list";
@@ -39,10 +39,11 @@ export default function WishlistMobileList({
   onConvert: (item: WishlistItem) => void;
   onEdit: (item: WishlistItem) => void;
 }) {
+  const tz = useTimezone();
   return (
     <ul className="sm:hidden divide-y divide-line-soft">
       {items.map((item) => {
-        const daysWaiting = daysSinceDate(item.createdAt.slice(0, 10)) ?? 0;
+        const daysWaiting = wishlistDaysWaiting(item, tz);
         const cooldown = item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS;
         const remaining = Math.max(0, cooldown - daysWaiting);
         const href = sanitizeExternalUrl(item.url);

@@ -1,8 +1,8 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import type { WishlistItem } from "@/lib/db";
-import { daysSinceDate } from "@/lib/dates";
-import { sanitizeExternalUrl } from "@/lib/domain";
+import { sanitizeExternalUrl, wishlistDaysWaiting } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
 import { CategoryTag, PriorityRing } from "@/components/ui";
 import { InlineCell, InlineEditor } from "@/components/table/InlineCells";
@@ -70,6 +70,7 @@ export function WishlistTable({
   onSkip: (item: WishlistItem) => void;
   onConvert: (item: WishlistItem) => void;
 }) {
+  const tz = useTimezone();
   const { isEditing, start: startEdit, cancel: cancelEdit, save: saveInline } = editing;
 
   return (
@@ -88,7 +89,7 @@ export function WishlistTable({
         </thead>
         <tbody>
           {items.map((item) => {
-            const daysWaiting = daysSinceDate(item.createdAt.slice(0, 10)) ?? 0;
+            const daysWaiting = wishlistDaysWaiting(item, tz);
             const cooldown = item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS;
             const safeHref = sanitizeExternalUrl(item.url);
             return (

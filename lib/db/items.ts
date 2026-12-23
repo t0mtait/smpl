@@ -1,7 +1,8 @@
 import { getDb, withTransaction } from "./connection.ts";
 import { extractTag } from "./migrations.ts";
 import { scheduleAutoBackup } from "../backup.ts";
-import { today, quarterToIso } from "../dates.ts";
+import { quarterToIso } from "../dates.ts";
+import { todayFor } from "./users.ts";
 import { normalizeCategory } from "../format.ts";
 import { isOffloadedItem } from "../domain.ts";
 import type {
@@ -124,7 +125,7 @@ export function createItem(ownerId: number, input: ItemInput): Item {
   const quality = rawQuality.toLowerCase() === "top" ? "High" : rawQuality;
   const purgatoryDate =
     input.status === "purgatory"
-      ? (input.purgatoryDate ? input.purgatoryDate.slice(0, 10) : today())
+      ? (input.purgatoryDate ? input.purgatoryDate.slice(0, 10) : todayFor(ownerId))
       : (input.purgatoryDate ? input.purgatoryDate.slice(0, 10) : null);
   const res = getDb()
     .prepare(
@@ -206,7 +207,7 @@ export function updateItem(ownerId: number, id: number, input: Partial<ItemInput
   if (input.purgatoryDate !== undefined) {
     purgatoryDate = input.purgatoryDate ? input.purgatoryDate.slice(0, 10) : null;
   } else if (newStatus === "purgatory") {
-    purgatoryDate = existing.purgatoryDate ? existing.purgatoryDate.slice(0, 10) : today();
+    purgatoryDate = existing.purgatoryDate ? existing.purgatoryDate.slice(0, 10) : todayFor(ownerId);
   } else {
     purgatoryDate =
       input.status !== undefined && input.status !== "purgatory"
@@ -379,7 +380,7 @@ export function moveItemToPurgatory(ownerId: number, id: number): Item | null {
   if (!existing) return null;
   getDb()
     .prepare("UPDATE items SET status = 'purgatory', purgatory_date = ?, updated_at = datetime('now') WHERE id = ? AND owner_id = ?")
-    .run(today(), id, ownerId);
+    .run(todayFor(ownerId), id, ownerId);
   scheduleAutoBackup();
   return getItem(ownerId, id);
 }
@@ -403,7 +404,7 @@ export function offloadItem(
     const existing = getItem(ownerId, id);
     if (!existing) return false;
     const outcome: Disposition = disposition ?? ((amount ?? 0) > 0 ? "sold" : "disposed");
-    const isoDate = quarterToIso(dateStr) || today();
+    const isoDate = quarterToIso(dateStr) || todayFor(ownerId);
     const stored = outcome === "sold" ? (amount ?? null) : null;
     d.prepare(
       `INSERT INTO disposals (item_id, disposition, disposed_at, amount, channel, notes)

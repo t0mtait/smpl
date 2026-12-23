@@ -4,7 +4,7 @@ import { getDb, offloadItem, restoreItem, withTransaction } from "@/lib/db";
 import type { Disposition } from "@/lib/db";
 import { scheduleAutoBackup } from "@/lib/backup";
 import { trashPhoto } from "@/lib/storage";
-import { currentQuarter, today } from "@/lib/dates";
+import { currentQuarterIn, todayIn } from "@/lib/dates";
 import { normalizeCategory } from "@/lib/format";
 import { parseMoneyInput, parsePositiveIntId } from "@/lib/validation";
 
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
   const targetPlaceholders = targetIds.map(() => "?").join(",");
 
   if (action === "purgatory") {
-    const todayStr = today();
+    const todayStr = todayIn(user.timezone);
     withTransaction((tx) =>
       tx
         .prepare(
@@ -149,7 +149,7 @@ export async function POST(req: Request) {
       ? (body.disposition as Disposition)
       : undefined;
     const dateStr =
-      typeof body.date === "string" && body.date.trim() ? body.date.trim() : currentQuarter();
+      typeof body.date === "string" && body.date.trim() ? body.date.trim() : currentQuarterIn(user.timezone);
     const notes = typeof body.notes === "string" ? body.notes.trim() : "";
 
     withTransaction(() => {

@@ -438,6 +438,23 @@ function migrateV7(d: DatabaseSync): void {
   }
 }
 
+/** v8: each account's timezone. Empty means unknown, and behaves as UTC. */
+function migrateV8(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    ensureColumn(d, "users", "timezone", "timezone TEXT NOT NULL DEFAULT ''");
+    d.exec("PRAGMA user_version = 8;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
@@ -446,6 +463,7 @@ const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 5, run: migrateV5 },
   { version: 6, run: migrateV6 },
   { version: 7, run: migrateV7 },
+  { version: 8, run: migrateV8 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

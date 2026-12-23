@@ -1,7 +1,7 @@
-import { listDisposals, listItems } from "./db.ts";
+import { getUserById, listDisposals, listItems } from "./db.ts";
 import type { Item, Disposal } from "./db/types.ts";
 import { TERMINAL_STATUSES, isActiveOwnedItem } from "./domain.ts";
-import { currentQuarter, daysSinceDate, quarterToOrder, orderToQuarter } from "./dates.ts";
+import { currentQuarterIn, daysSinceDateIn, quarterToOrder, orderToQuarter, todayIn } from "./dates.ts";
 
 export interface Stats {
   totalItems: number;
@@ -52,7 +52,12 @@ function monthKey(date: string): string {
   return date.slice(0, 7);
 }
 
-export function computeStats(items: Item[], disposals: Disposal[], now: Date = new Date()): Stats {
+export function computeStats(
+  items: Item[],
+  disposals: Disposal[],
+  tz: string = "UTC",
+  now: Date = new Date()
+): Stats {
   const owned = items.filter(isActiveOwnedItem);
   const sold = items.filter((i) => i.status === "sold");
   const donated = items.filter((i) => i.status === "donated");
@@ -97,8 +102,9 @@ export function computeStats(items: Item[], disposals: Disposal[], now: Date = n
 
   // Earnings by month, last 12 months
   const monthKeys: string[] = [];
+  const [thisYear, thisMonth] = todayIn(tz, now).split("-").map(Number);
   for (let i = 11; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const d = new Date(thisYear, thisMonth - 1 - i, 1);
     monthKeys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
   }
   const earnMap = new Map<string, number>();
@@ -111,7 +117,7 @@ export function computeStats(items: Item[], disposals: Disposal[], now: Date = n
   const earningsByMonth = monthKeys.map((month) => ({ month, amount: earnMap.get(month) ?? 0 }));
 
   // Net items & possessions over time
-  const curQuarter = currentQuarter(now);
+  const curQuarter = currentQuarterIn(tz, now);
   const curOrder = quarterToOrder(curQuarter)!;
 
   const dispMap = new Map<number, string>();
@@ -235,7 +241,7 @@ export function computeStats(items: Item[], disposals: Disposal[], now: Date = n
     if (!ref) return false;
     // Calendar days, not elapsed milliseconds: an item last used on the
     // 90th day is idle once the 90 days are up, not a few hours early.
-    const days = daysSinceDate(ref);
+    const days = daysSinceDateIn(ref, tz, now);
     return days !== null && days > 90;
   }).length;
 
@@ -276,7 +282,7 @@ export function computeStats(items: Item[], disposals: Disposal[], now: Date = n
 }
 
 export function getStats(ownerId: number): Stats {
-  return computeStats(listItems(ownerId), listDisposals(ownerId));
+  return computeStats(listItems(ownerId), listDisposals(ownerId), getUserById(ownerId)?.timezone);
 }
 
 export interface SubcategoryHierarchyNode {

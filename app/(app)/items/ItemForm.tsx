@@ -1,10 +1,11 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
-import { quarterToIso, today } from "@/lib/dates";
+import { quarterToIso, todayIn } from "@/lib/dates";
 import { isOffloadedItem } from "@/lib/domain";
 import { IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -14,7 +15,6 @@ import { PasteImageButton } from "@/components/PasteImageButton";
 import { useImagePaste } from "@/components/useImagePaste";
 import { handleFormQuickSave, isQuickSaveKey } from "@/lib/keyboard";
 
-const CURRENT_YEAR = new Date().getFullYear();
 
 function parseQuarterYear(value: string | null | undefined): { quarter: string; year: string } {
   if (!value) return { quarter: "", year: "" };
@@ -60,6 +60,8 @@ interface Props {
 }
 
 export default function ItemForm({ item, initialCategories }: Props) {
+  const tz = useTimezone();
+  const currentYear = Number(todayIn(tz).slice(0, 4));
   const currencySymbol = getCurrencySymbol();
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -114,7 +116,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
   const initialOff = parseQuarterYear(item?.offloadedDate);
   const isPurgatory = item?.status === "purgatory";
   const [purgatoryDate, setPurgatoryDate] = useState(
-    item?.purgatoryDate ? item.purgatoryDate.slice(0, 10) : today()
+    item?.purgatoryDate ? item.purgatoryDate.slice(0, 10) : todayIn(tz)
   );
   const [purchaseQuarter, setPurchaseQuarter] = useState(initialAcq.quarter);
   const [purchaseYear, setPurchaseYear] = useState(initialAcq.year);
@@ -123,7 +125,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
 
   const years = useMemo(() => {
     const list: number[] = [];
-    for (let y = CURRENT_YEAR + 1; y >= 1950; y--) {
+    for (let y = currentYear + 1; y >= 1950; y--) {
       list.push(y);
     }
     const acqY = Number(purchaseYear);
@@ -131,14 +133,14 @@ export default function ItemForm({ item, initialCategories }: Props) {
     const offY = Number(offloadedYear);
     if (offY && !list.includes(offY)) list.push(offY);
     return list.sort((a, b) => b - a);
-  }, [purchaseYear, offloadedYear]);
+  }, [purchaseYear, offloadedYear, currentYear]);
 
   const handleAcquiredQuarterChange = (q: string) => {
     setPurchaseQuarter(q);
     if (!q) {
       setPurchaseYear("");
     } else if (!purchaseYear) {
-      setPurchaseYear(String(CURRENT_YEAR));
+      setPurchaseYear(String(currentYear));
     }
   };
 
@@ -147,7 +149,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
     if (!q) {
       setOffloadedYear("");
     } else if (!offloadedYear) {
-      setOffloadedYear(String(CURRENT_YEAR));
+      setOffloadedYear(String(currentYear));
     }
   };
 

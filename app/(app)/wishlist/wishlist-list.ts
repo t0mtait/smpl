@@ -1,5 +1,5 @@
 import type { WishlistItem } from "@/lib/db";
-import { daysSinceDate } from "@/lib/dates";
+import { wishlistDaysWaiting } from "@/lib/domain";
 
 export const DEFAULT_COOLDOWN_DAYS = 30;
 
@@ -16,7 +16,8 @@ export interface WishlistFilters {
 export function filterAndSortWishlist(
   items: WishlistItem[],
   filters: WishlistFilters,
-  sort: { key: WishlistSortKey; direction: SortDirection }
+  sort: { key: WishlistSortKey; direction: SortDirection },
+  tz: string
 ): WishlistItem[] {
   const { query, priority: priorityFilter, category: categoryFilter, subcategory: subcategoryFilter } = filters;
   let list = items;
@@ -54,8 +55,8 @@ export function filterAndSortWishlist(
     }
     if (sort.key === "url") return (a.url || "").localeCompare(b.url || "") * dir;
     if (sort.key === "waiting") {
-      const pctA = (daysSinceDate(a.createdAt.slice(0, 10)) ?? 0) / (a.cooldownDays || DEFAULT_COOLDOWN_DAYS);
-      const pctB = (daysSinceDate(b.createdAt.slice(0, 10)) ?? 0) / (b.cooldownDays || DEFAULT_COOLDOWN_DAYS);
+      const pctA = wishlistDaysWaiting(a, tz) / (a.cooldownDays || DEFAULT_COOLDOWN_DAYS);
+      const pctB = wishlistDaysWaiting(b, tz) / (b.cooldownDays || DEFAULT_COOLDOWN_DAYS);
       if (pctA !== pctB) return (pctA - pctB) * dir;
       return (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()) * dir;
     }

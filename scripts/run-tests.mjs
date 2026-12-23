@@ -103,7 +103,7 @@ if (tsc.status !== 0) {
 let failed = false;
 
 /** Run one suite in its own throwaway database directory. */
-function runSuite(name, args) {
+function runSuite(name, args, extraEnv = {}) {
   console.log(`\n── ${name} ──`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `smpl-${name}-`));
   const run = spawnSync("node", args, {
@@ -115,6 +115,7 @@ function runSuite(name, args) {
       DECLUTTER_DATA_DIR: tmp,
       // Plan tests cover the hosted case. The key is fake: no test calls Stripe.
       STRIPE_SECRET_KEY: "sk_test_fake",
+      ...extraEnv,
     },
   });
   process.stdout.write(run.stdout || "");
@@ -125,7 +126,10 @@ function runSuite(name, args) {
 
 runSuite("auth", [path.join(OUT, "tests", "auth.test.js")]);
 runSuite("money", [path.join(OUT, "tests", "money.test.js")]);
-runSuite("dates", [path.join(OUT, "tests", "dates.test.js")]);
+// Same expectations under both: the machine's timezone must not matter.
+for (const TZ of ["UTC", "America/Los_Angeles"]) {
+  runSuite("dates", [path.join(OUT, "tests", "dates.test.js")], { TZ });
+}
 runSuite("sort", [path.join(OUT, "tests", "sort.test.js")]);
 runSuite("stats", [path.join(OUT, "tests", "stats.test.js")]);
 runSuite("backup", [path.join(OUT, "tests", "backup.test.js")]);

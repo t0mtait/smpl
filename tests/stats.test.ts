@@ -50,7 +50,7 @@ const now = new Date(2026, 10, 23);
 
 /* --------------------------------------------------- Empty items --------------------------------------------------- */
 {
-  const stats = computeStats([], [], now);
+  const stats = computeStats([], [], "UTC", now);
   eq("empty stats currentQuarter", stats.currentQuarter, "Q4 2026");
   eq("empty stats currentQuarterNet", stats.currentQuarterNet, 0);
   eq("empty stats currentQuarterAcquired", stats.currentQuarterAcquired, 0);
@@ -80,7 +80,7 @@ const now = new Date(2026, 10, 23);
     { id: 2, itemId: 5, disposition: "donated", disposedAt: "2026-10-20", amount: 0, channel: "", notes: "" },
   ];
 
-  const stats = computeStats(items, disposals, now);
+  const stats = computeStats(items, disposals, "UTC", now);
 
   eq("currentQuarter is Q4 2026", stats.currentQuarter, "Q4 2026");
   // Items 1, 2, 3 acquired in Q4 2026 => 3
@@ -127,7 +127,7 @@ const now = new Date(2026, 10, 23);
     makeItem({ id: 9, category: "books", status: "donated" }),
     makeItem({ id: 10, category: "home", status: "purgatory" }),
   ];
-  const stats = computeStats(items, [], now);
+  const stats = computeStats(items, [], "UTC", now);
   eq("topCategories length is 4", stats.topCategories.length, 4);
   eq("topCategory #1 is electronics", stats.topCategories[0].category, "electronics");
   eq("topCategory #1 count is 3", stats.topCategories[0].count, 3);
@@ -192,7 +192,7 @@ const now = new Date(2026, 10, 23);
     makeItem({ id: 3, status: "purgatory", currentValue: 25 }),
     makeItem({ id: 4, status: "sold", offloadedDate: "2026-11-01" }),
   ];
-  const st = computeStats(items, [], now);
+  const st = computeStats(items, [], "UTC", now);
   eq("declutterRate excludes purgatory", st.declutterRate, 25);
   const last = st.quarterlyChange[st.quarterlyChange.length - 1];
   eq("current quarter chart count equals ownedItems", last.itemsCount, st.ownedItems);

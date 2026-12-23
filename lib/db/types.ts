@@ -65,6 +65,8 @@ export interface User {
   name: string;
   avatarPath?: string | null;
   currency: string;
+  /** IANA timezone from the browser; "" until known. */
+  timezone: string;
   autoPhotos: boolean;
   /** Public share token. Absent until the owner shares for the first time. */
   shareToken?: string | null;

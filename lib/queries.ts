@@ -7,7 +7,7 @@
  */
 import { cache } from "react";
 import { currentUser } from "./auth.ts";
-import { getAvoidedTotals, listDisposals, listItems, listWishlist } from "./db.ts";
+import { getAvoidedTotals, getUserById, listDisposals, listItems, listWishlist } from "./db.ts";
 import { computeStats } from "./stats.ts";
 
 // These reads pull in node:sqlite, so this module must never reach a client
@@ -20,7 +20,7 @@ export const getCachedCurrentUser = cache(currentUser);
 export const getCachedItems = cache((userId: number) => listItems(userId));
 export const getCachedDisposals = cache((userId: number) => listDisposals(userId));
 export const getCachedStats = cache((userId: number) =>
-  computeStats(getCachedItems(userId), getCachedDisposals(userId))
+  computeStats(getCachedItems(userId), getCachedDisposals(userId), getUserById(userId)?.timezone)
 );
 export const getCachedWishlist = cache((userId: number) => listWishlist(userId));
 export const getCachedAvoided = cache((userId: number) => getAvoidedTotals(userId));

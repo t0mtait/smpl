@@ -1,9 +1,10 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import { useState } from "react";
 import type { Item } from "@/lib/db";
 import { getCurrencySymbol } from "@/lib/format";
-import { today } from "@/lib/dates";
+import { todayIn } from "@/lib/dates";
 import { IconCheck, IconFlame } from "@/components/icons";
 import { handleFormQuickSave } from "@/lib/keyboard";
 
@@ -24,10 +25,11 @@ export default function OffloadModal({
   onClose: () => void;
   onSuccess: (updatedItem: Item) => void;
 }) {
+  const tz = useTimezone();
   const currencySymbol = getCurrencySymbol();
   const [outcome, setOutcome] = useState<Outcome>("sold");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(() => todayIn(tz));
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export default function OffloadModal({
           disposition: outcome,
           // Blank stays null (not recorded); only a sale keeps an amount.
           amount: outcome === "sold" && amount.trim() !== "" ? Number(amount) : null,
-          date: date || today(),
+          date: date || todayIn(tz),
           notes: notes.trim(),
         }),
       });

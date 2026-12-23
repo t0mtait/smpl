@@ -8,7 +8,7 @@ export default function PrivacyPage() {
     <LegalPage title="Privacy">
       <LegalSection title="What is stored">
         <ul>
-          <li>Your email, name, password hash (never the password), profile picture and currency.</li>
+          <li>Your email, name, password hash (never the password), profile picture, currency and timezone.</li>
           <li>Your items, categories, photos, wishlist and the decisions you make about it.</li>
           <li>If you sign in with Google, the Google account ID and email.</li>
           <li>For Pro, Stripe customer and subscription IDs. Card details stay with Stripe.</li>

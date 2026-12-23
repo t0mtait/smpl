@@ -1,7 +1,7 @@
 import { getCachedDisposals, getCachedItems } from "@/lib/queries";
 import { isOffloadedItem } from "@/lib/domain";
 import { requireUser } from "@/lib/auth";
-import { currentQuarter } from "@/lib/dates";
+import { currentQuarterIn } from "@/lib/dates";
 import OffloadedClient from "./OffloadedClient";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export default async function OffloadedPage({
       initialItems={offloadedItems}
       saleAmounts={saleAmounts}
       disposalDates={disposalDates}
-      currentQuarterLabel={currentQuarter()}
+      currentQuarterLabel={currentQuarterIn(user.timezone)}
       initialQuarterFilter={initialQuarterFilter}
     />
   );

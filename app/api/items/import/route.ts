@@ -3,7 +3,7 @@ import { apiUser } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { scheduleAutoBackup } from "@/lib/backup";
 import { parseInventoryCsv } from "@/lib/csv-import";
-import { today } from "@/lib/dates";
+import { todayIn } from "@/lib/dates";
 import { normalizeCategory } from "@/lib/format";
 import { MAX_IMPORT_ROWS, parseImportItemsPayload } from "@/lib/validation";
 
@@ -94,7 +94,7 @@ export async function POST(req: Request) {
      VALUES (?, ?, ?, ?, ?, ?)`
   );
 
-  const todayStr = today();
+  const todayStr = todayIn(user.timezone);
   let importedCount = 0;
 
   try {

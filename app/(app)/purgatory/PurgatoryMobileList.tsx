@@ -1,8 +1,9 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import type { ComponentType, SVGProps } from "react";
 import type { Item } from "@/lib/db";
-import { daysSinceDate } from "@/lib/dates";
+import { daysSinceDateIn } from "@/lib/dates";
 import { FREQUENCY_LABELS, STATUS_STYLES, formatMoney } from "@/lib/format";
 import { CategoryTag, ItemPhoto } from "@/components/ui";
 import { IconCheck, IconTrash, IconUndo } from "@/components/icons";
@@ -92,6 +93,7 @@ export default function PurgatoryMobileList({
   onOffload: (item: Item) => void;
   onDelete: (item: Item) => void;
 }) {
+  const tz = useTimezone();
   if (items.length === 0) return null;
 
   return (
@@ -132,7 +134,7 @@ export default function PurgatoryMobileList({
                   {item.currentValue === null && item.purchasePrice !== null ? (
                     <span className="block tabular text-[11px] text-muted">Paid {formatMoney(item.purchasePrice)}</span>
                   ) : null}
-                  <DaysRing days={daysSinceDate(item.purgatoryDate)} />
+                  <DaysRing days={daysSinceDateIn(item.purgatoryDate, tz)} />
                 </div>
               </div>
 

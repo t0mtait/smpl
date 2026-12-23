@@ -1,9 +1,10 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import type { RefObject } from "react";
 import Link from "next/link";
 import { formatCategory } from "@/lib/format";
-import { currentQuarter } from "@/lib/dates";
+import { currentQuarterIn } from "@/lib/dates";
 import { IconPlus } from "@/components/icons";
 import { SearchField } from "@/components/SearchField";
 
@@ -47,6 +48,7 @@ export function ItemsFilterBar({
   subcategories,
   names,
 }: ItemsFilterBarProps) {
+  const tz = useTimezone();
   return (
     <>
       <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
@@ -134,7 +136,7 @@ export function ItemsFilterBar({
             <span className="text-ink-soft">
               Showing items acquired in{" "}
               <strong className="text-ink font-semibold">
-                {acquired === "this_quarter" ? `this quarter (${currentQuarter()})` : acquired}
+                {acquired === "this_quarter" ? `this quarter (${currentQuarterIn(tz)})` : acquired}
               </strong>
             </span>
           </div>

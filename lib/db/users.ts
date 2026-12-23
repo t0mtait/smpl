@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { getDb, withTransaction } from "./connection.ts";
 import { scheduleAutoBackup } from "../backup.ts";
 import { isBillingEnabled } from "../billing.ts";
+import { todayIn } from "../dates.ts";
 import type { OAuthAccount, User } from "./types.ts";
 
 /* ------------------------------------------------------------------ users */
@@ -117,6 +118,11 @@ export function getUserById(id: number): User | null {
   return row ? toUser(row) : null;
 }
 
+/** Today's date where this account is. */
+export function todayFor(ownerId: number): string {
+  return todayIn(getUserById(ownerId)?.timezone ?? "");
+}
+
 export function getUserByEmail(email: string): (User & { passwordHash: string; isBootstrap: boolean }) | null {
   const row = getDb()
     .prepare("SELECT * FROM users WHERE email = ? COLLATE NOCASE")
@@ -132,6 +138,7 @@ function toUser(row: Record<string, unknown>): User {
     name: String(row.name ?? ""),
     avatarPath: (row.avatar_path as string | null) ?? null,
     currency: (row.currency as string) || "USD",
+    timezone: (row.timezone as string) || "",
     autoPhotos: Number(row.auto_photos ?? 0) !== 0,
     // Without billing (self-hosted) every account has everything. The stored
     // plan is left alone, so turning Stripe on restores it.
@@ -205,6 +212,7 @@ export function updateUserProfile(
     passwordHash?: string;
     avatarPath?: string | null;
     currency?: string;
+    timezone?: string;
     autoPhotos?: boolean;
   }
 ): User | null {
@@ -236,6 +244,10 @@ export function updateUserProfile(
   if (typeof fields.currency === "string" && fields.currency.trim()) {
     sets.push("currency = ?");
     args.push(fields.currency.trim().toUpperCase());
+  }
+  if (fields.timezone !== undefined) {
+    sets.push("timezone = ?");
+    args.push(fields.timezone);
   }
   if (typeof fields.autoPhotos === "boolean") {
     sets.push("auto_photos = ?");

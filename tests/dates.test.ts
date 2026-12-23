@@ -1,17 +1,20 @@
 /**
  * Date-handling tests.
  *
- * These exist because of a real bug: the app wrote calendar dates with
- * `toISOString()` (UTC) and read them back as local midnight. In the
- * Atlantic timezone that made "today" read as tomorrow during the evening,
- * and made every item look one day older than it was.
- *
- * The rule the app follows now:
- *   - a stored date is a calendar date in the user's timezone
- *   - writing "today" produces today's local calendar date
- *   - reading it back gives 0 days, never -1
+ * The rule the app follows: a stored date is a calendar date, and "today" is
+ * today where the person is, whatever timezone the server runs in. UTC
+ * timestamps are converted to that calendar before any days are counted.
  */
-import { toDateOnly, today, parseDateOnly, daysFromNow, daysSinceDate, quarterToOrder, orderToQuarter } from "../lib/dates.ts";
+import {
+  currentQuarterIn,
+  daysSinceDateIn,
+  instantToDateIn,
+  isValidTimezone,
+  quarterToOrder,
+  orderToQuarter,
+  todayIn,
+} from "../lib/dates.ts";
+import { wishlistDaysWaiting } from "../lib/domain.ts";
 import { formatDate, formatQuarter } from "../lib/format.ts";
 
 let passed = 0;
@@ -30,67 +33,56 @@ function eq(name: string, actual: unknown, expected: unknown) {
   check(name, actual === expected, `got ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
 }
 
-/* --------------------------------------------------------- writing dates */
+/* --------------------------------------------- "today" in a timezone */
+
+// This file runs under TZ=UTC and TZ=America/Los_Angeles with the same
+// expectations: the machine's zone must not matter to the `In` helpers.
+const LA = "America/Los_Angeles";
+// 23:30 on 10 March in Los Angeles; already the 11th in UTC.
+const lateLA = new Date("2026-03-11T06:30:00Z");
 
 {
-  const now = new Date();
-  eq("toDateOnly matches the local calendar date", toDateOnly(now), today());
-
-  // The written date, read back, must be the same calendar day.
-  const written = today();
-  const readBack = parseDateOnly(written);
-  check("today parses", readBack !== null);
-  eq("today reads back as the same day", readBack?.getDate(), now.getDate());
-  eq("today reads back in the same month", readBack?.getMonth(), now.getMonth());
-  eq("today reads back in the same year", readBack?.getFullYear(), now.getFullYear());
+  eq("late evening in LA is still the 10th", todayIn(LA, lateLA), "2026-03-10");
+  eq("UTC is already on the 11th", todayIn("UTC", lateLA), "2026-03-11");
+  eq("Auckland is ahead of UTC", todayIn("Pacific/Auckland", new Date("2026-03-10T12:00:00Z")), "2026-03-11");
+  eq("an empty timezone is UTC", todayIn("", lateLA), "2026-03-11");
+  eq("an invalid timezone is UTC", todayIn("Mars/Olympus", lateLA), "2026-03-11");
+  check("an invalid timezone is rejected", !isValidTimezone("Mars/Olympus") && !isValidTimezone(""));
+  check("a real one is accepted", isValidTimezone(LA));
 }
 
-/* --------------------------------------------------------- reading dates */
-
 {
-  // daysSince of today's date is 0 — never negative.
-  eq("daysSinceDate(today) is 0", daysSinceDate(today()), 0);
-
-  // A date N days back is N days back, whatever time it is.
-  for (const n of [1, 3, 30, 90, 365]) {
-    eq(`daysSinceDate(${n} days ago) is ${n}`, daysSinceDate(daysFromNow(-n)), n);
-  }
-
-  // A future date is negative, and stays consistent.
+  eq("a SQLite timestamp is read as UTC", instantToDateIn("2026-03-11 06:30:00", LA), "2026-03-10");
+  eq("and is ahead in Auckland", instantToDateIn("2026-03-10 12:00:00", "Pacific/Auckland"), "2026-03-11");
+  eq("an ISO timestamp works too", instantToDateIn("2026-03-11T06:30:00Z", LA), "2026-03-10");
+  eq("a date alone is unchanged", instantToDateIn("2026-03-11", LA), "2026-03-11");
 }
 
-/* ------------------------------------------- the write/read round trip */
+{
+  eq("today is 0 days ago", daysSinceDateIn("2026-03-10", LA, lateLA), 0);
+  eq("yesterday is 1", daysSinceDateIn("2026-03-09", LA, lateLA), 1);
+  eq("tomorrow is -1", daysSinceDateIn("2026-03-11", LA, lateLA), -1);
+  // US clocks go forward on 8 March 2026, inside this cooldown.
+  eq("a cooldown across a DST change counts whole days", daysSinceDateIn("2026-02-08", LA, lateLA), 30);
+  eq("no date gives null", daysSinceDateIn(null, LA, lateLA), null);
+  eq("rubbish gives null", daysSinceDateIn("soon", LA, lateLA), null);
+}
 
 {
-  // The exact bug: build a date string with UTC semantics, then read it
-  // back the way the app does. When the two land on different calendar
-  // days, reading the UTC string back gives the wrong age — which is
-  // exactly why the app writes local dates instead.
-  const now = new Date();
-  const utcString = now.toISOString().slice(0, 10);
-  const localString = toDateOnly(now);
-  const utcDay = parseDateOnly(utcString)?.getDate();
-  const localDay = parseDateOnly(localString)?.getDate();
-
-  eq("the local string parses to the local day", localDay, now.getDate());
-  eq("reading the local string back gives 0 days", daysSinceDate(localString), 0);
-
-  if (utcDay !== localDay) {
-    // The UTC string is a different calendar day, so reading it back
-    // gives a different age. It may even be in the future, which is the
-    // "today is -1 days old" bug this module exists to prevent.
-    check(
-      "a UTC date string on another day does not read back as today",
-      daysSinceDate(utcString) !== 0,
-      `got ${daysSinceDate(utcString)}`
-    );
-  }
+  const newYear = new Date("2027-01-01T03:00:00Z");
+  eq("the quarter follows the timezone", currentQuarterIn(LA, newYear), "Q4 2026");
+  eq("and UTC has moved on", currentQuarterIn("UTC", newYear), "Q1 2027");
+  eq(
+    "a wishlist age uses the local calendar day it was added",
+    wishlistDaysWaiting({ createdAt: "2026-03-10 06:30:00" }, LA, lateLA),
+    1
+  );
 }
 
 /* --------------------------------------------------------- formatDate */
 
 {
-  eq("formatDate renders the local calendar day", formatDate(today()).length > 0, true);
+  eq("formatDate renders the local calendar day", formatDate("2026-03-10").length > 0, true);
   eq("formatDate handles a null date", formatDate(null), "—");
   eq("formatDate handles an empty string", formatDate(""), "—");
   eq("formatDate handles SQLite datetime string without time", formatDate("2026-11-23 20:56:00"), "Nov 23, 2026");

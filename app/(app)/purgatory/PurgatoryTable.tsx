@@ -1,8 +1,9 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import type { Item } from "@/lib/db";
 import { formatCategory, formatMoney, formatQuarter } from "@/lib/format";
-import { daysSinceDate } from "@/lib/dates";
+import { daysSinceDateIn } from "@/lib/dates";
 import { CategoryTag, ItemNameContent } from "@/components/ui";
 import { InlineCell, InlineEditor } from "@/components/table/InlineCells";
 import { SortableTh } from "@/components/table/SortableTh";
@@ -49,6 +50,7 @@ export function PurgatoryTable({
   onOffload: (item: Item) => void;
   onDelete: (item: Item) => void;
 }) {
+  const tz = useTimezone();
   const { isEditing, start: startEdit, cancel: cancelEdit, save: saveInline } = editing;
 
   return (
@@ -170,7 +172,7 @@ export function PurgatoryTable({
                 </InlineCell>
               </td>
               <td className="tabular px-2 sm:px-4 py-1 align-middle text-right text-[13px] text-muted whitespace-nowrap w-16 sm:w-28" onClick={(e) => e.stopPropagation()}>
-                <DaysRing days={daysSinceDate(item.purgatoryDate)} />
+                <DaysRing days={daysSinceDateIn(item.purgatoryDate, tz)} />
               </td>
               <td className="hidden sm:table-cell px-4 py-1 align-middle text-right">
                 <PurgatoryRowActions

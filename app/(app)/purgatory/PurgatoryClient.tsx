@@ -1,5 +1,6 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import { useUndoToast } from "@/components/UndoToast";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -7,7 +8,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
-import { daysSinceDate } from "@/lib/dates";
+import { daysSinceDateIn } from "@/lib/dates";
 import { useUserCategories } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { IconBox } from "@/components/icons";
@@ -25,6 +26,7 @@ type SortDirection = "asc" | "desc";
 const SORTABLE_KEYS: PurgatorySortKey[] = ["name", "brand", "category", "value", "acquired", "purgatoryDate"];
 
 export default function PurgatoryClient({ initialItems }: { initialItems: Item[] }) {
+  const tz = useTimezone();
   const currencySymbol = getCurrencySymbol();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -88,7 +90,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   const sortedItems = useMemo(() => {
     const dir = sort.direction === "asc" ? 1 : -1;
     return [...filteredItems].sort((a, b) => {
-      if (sort.key === "purgatoryDate") return ((daysSinceDate(a.purgatoryDate) ?? -1) - (daysSinceDate(b.purgatoryDate) ?? -1)) * dir;
+      if (sort.key === "purgatoryDate") return ((daysSinceDateIn(a.purgatoryDate, tz) ?? -1) - (daysSinceDateIn(b.purgatoryDate, tz) ?? -1)) * dir;
       if (sort.key === "name") return a.name.localeCompare(b.name) * dir;
       if (sort.key === "brand") return (a.brand || "").localeCompare(b.brand || "") * dir;
       if (sort.key === "category") return a.category.localeCompare(b.category) * dir;
@@ -96,7 +98,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
       if (sort.key === "acquired") return (a.purchaseDate ?? "").localeCompare(b.purchaseDate ?? "") * dir;
       return 0;
     });
-  }, [filteredItems, sort]);
+  }, [filteredItems, sort, tz]);
 
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);

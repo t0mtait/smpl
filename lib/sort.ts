@@ -19,7 +19,7 @@
 
 import type { Item } from "./db/types.ts";
 import { isOffloadedItem } from "./domain.ts";
-import { currentQuarter, daysSinceDate, quarterToOrder } from "./dates.ts";
+import { currentQuarterIn, daysSinceDateIn, quarterToOrder } from "./dates.ts";
 
 export type SortKey = "name" | "brand" | "category" | "subcategory" | "quality" | "status" | "value" | "acquired" | "offloaded" | "idle" | "added";
 export type SortDirection = "asc" | "desc";
@@ -128,8 +128,8 @@ export function toggleSort(current: SortState, key: SortKey): SortState {
 }
 
 /** How many days an item has gone unused, or null if we never recorded it. */
-export function idleDays(item: Item): number | null {
-  return daysSinceDate(item.lastUsedAt ?? item.purchaseDate);
+export function idleDays(item: Item, tz: string = "UTC", now?: Date): number | null {
+  return daysSinceDateIn(item.lastUsedAt ?? item.purchaseDate, tz, now);
 }
 
 /**
@@ -174,7 +174,7 @@ function qualityRank(q: string | null | undefined): number {
 }
 
 /** Compare two items on one column, in the given direction. */
-function compareOn(a: Item, b: Item, key: SortKey, dir: 1 | -1): number {
+function compareOn(a: Item, b: Item, key: SortKey, dir: 1 | -1, tz: string): number {
   switch (key) {
     case "name":
       return a.name.localeCompare(b.name) * dir;
@@ -202,7 +202,7 @@ function compareOn(a: Item, b: Item, key: SortKey, dir: 1 | -1): number {
     case "offloaded":
       return compareNullableDate(a.offloadedDate, b.offloadedDate, dir);
     case "idle":
-      return compareNullable(idleDays(a), idleDays(b), dir);
+      return compareNullable(idleDays(a, tz), idleDays(b, tz), dir);
     case "added":
       return compareTimestamp(a.createdAt, b.createdAt, dir);
   }
@@ -213,11 +213,11 @@ function compareOn(a: Item, b: Item, key: SortKey, dir: 1 | -1): number {
  *
  * Returns a new array; the input is not mutated.
  */
-export function sortItems(items: readonly Item[], sort: SortState): Item[] {
+export function sortItems(items: readonly Item[], sort: SortState, tz: string = "UTC"): Item[] {
   const dir: 1 | -1 = sort.direction === "asc" ? 1 : -1;
 
   return [...items].sort((a, b) => {
-    const primary = compareOn(a, b, sort.key, dir);
+    const primary = compareOn(a, b, sort.key, dir, tz);
     if (primary !== 0) return primary;
 
     // A total order, so the same list always renders the same way.
@@ -230,12 +230,16 @@ export function sortItems(items: readonly Item[], sort: SortState): Item[] {
 /**
  * Narrow a list of items by search (name, brand, location or notes), category, subcategory, and status.
  */
-export function filterItems(items: readonly Item[], filters: InventoryFilters): Item[] {
+export function filterItems(
+  items: readonly Item[],
+  filters: InventoryFilters,
+  tz: string = "UTC"
+): Item[] {
   const query = filters.query.trim().toLowerCase();
   const targetAcquiredOrder =
     filters.acquired && filters.acquired !== "all"
       ? filters.acquired === "this_quarter" || filters.acquired === "current_quarter"
-        ? quarterToOrder(currentQuarter())
+        ? quarterToOrder(currentQuarterIn(tz))
         : quarterToOrder(filters.acquired)
       : null;
 

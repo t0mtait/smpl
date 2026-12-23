@@ -8,7 +8,7 @@ import {
   listWishlist,
 } from "@/lib/db";
 import { isOffloadedItem } from "@/lib/domain";
-import { today } from "@/lib/dates";
+import { todayIn } from "@/lib/dates";
 import { apiUser } from "@/lib/auth";
 import { formatCategory, formatQuarter } from "@/lib/format";
 import { createZip } from "@/lib/zip";
@@ -52,7 +52,7 @@ export async function GET(req: Request) {
       { status: 403 }
     );
   }
-  const dateStr = today();
+  const dateStr = todayIn(user.timezone);
 
   const allItems = listItems(user.id);
   const wishlistItems = listWishlist(user.id);

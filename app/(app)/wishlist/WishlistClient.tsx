@@ -1,5 +1,6 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
 import type { WishlistItem } from "@/lib/db";
@@ -40,6 +41,7 @@ export default function WishlistClient({
   initialItems: WishlistItem[];
   initialCategories?: unknown;
 }) {
+  const tz = useTimezone();
   const currencySymbol = getCurrencySymbol(currency);
   const [items, setItems] = useState<WishlistItem[] | null>(initialItems);
   const [, setSavedCount] = useState<number>(initialSavedCount);
@@ -126,9 +128,10 @@ export default function WishlistClient({
       filterAndSortWishlist(
         items ?? [],
         { query, priority: priorityFilter, category: categoryFilter, subcategory: subcategoryFilter },
-        sort
+        sort,
+        tz
       ),
-    [items, query, priorityFilter, categoryFilter, subcategoryFilter, sort]
+    [items, query, priorityFilter, categoryFilter, subcategoryFilter, sort, tz]
   );
 
   useEffect(() => {

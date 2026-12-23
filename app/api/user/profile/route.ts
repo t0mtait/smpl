@@ -11,6 +11,7 @@ import {
 } from "@/lib/db";
 import { apiUser, currentSessionHash, hashPassword, verifyPassword } from "@/lib/auth";
 import { isOffloadedItem } from "@/lib/domain";
+import { isValidTimezone } from "@/lib/dates";
 import { parseEmail } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -53,7 +54,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const patch: { name?: string; email?: string; passwordHash?: string; currency?: string; autoPhotos?: boolean } = {};
+  const patch: { name?: string; email?: string; passwordHash?: string; currency?: string; timezone?: string; autoPhotos?: boolean } = {};
 
   if (typeof body.name === "string") {
     patch.name = body.name.trim();
@@ -61,6 +62,13 @@ export async function PATCH(req: Request) {
 
   if (typeof body.currency === "string" && /^[A-Za-z]{3}$/.test(body.currency.trim())) {
     patch.currency = body.currency.trim().toUpperCase();
+  }
+
+  if (body.timezone !== undefined) {
+    if (typeof body.timezone !== "string" || !isValidTimezone(body.timezone)) {
+      return NextResponse.json({ error: "Unknown timezone" }, { status: 400 });
+    }
+    patch.timezone = body.timezone;
   }
 
   if (typeof body.autoPhotos === "boolean") {

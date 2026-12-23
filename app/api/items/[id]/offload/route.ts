@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getItem, offloadItem } from "@/lib/db";
 import type { Disposition } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
-import { currentQuarter } from "@/lib/dates";
+import { currentQuarterIn } from "@/lib/dates";
 import { parseMoneyInput, parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -36,7 +36,7 @@ export async function POST(req: Request, { params }: Ctx) {
   const dateStr =
     typeof body.date === "string" && body.date.trim()
       ? body.date.trim()
-      : currentQuarter();
+      : currentQuarterIn(user.timezone);
 
   const notes = typeof body.notes === "string" ? body.notes.trim() : "";
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -28,6 +29,7 @@ function InventoryInner({
   initialItems: Item[];
   initialCategories?: UserCategoryGroup[];
 }) {
+  const tz = useTimezone();
   const router = useRouter();
   const params = useSearchParams();
   const { showUndoToast } = useUndoToast();
@@ -127,11 +129,11 @@ function InventoryInner({
   );
 
   const filtered = useMemo(
-    () => filterItems(items ?? [], { query, status, category, subcategory, acquired }),
-    [items, status, category, subcategory, acquired, query]
+    () => filterItems(items ?? [], { query, status, category, subcategory, acquired }, tz),
+    [items, status, category, subcategory, acquired, query, tz]
   );
 
-  const sorted = useMemo(() => sortItems(filtered, sort), [filtered, sort]);
+  const sorted = useMemo(() => sortItems(filtered, sort, tz), [filtered, sort, tz]);
 
   useEffect(() => {
     setPage(1);

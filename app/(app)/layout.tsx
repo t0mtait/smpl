@@ -6,6 +6,8 @@ import { NavigationProvider } from "@/components/NavigationContext";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CurrencySync } from "@/components/CurrencySync";
+import { TimezoneProvider } from "@/components/TimezoneProvider";
+import { TimezoneSync } from "@/components/TimezoneSync";
 import { CommandPalette } from "@/components/CommandPalette";
 import { TopNavbar } from "@/components/TopNavbar";
 import {
@@ -45,6 +47,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const accountName = user.name?.trim() || user.email.split("@")[0] || "User";
   const possessiveName = `${accountName}'${accountName.toLowerCase().endsWith("s") ? "" : "s"}`;
   return (
+    <TimezoneProvider timezone={user.timezone}>
     <NavigationProvider>
       <UndoToastProvider>
       <script
@@ -53,6 +56,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         }}
       />
       <CurrencySync currency={user.currency || "USD"} />
+      <TimezoneSync saved={user.timezone} />
       <Snowfall />
       <CommandPalette />
       <GuestWishlistSync />
@@ -146,5 +150,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     </div>
       </UndoToastProvider>
   </NavigationProvider>
+    </TimezoneProvider>
   );
 }

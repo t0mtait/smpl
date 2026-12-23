@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { disposeItem, getItem } from "@/lib/db";
 import type { Disposition } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
-import { today } from "@/lib/dates";
+import { todayIn } from "@/lib/dates";
 import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -35,7 +35,7 @@ export async function POST(req: Request, { params }: Ctx) {
   const disposedAt =
     typeof body.disposedAt === "string" && body.disposedAt
       ? body.disposedAt.slice(0, 10)
-      : today();
+      : todayIn(user.timezone);
   const channel = typeof body.channel === "string" ? body.channel.trim() : "";
   const notes = typeof body.notes === "string" ? body.notes.trim() : "";
 

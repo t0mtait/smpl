@@ -248,6 +248,17 @@ const future = new Date(Date.now() + 86400000).toISOString();
   eq("with nothing to keep, all go", db.findSessionUser("this-device"), null);
 }
 
+/* -------------------------------------------------------------- timezone */
+
+{
+  const who = db.createUser("tz@example.com", "TZ", hashPassword("tz-password-1"));
+  eq("timezone starts unknown", who.timezone, "");
+  eq("and is saved", db.updateUserProfile(who.id, { timezone: "Pacific/Auckland" })?.timezone, "Pacific/Auckland");
+  const now = new Date();
+  const inZone = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland" }).format(now);
+  eq("today is the account's today", db.todayFor(who.id), inZone);
+}
+
 /* ---------------------------------------------------------- export rules */
 
 {

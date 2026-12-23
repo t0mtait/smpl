@@ -1,7 +1,7 @@
 import { getDb, withTransaction } from "./connection.ts";
 import { createItem } from "./items.ts";
 import { scheduleAutoBackup } from "../backup.ts";
-import { today } from "../dates.ts";
+import { todayFor } from "./users.ts";
 import { normalizeCategory } from "../format.ts";
 import type { AvoidedWishlistItem, Item, WishlistInput, WishlistItem } from "./types.ts";
 
@@ -268,7 +268,7 @@ export function convertWishlistItemToInventory(
       subcategory: wish.subcategory || "",
       description: wish.notes,
       location: "",
-      purchaseDate: today(),
+      purchaseDate: todayFor(ownerId),
       purchasePrice: finalPrice,
       currentValue: finalPrice,
       status: "owned",

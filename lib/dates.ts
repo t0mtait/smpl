@@ -13,8 +13,9 @@
  * the app would record "tomorrow" as "today", and reading it back would
  * give a negative age.
  *
- * Everything here works in the server's local calendar, which is the one
- * the person using the app means.
+ * "Today" is the person's today, not the server's: the helpers ending in `In`
+ * take their timezone explicitly. There is deliberately no module-level
+ * "current timezone" -- on the server it would leak between users.
  */
 
 const MS_PER_DAY = 86400000;
@@ -25,11 +26,6 @@ export function toDateOnly(date: Date = new Date()): string {
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
-}
-
-/** Today, as a local calendar date. */
-export function today(): string {
-  return toDateOnly(new Date());
 }
 
 /**
@@ -66,26 +62,69 @@ export function daysBefore(dateOnly: string, days: number): string {
   return toDateOnly(out);
 }
 
-/**
- * Whole calendar days between a date string and now.
- *
- * Calendar days, not elapsed milliseconds: "2026-11-09" means local
- * midnight on the 9th, so at 23:42 on the 12th that is three calendar
- * days, not 2.98. Rounding the start-of-day difference also absorbs the
- * one-hour shift a DST boundary introduces.
- */
-export function daysSinceDate(value: string | null | undefined, now: Date = new Date()): number | null {
-  const d = parseDateOnly(value);
-  if (!d) return null;
-  const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  return Math.round((startOfDay(now) - startOfDay(d)) / MS_PER_DAY);
+/* ------------------------------------------------- in a person's timezone */
+
+/** An empty or unknown timezone behaves as UTC. */
+function dateFormatter(tz: string): Intl.DateTimeFormat {
+  const options: Intl.DateTimeFormatOptions = { year: "numeric", month: "2-digit", day: "2-digit" };
+  try {
+    return new Intl.DateTimeFormat("en-US", { ...options, timeZone: tz || "UTC" });
+  } catch {
+    return new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" });
+  }
 }
 
-/** Current calendar quarter, e.g. "Q4 2026". */
-export function currentQuarter(date: Date = new Date()): string {
-  const y = date.getFullYear();
-  const q = Math.ceil((date.getMonth() + 1) / 3);
-  return `Q${q} ${y}`;
+export function isValidTimezone(tz: string): boolean {
+  if (!tz) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Today's calendar date in `tz`, as "YYYY-MM-DD". */
+export function todayIn(tz: string, now: Date = new Date()): string {
+  const parts = dateFormatter(tz).formatToParts(now);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)!.value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/**
+ * The calendar date of a UTC timestamp in `tz`. SQLite's
+ * "YYYY-MM-DD HH:MM:SS" carries no zone marker, so it is read as UTC here.
+ * A value that is only a date is already a calendar date.
+ */
+export function instantToDateIn(value: string, tz: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const iso = value.replace(" ", "T");
+  const date = new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(iso) ? iso : `${iso}Z`);
+  return Number.isNaN(date.getTime()) ? value.slice(0, 10) : todayIn(tz, date);
+}
+
+/**
+ * Whole calendar days from a date to today in `tz`. Both ends are counted as
+ * UTC midnights, so a DST change cannot shift the result.
+ */
+export function daysSinceDateIn(
+  dateOnly: string | null | undefined,
+  tz: string,
+  now: Date = new Date()
+): number | null {
+  const then = dayNumber(dateOnly);
+  return then === null ? null : dayNumber(todayIn(tz, now))! - then;
+}
+
+function dayNumber(value: string | null | undefined): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
+  return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / MS_PER_DAY : null;
+}
+
+/** The current calendar quarter in `tz`, e.g. "Q4 2026". */
+export function currentQuarterIn(tz: string, now: Date = new Date()): string {
+  const [year, month] = todayIn(tz, now).split("-").map(Number);
+  return `Q${Math.ceil(month / 3)} ${year}`;
 }
 
 /** Convert a quarter string like "Q4 2026" or "2026 Q4" to ISO date "2026-10-01". */

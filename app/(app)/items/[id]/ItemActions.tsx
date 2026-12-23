@@ -1,5 +1,6 @@
 "use client";
 
+import { useTimezone } from "@/components/TimezoneProvider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Disposition, Item } from "@/lib/db";
@@ -9,7 +10,7 @@ import { StatusTag } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useUndoToast } from "@/components/UndoToast";
 import { handleFormQuickSave } from "@/lib/keyboard";
-import { today } from "@/lib/dates";
+import { todayIn } from "@/lib/dates";
 import {
   IconArchive,
   IconCash,
@@ -31,6 +32,7 @@ const OUTCOMES: { value: Disposition; label: string; icon: React.ReactNode }[] =
 ];
 
 export default function ItemActions({ item }: { item: Item }) {
+  const tz = useTimezone();
   const currencySymbol = getCurrencySymbol();
   const router = useRouter();
   const { showUndoToast } = useUndoToast();
@@ -39,7 +41,7 @@ export default function ItemActions({ item }: { item: Item }) {
   const [amount, setAmount] = useState(item.currentValue === null ? "" : String(item.currentValue));
   const [channel, setChannel] = useState("");
   const [notes, setNotes] = useState("");
-  const [disposedAt, setDisposedAt] = useState(today());
+  const [disposedAt, setDisposedAt] = useState(() => todayIn(tz));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
