@@ -3,7 +3,7 @@
 > **Product**: smpl. (gosmpl.app)  
 > **Tagline**: Stop impulse buying. Put it on a 30-day wishlist and see the money you didn't spend.  
 > **Value Proposition**: A calm, intentional impulse-cooldown and personal inventory companion that helps you wait 30 days before buying, track the money you didn't spend, and keep a clean home for what you already own.  
-> **Pricing**: Free forever tier (unlimited items, free 30-day Wishlist cooldown & money-not-spent tracker, 30-day purgatory, possession analytics, JSON download). Pro at $4.29/month or $34.99/year with a 14-day zero-risk free trial (unlimited custom categories & subcategories, spreadsheet and zip export).
+> **Pricing**: Free forever tier (unlimited items, free 30-day Wishlist cooldown & money-not-spent tracker, 30-day purgatory, possession analytics, JSON download). Pro at $4.29/month or $34.99/year with a 14-day free trial, card required (unlimited custom categories & subcategories, spreadsheet and zip export).
 
 ---
 
@@ -32,7 +32,7 @@ I built smpl. around three principles:
 
 smpl. is built on Next.js and SQLite, runs with zero ads, and never sells user data. 
 
-The 30-day Wishlist cooldown, money-not-spent counter, core inventory tracker, analytics, 30-day Purgatory, and a JSON download of your data are free forever. Pro adds unlimited custom categories and subcategories, plus spreadsheet and zip export, and it has a 14-day free trial.
+The 30-day Wishlist cooldown, money-not-spent counter, core inventory tracker, analytics, 30-day Purgatory, and a JSON download of your data are free forever. Pro adds unlimited custom categories and subcategories, plus spreadsheet and zip export, and it has a 14-day free trial (card required).
 
 I'd love to hear your thoughts, feedback, and what features you’d love to see next!
 ```
@@ -214,7 +214,7 @@ Founder, smpl.
 
 ### The 3 Golden Moments of Conversion
 1. **The First Avoided Impulse Purchase**: When a user skips a wishlist item after cooling off: *"You just saved $85! Share your win or keep building your streak."*
-2. **The Category Ceiling**: When a user adds their 5th custom category: *"You’ve unlocked 5 categories! Need unlimited organization? Start your 14-day Pro trial."*
+2. **The Category Ceiling**: When a user adds their 5th custom category: *"You’ve unlocked 5 categories! Need unlimited organization? Start your 14-day Pro trial (card required)."*
 3. **Spreadsheet export**: JSON download is free. When someone wants the spreadsheet or the zip archive, Pro unlocks that export.
 
 ### Reassurance Guarantee

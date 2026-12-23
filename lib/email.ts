@@ -119,7 +119,7 @@ export async function sendOAuthSignInEmail(
   providers: string[],
   appUrl?: string
 ): Promise<EmailSendResult> {
-  const names = providers.length > 0 ? providers.map(providerLabel).join(" or ") : "Google or Apple";
+  const names = providers.length > 0 ? providers.map(providerLabel).join(" or ") : "Google";
   const loginUrl = `${appOrigin(appUrl)}/auth/login`;
   const subject = "Your smpl. account has no password";
   const text = [
@@ -148,7 +148,6 @@ export async function sendOAuthSignInEmail(
 
 function providerLabel(provider: string): string {
   if (provider === "google") return "Google";
-  if (provider === "apple") return "Apple";
   return provider;
 }
 

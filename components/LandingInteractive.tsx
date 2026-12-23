@@ -701,7 +701,7 @@ export function TestimonialsSection() {
    4. FAQ Accordion
    ===================================================================== */
 
-const FAQS = [
+const FAQS: { q: string; a: React.ReactNode }[] = [
   {
     q: "How is smpl. different from a spreadsheet or Notion template?",
     a: "Spreadsheets list things; they don't make you wait. smpl. is built around decisions: a wishlist cooldown that stops impulse buys, a money-not-spent counter, and a 30-day purgatory for things you're unsure about letting go.",
@@ -716,7 +716,17 @@ const FAQS = [
   },
   {
     q: "Is my personal inventory data private?",
-    a: "Completely. We do not sell data, track you with advertising scripts, or share your inventory. Everything is strictly scoped to your private account. Every plan can download its data as JSON. Pro adds spreadsheet and zip export.",
+    a: (
+      <>
+        Your data is never sold, and there are no ad trackers. Automatic photos are optional; if you turn them
+        on, the item&apos;s name and brand are sent to Openverse. Every plan can download its data as JSON. Pro
+        adds spreadsheet and zip export.{" "}
+        <Link href="/privacy" className="underline hover:text-accent">
+          Privacy
+        </Link>
+        .
+      </>
+    ),
   },
   {
     q: "What is included in the Free tier vs. Pro?",

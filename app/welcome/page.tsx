@@ -322,7 +322,7 @@ export default async function WelcomePage() {
                   </tr>
                   <tr>
                     <td className="px-4 py-3.5 font-semibold text-ink">Data Ownership</td>
-                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">1-click JSON/CSV export. Downgrades never delete your data</td>
+                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">1-click JSON export on every plan, CSV on Pro. Downgrades never delete your data</td>
                     <td className="px-4 py-3.5 text-muted">Manual local files</td>
                     <td className="px-4 py-3.5 text-muted">Proprietary exports with broken images</td>
                   </tr>

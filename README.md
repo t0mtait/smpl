@@ -39,9 +39,9 @@ Built with **Next.js 15 (App Router)** and **Node 22's native `node:sqlite`**, i
 
 ## Tech Stack
 
-- **Framework:** [Next.js 15](https://nextjs.org/) (App Router, Server Actions, API routes)
+- **Framework:** [Next.js 15](https://nextjs.org/) (App Router, API routes)
 - **Runtime & Database:** [Node.js 22](https://nodejs.org/) with built-in `node:sqlite` (zero database servers or native C++ modules)
-- **Styling:** [Tailwind CSS](https://tailwindcss.com/) with a bespoke, accessible Warm Paper design system (WCAG AA certified)
+- **Styling:** [Tailwind CSS](https://tailwindcss.com/) with a bespoke, accessible Warm Paper design system (contrast checked against WCAG AA)
 - **Typography:** Self-hosted *Lora* via `next/font/local` (fully offline, zero external font CDNs)
 - **Testing:** Native Node test runner with 200+ unit and integration test assertions
 
@@ -161,5 +161,4 @@ The Lora font in `fonts/` is under the SIL Open Font License ([`fonts/Lora-OFL.t
 
 Google: `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`. Redirect URI: `https://<host>/api/auth/oauth/google/callback`.
 
-Apple: `AUTH_APPLE_ID` (Services ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (contents of the `.p8`; `\n` escapes allowed). Return URL: `https://<host>/api/auth/oauth/apple/callback`.
-Buttons for each provider work only when configured.
+The button appears only when configured.
