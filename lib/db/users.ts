@@ -419,6 +419,15 @@ export function consumePasswordResetToken(
     if (row.used_at) return { ok: false, reason: "used" };
     if (row.expires_at <= now.toISOString()) return { ok: false, reason: "expired" };
     const usedAt = now.toISOString();
+    // Nobody had proved this address before now, so whoever set up the account
+    // may not own it: drop the sign-ins and share link they could have added.
+    const user = d.prepare("SELECT email_verified_at FROM users WHERE id = ?").get(row.user_id) as
+      | { email_verified_at: string | null }
+      | undefined;
+    if (user && !user.email_verified_at) {
+      d.prepare("DELETE FROM oauth_accounts WHERE user_id = ?").run(row.user_id);
+      d.prepare("UPDATE users SET share_token = NULL WHERE id = ?").run(row.user_id);
+    }
     // Using the emailed link also proves control of the address.
     d.prepare(
       "UPDATE users SET password_hash = ?, email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?"

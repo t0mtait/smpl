@@ -33,6 +33,27 @@ function eq(label: string, actual: unknown, expected: unknown): void {
 const d = db.getDb();
 const future = new Date(Date.now() + 86400000).toISOString();
 
+/* ------------------------------------------- reset of an unverified account */
+{
+  const planted = db.createUser("planted-reset@example.com", "Planted", hashPassword("attacker-pass"));
+  const link = () =>
+    db.getDb()
+      .prepare("INSERT INTO oauth_accounts (provider, provider_id, email, user_id) VALUES ('google', 'planted-reset', 'a@example.com', ?)")
+      .run(planted.id);
+  const reset = (password: string) =>
+    db.consumePasswordResetToken(db.createPasswordResetToken(planted.id).token, hashPassword(password));
+  link();
+  db.getOrCreateShareToken(planted.id);
+  reset("victim-pass-1");
+  check("reset of an unverified account removes linked sign-ins", db.listOAuthProviders(planted.id).length === 0);
+  check("and its share link", !db.getUserById(planted.id)!.shareToken);
+  link();
+  db.getOrCreateShareToken(planted.id);
+  reset("victim-pass-2");
+  check("reset of a verified account keeps linked sign-ins", db.listOAuthProviders(planted.id).length === 1);
+  check("and its share link stays", !!db.getUserById(planted.id)!.shareToken);
+}
+
 /* ------------------------------------------------------- password reset */
 
 {
