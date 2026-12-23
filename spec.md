@@ -1,1447 +1,590 @@
 # smpl. — Spec (`spec.md`)
 
-**Implement Task 11 only.** Tasks 1–10 below are finished and kept for reference. Do not redo them.
+Written against commit `e299323`. This replaces the previous spec, whose tasks are all finished. The old text is in git; Task 18 archives it.
 
-If anything in Tasks 1–10 or in `specs.md` (an older, finished spec) conflicts with Task 11, **Task 11 wins**.
+- **Stack:** Next.js 15 App Router, React 19, TypeScript 5, Node 22 `node:sqlite`, Tailwind 3, Cloudflare R2, Stripe.
+- Line numbers drift. Find code by function name or quoted text.
+- If this file conflicts with `specs.md`, this file wins.
 
-- **Repository:** `/home/tom/Repositories/smpl`. Task 11 is written against commit `4a876c9`.
-- **Stack:** Next.js 15 App Router, React 19, TypeScript 5, Node 22 `node:sqlite`, Tailwind 3, Cloudflare R2 through `@aws-sdk/client-s3`.
-- Line numbers drift as you edit. Find code by function name or quoted text.
+## How to work
 
----
+Do the tasks in number order. Later tasks rely on earlier ones.
 
-## Task 11 — Backup and photo storage safety (current work)
+| Phase | Tasks | Branch | Schema version |
+|---|---|---|---|
+| A. CI | 1 | `ci` | – |
+| B. Billing and accounts | 2–6 | `billing-accounts` | 6 |
+| C. Launch readiness | 7–10 | `launch-readiness` | 7 |
+| D. Dates | 11 | `user-timezone` | 8 |
+| E. Wishlist and data features | 12–15 | `decisions-restore-undo` | 9, 10 |
+| F. Photo backups | 16 | `photo-backups` | – |
+| G. Next.js 16 | 17 | `next-16` | – |
+| H. Cleanup | 18 | `cleanup` | – |
 
-### Goal
-
-Photos live in the R2 bucket root, one object each. Database snapshots live under `backups/`. That layout is fine and stays. Fix these four problems:
-
-| # | Problem | Fix |
-|---|---|---|
-| 1 | Only the newest 14 snapshots are kept, at most one per 5 minutes, so about 70 minutes of editing can erase all older history. | Also keep one snapshot per day for 30 days. |
-| 2 | `getFile` returns `null` on any R2 error, so an outage at first startup looks like "no backup". The app starts empty, and its next backup overwrites `smpl-latest`. | Report errors as errors, and refuse to start. |
-| 3 | Deleting a photo removes it at once, so restoring an older database leaves broken images. | Delay photo deletion by 30 days. |
-| 4 | Orphan cleanup scans only the local disk, never R2. | Scan R2 as well. |
+For each phase: create the branch from the previous phase's branch, commit once per task, and pass every check before moving on. **Do not push, merge, deploy, run `railway config apply`, or change anything in Stripe, Railway, Cloudflare or Plane.** Pushing `master` deploys production.
 
 ### Rules
 
-1. Never modify anything in `data/` or `.env.local`. Never contact the real R2 bucket, including from tests.
-2. Migrations must not lose data. Add a new version; do not edit versions 1–4.
-3. Add no npm dependencies.
-4. Keep `lib/db.ts` as the barrel for `lib/db/*`.
-5. `scripts/run-tests.mjs` lists every compiled file and suite, and `Dockerfile` copies `lib/*.ts` files one by one. Update them if you add files. This task needs no new `lib/` files.
-6. Relative imports in `lib/` keep their `.ts` extension.
-7. Work on a new branch: `git switch -c backup-photo-safety`. Do not push, deploy, or change anything in Plane.
-8. Snapshot stamps are UTC by design. The local-date rule for user-facing dates does not apply to them.
+1. Never modify `data/` or `.env.local`. Never print or commit secrets.
+2. Never contact real Stripe, R2, Resend, Google or Openverse, including from tests. Use fakes.
+3. Migrations must not lose data. Add new versions in `lib/db/migrations.ts` following `migrateV5`; never edit versions 1–5. Mirror every new table and column in `lib/schema.sql`.
+4. A fresh database runs `schema.sql` and then every migration. An old one may start at any version, including 0. Every migration must work in both cases, so use `ensureColumn`, `IF NOT EXISTS` and `tableExists`.
+5. Money: `null` means "never recorded" and `0` means "free". Never turn one into the other.
+6. Calendar dates are `YYYY-MM-DD` strings. Never build one with `toISOString().slice(0, 10)`. Backup stamps are UTC on purpose.
+7. Every query on user data filters by owner. Never trust an ID, owner or photo path sent by a client.
+8. Add no npm dependencies. Task 17 only upgrades existing ones.
+9. Relative imports in `lib/` keep their `.ts` extension. `lib/db.ts` stays the barrel for `lib/db/*`.
+10. When you add a `lib/*.ts` file, add it to the `tsc` list in `scripts/run-tests.mjs`. If `lib/db/*`, `lib/storage.ts`, `lib/backup.ts` or a shipped script imports it, also add a `COPY` line to the `Dockerfile`. New test files need both a `tsc` entry and a `runSuite` line.
+11. The iPhone app uses the endpoints below. Do not remove them, or remove response fields it reads: `/api/auth/{session,login,register}`, `/api/user/profile`, `/api/stats`, `/api/wishlist`, `/api/wishlist/[id]`, `/api/wishlist/[id]/convert`, `/api/items`, `/api/items/[id]/{purgatory,offload}`, `/api/photos/[name]`.
+12. Use the existing design tokens and components. Keep UI copy short and plain.
 
-#### Out of scope
+### Checks (every phase)
 
-- Moving photos to a new prefix, or bundling them.
-- Compressing snapshots or reducing the number of uploads per backup.
-- Copying photos to a second bucket.
-- Changing the 5-minute backup interval.
-- Changing UI text.
-
-
-### 11.1 Snapshot retention (`lib/backup.ts`)
-
-Keep `BACKUP_RETENTION = 14`. Add `DAILY_BACKUP_RETENTION_DAYS = 30` and an exported pure function:
-
-```ts
-export function selectStaleBackupStamps(stamps: string[], now: Date): string[]
+```bash
+npm run lint
+npm run smoke     # builds, then drives a browser on a throwaway database
+npm run check     # types, unit tests, contrast, tokens
+docker build -t smpl-check .
 ```
 
-Stamps look like `2026-12-23T03-00-00-000Z`, so they sort chronologically and the first 10 characters are the UTC date. A stamp is kept if either is true:
+If Docker or the smoke test browser is unavailable, say so in the report. Do not claim the check passed.
 
-- It is one of the 14 newest.
-- It is the newest stamp of its UTC date, and that date is one of the 30 UTC dates ending today (today included).
+### Not in this spec
 
-Everything else is stale. Input may be unsorted or contain duplicates.
+Do not do these, even if they look related:
 
-`pruneTimestampedBackups` uses this function and deletes both the `.sqlite` and `.json` object of each stale stamp. It must never touch the `*-latest.*` keys. A pruning failure stays a warning and does not fail the backup.
+- Changing the Free category limits (5 categories, 2 subcategories).
+- A cooldown-finished badge, filter, email or push notification.
+- Money not spent on the dashboard.
+- Adding Apple sign-in, or any iPhone feature.
 
-### 11.2 Fail safely when R2 is unavailable
+---
 
-#### 11.2.1 `getFile` (`lib/storage.ts`)
+# Phase A — CI
 
-- Object missing (`NoSuchKey`): return `null`, as now.
-- Any other R2 error: keep the existing local-file fallback. If there is no local file, **throw** `StorageUnavailableError`, a new exported `Error` subclass with the original error as `cause`.
+## Task 1 — Run checks before deploying
 
-Update the callers:
+**Problem:** Railway deploys every push to `master` without running any check.
 
-- `app/api/photos/[name]/route.ts`: catch `StorageUnavailableError` and return 503 with `Cache-Control: no-store`.
-- `app/api/items/[id]/duplicate/route.ts`: its existing `try/catch` already handles this. No change.
+1. Add `.github/workflows/ci.yml`:
+   - Triggers: `push` to `master`, and `pull_request`. Railway only offers "Wait for CI" when a workflow runs on push.
+   - `permissions: contents: read`.
+   - Job `test` on `ubuntu-latest`: `actions/checkout`, `actions/setup-node` with Node 22 and npm cache, `npm ci`, `npx playwright install --with-deps chromium`, `npm run lint`, `npm run smoke`, `npm run check`. Keep smoke before check: the build generates `next-env.d.ts`, which is ignored by git and needed by `tsc`.
+   - Job `docker`: build the image, then confirm that every hand-copied `lib/` file is present:
+     ```bash
+     docker build -t smpl-ci .
+     docker run --rm --entrypoint node smpl-ci -e "import('./lib/db.ts').then(() => import('./lib/backup.ts')).then(() => console.log('ok'))"
+     ```
+   - No secrets are needed. Do not cancel in-progress runs on `master`.
+2. In `.railway/railway.ts`, change `checkSuites: false` to `checkSuites: true`. Tom applies it (see Owner steps).
 
-#### 11.2.2 Startup restore (`lib/backup.ts`, `instrumentation.ts`)
+**Done when:** the workflow file is valid YAML, and each command in it passes locally.
 
-`tryRestoreDatabaseFromStorage` returns early, as now, if a local database exists or R2 is not configured. Otherwise, for each candidate key in the existing order:
+---
 
-- `null`: the object does not exist. Try the next key.
-- Non-empty file: restore it and return `true`.
-- Empty file, or any error reading or writing: throw. Do not try the next key, because an older candidate must not silently replace a newer one.
+# Phase B — Billing and accounts
 
-Return `false` and start empty only when every candidate is confirmed missing.
-
-In `instrumentation.ts`, if the restore throws, log an error saying that startup was stopped to protect existing backups, then call `process.exit(1)`. Do not swallow the error. The container restart policy handles retries.
-
-#### 11.2.3 Manual restore (`scripts/restore-db.mjs`)
-
-Apply the same rule: on an error or an empty file, print it, set `process.exitCode = 1` and stop without trying the next key. Leave the current local database in place when the download fails.
-
-### 11.3 Delayed photo deletion
-
-#### 11.3.1 Schema version 5
-
-Add `migrateV5` in `lib/db/migrations.ts`, following the pattern of `migrateV4`, and add the same table to `lib/schema.sql`:
+Tasks 3 and 4 share one migration, `migrateV6`:
 
 ```sql
-CREATE TABLE IF NOT EXISTS photo_trash (
-  path       TEXT PRIMARY KEY,
-  owner_id   INTEGER NOT NULL,
-  trashed_at INTEGER NOT NULL  -- Unix milliseconds
-);
-CREATE INDEX IF NOT EXISTS idx_photo_trash_time ON photo_trash(trashed_at);
+-- users, via ensureColumn
+email_verified_at TEXT
+trial_used_at     TEXT
 ```
 
-`owner_id` deliberately has no foreign key: a row may outlive its user while a failed deletion is retried. Use `0` when the owner is unknown.
+Backfill `trial_used_at = datetime('now')` where `subscription_interval = 'trial'`. Leave `email_verified_at` NULL for everyone: we have no proof for existing accounts. Neither column goes into the client-facing `User` type.
 
-Put the small query helpers for this table in `lib/db/items.ts`. Include a reference check that covers both `items.photo_path` and `users.avatar_path`.
+## Task 2 — Switching plans must not double-bill
 
-#### 11.3.2 Storage functions (`lib/storage.ts`)
+**Problem:** `POST /api/stripe/checkout` always creates a new subscription, even for a subscriber. When the old one is cancelled, the webhook sets the user to Free without checking which subscription ended.
 
-- **`deleteFile`** returns `Promise<boolean>`: `true` when the file is gone or was already missing, and `false` when the R2 or local deletion failed. Log failures. It still never throws.
-- **`PHOTO_TRASH_DAYS = 30`**, exported.
-- **`trashPhoto(path, ownerId)`** replaces `safeDeleteItemPhoto`. It does nothing for an empty path or a photo that is still referenced. Otherwise it inserts a `photo_trash` row with the current time. If a row already exists, keep its original time. Then it runs `purgeExpiredPhotos` with a limit of 10, so expired files are removed without a cron job. A purge failure must not fail the request.
-- **`purgeExpiredPhotos({ now?, limit? })`** processes rows older than 30 days, oldest first:
-  - Referenced again: remove the row and keep the file.
-  - Otherwise: call `deleteFile`. Remove the row only if it returned `true`, so failures are retried.
-  - Return `{ deleted, errors }`.
+### 2.1 Pure helpers: new `lib/billing.ts`
 
-#### 11.3.3 Callers
+No Stripe SDK import, so tests can use it. Define a minimal `SubscriptionLike` type (`id`, `status`, `created`, `trial_start`, `trial_end`, `items`).
 
-Always call `trashPhoto` **after** the database change.
+- `isBillingEnabled(): boolean` returns `Boolean(process.env.STRIPE_SECRET_KEY)`, read at call time. `isStripeConfigured` in `lib/stripe.ts` returns this.
+- `LIVE_STATUSES = ["active", "trialing", "past_due", "unpaid", "paused"]`.
+- `liveSubscriptions(subs)`: those with a live status.
+- `pickSubscription(subs)`: the one that decides the plan. Prefer `active` or `trialing`, then `past_due`; the newest `created` wins a tie. Otherwise `null`.
+- `hasUsedTrial(subs, legacyTrialPriceId)`: true if any subscription has a `trial_start`, or an item with the legacy trial price.
 
-| File | Change |
+Move `parseStripeSubscriptionState` here, re-export it from `lib/stripe.ts`, and change two things:
+
+- `past_due` counts as `premium`. This keeps today's behaviour, where a failed payment does not remove Pro while Stripe retries it.
+- `status === "trialing"` gives `interval: "trial"` and uses `trial_end` for `renewsAt`. Keep the weekly-price rule for legacy trials.
+
+### 2.2 Checkout route
+
+After finding or creating the customer:
+
+1. List the customer's subscriptions (`status: "all"`, `limit: 100`).
+2. **If any is live, do not create a checkout session.** Return a billing portal URL in the same `{ url }` shape:
+   - Exactly one live subscription, one item, and a different target price: use a `subscription_update_confirm` flow.
+     ```ts
+     flow_data: {
+       type: "subscription_update_confirm",
+       subscription_update_confirm: {
+         subscription: sub.id,
+         items: [{ id: sub.items.data[0].id, price: targetPriceId, quantity: 1 }],
+       },
+     }
+     ```
+   - Anything else, or if Stripe rejects the flow: a plain portal session. Log the rejection.
+3. If none is live, first expire the customer's open checkout sessions (`checkout.sessions.list({ customer, status: "open" })`, then `expire`). This stops two tabs from creating two subscriptions. Then continue to checkout.
+
+If the subscription list cannot be read, return an error. Never fall through to checkout.
+
+### 2.3 Webhook
+
+Replace the per-event logic with one function, `syncCustomerSubscriptions(user, customerId)`, in a new server file `lib/stripe-sync.ts`. Use it for `checkout.session.completed` and `customer.subscription.{created,updated,deleted}`. Keep the existing ways of finding the user.
+
+1. List all the customer's subscriptions from Stripe and call `pickSubscription`.
+2. If one is found, save its parsed state and ID.
+3. If none is found and the user has a stored `stripeSubscriptionId`, set the plan to Free.
+4. If none is found and there is no stored ID, change nothing. This protects Pro accounts granted by hand.
+5. If more than one is live, log a warning with the customer ID.
+
+Reading the current state from Stripe also makes late or out-of-order events harmless. Let Stripe errors propagate so the route returns 500 and Stripe retries.
+
+The return page (`app/(app)/account/page.tsx`) keeps its ownership check, then calls the same function.
+
+### 2.4 Cancel button
+
+"Cancel subscription" currently opens a second dialog that says the account "will be moved to the Free tier", then opens the portal. Change its text to say that cancellation finishes on Stripe's page.
+
+**Tests** (new `tests/billing.test.ts`): `pickSubscription` with an old cancelled and a new active subscription, in both orders; `past_due` stays Pro; no live subscription gives `null`. Make the Stripe client injectable in `syncCustomerSubscriptions`, then test steps 2–4 with a fake.
+
+## Task 3 — A real 14-day trial, once per account
+
+**Problem:** the UI promises "$0 for 2 weeks, then $4.29/mo", but checkout subscribes to a separate trial price with no trial period or later price change. Trials can also be repeated.
+
+1. In checkout, `interval: "trial"` now uses `STRIPE_PRICES.monthly` with `subscription_data.trial_period_days: 14`. Leave `payment_method_collection` at its default, so a card is collected and the monthly charge follows automatically.
+2. A trial is allowed only when `trial_used_at` is NULL and `hasUsedTrial(subs)` is false. Otherwise return 409: "You have already used your free trial. Choose monthly or yearly."
+3. In `syncCustomerSubscriptions`, set `trial_used_at` (if NULL) whenever `hasUsedTrial` is true.
+4. Keep `STRIPE_PRICE_TRIAL` and its fallback ID, only to recognise legacy trials. Name it `LEGACY_TRIAL_PRICE` in code and never sell it. Update `.env.example`.
+5. UI, in `SubscriptionSection` and `AccountClient`. Pass a `trialAvailable` boolean from the account page (`trial_used_at` is NULL and there is no stored subscription):
+   - Hide the trial option when it is unavailable, and default to monthly.
+   - During a trial, show "Free trial until {date}, then $4.29/mo" instead of "renews on".
+   - Trial card text: "$0 for 14 days, then $4.29/mo. Card required. Cancel anytime."
+6. Landing page: wherever the Pro trial is mentioned, say that a card is required. "No credit card required" stays only where it clearly describes the Free plan.
+
+**Tests:** `hasUsedTrial` with a real trial, a legacy price and neither. Migration backfill. Parsing a trialing subscription gives `trial` and the trial end date.
+
+## Task 4 — Google sign-in must not join an attacker's account
+
+**Problem:** email addresses are never verified. An attacker can register a victim's address, or change their own account's address to it. When the victim signs in with Google, they are joined to the attacker's account, and the attacker keeps access.
+
+1. Set `email_verified_at` when control of the address is proven:
+   - Google creates or links the account with `emailVerified === true`.
+   - A password reset token is used.
+2. Set it back to NULL when the email changes (`updateUserProfile`), and delete that user's `password_resets` rows.
+3. Add `linkVerifiedOAuthAccount(userId, provider, providerId, email): { accessReset: boolean }` in `lib/db/users.ts`. In one transaction:
+   - If `email_verified_at` is NULL, the account's existing access is untrusted: clear `password_hash`, delete all its sessions and reset tokens, delete all its **other** `oauth_accounts` rows, and set its `share_token` to NULL.
+   - Insert the new link and set `email_verified_at`.
+   - `accessReset` is true if a password or another sign-in method was removed.
+4. In the Google callback, use this function when an existing account matches by email. An existing link found by provider ID works as before.
+5. Refuse to create a new account from an unverified Google email, using the existing "Please verify your Google email first" message.
+6. If `accessReset` is true, redirect to `/account?notice=google-linked` and show: "Google sign-in is now linked. We removed the old password because this email had never been verified. You can set a new one below."
+
+The account's items are kept. Only ways to get into it are removed.
+
+**Tests:** unverified with a password: password, sessions, other Google links and share token are gone, and items remain. Verified: the password still works. Changing the email clears verification and reset tokens.
+
+## Task 5 — A password change signs out other devices
+
+1. In `lib/db/users.ts`, replace the unused `deleteSessionsForUser` with `deleteOtherSessions(userId, keepTokenHash: string | null)`.
+2. In `lib/auth.ts`, export `currentSessionHash()`, reading the current or legacy cookie.
+3. In `PATCH /api/user/profile`, when a password is set or changed, do the update, `deleteOtherSessions` and deletion of the user's reset tokens in one transaction.
+4. Success message: "Password updated. Other devices were signed out."
+
+**Tests:** two sessions; after a change only the kept one resolves. Another user's session is untouched.
+
+## Task 6 — Self-hosted installs get everything
+
+**Problem:** without Stripe nobody can upgrade, so self-hosters are stuck on Free limits.
+
+1. In `toUser` (`lib/db/users.ts`), return `plan: "premium"` when `isBillingEnabled()` is false. This one place covers the API, pages and exports. Do not write the plan to the database, so enabling Stripe later restores the stored plans.
+2. In `scripts/run-tests.mjs`, set `STRIPE_SECRET_KEY: "sk_test_fake"` in the suite environment so existing plan tests keep testing the hosted case. No test may call Stripe.
+3. When billing is off:
+   - `SubscriptionSection` keeps the "Membership & plan" heading (the smoke test needs it) and shows only: "Everything is included on your own server." No prices, trial or cancel button.
+   - Hide the PRO/FREE badges in `app/(app)/layout.tsx` and `TopNavbar`. Pass a `billingEnabled` prop from the layout.
+4. Add a line to the README: without `STRIPE_SECRET_KEY`, every account has all features.
+
+**Tests:** with the variable removed, a Free user reads as premium and may export CSV; with it restored, they read as Free. Add a smoke step that a sixth category can be added.
+
+---
+
+# Phase C — Launch readiness
+
+## Task 7 — Licence
+
+1. Add `LICENSE` with the standard MIT text and `Copyright (c) 2026 the smpl. authors`.
+2. Add `"license": "MIT"` to `package.json`, and link the file from the README. Mention that the Lora font is under the OFL (`fonts/Lora-OFL.txt`).
+
+## Task 8 — Privacy, terms, and opt-in photos
+
+### 8.1 Pages
+
+Add `app/privacy/page.tsx` and `app/terms/page.tsx`, both public. Add both paths to the public list in `middleware.ts`. Link them from the landing footer, the register form and the account page.
+
+Put the operator's name, contact email and governing law in `lib/legal.ts` as constants, empty for now. **Do not invent them.** Leave out any line whose value is empty, and list the empty values in your report.
+
+The privacy page must match the code. Re-check each point before writing it:
+
+- **Stored:** email, name, password hash, avatar, currency, timezone (Task 11), items, photos, wishlist and decisions, and subscription IDs. Card details stay with Stripe.
+- **Browser storage:** the session cookie, a 10-minute Google sign-in cookie, theme, and the guest wishlist.
+- **Usage events:** first-party only, tied to the account when signed in, kept 180 days (Task 18). No advertising trackers.
+- **IP addresses:** used for short-lived rate limits.
+- **Services:** Railway (hosting, EU region), Cloudflare R2 (photos and backups), Stripe (payments), Resend (password reset email), Google (only if used to sign in), and Openverse (only if automatic photos are turned on).
+- **Deletion:** deleting an account removes its live data and photos at once. Database backups can contain it for up to 30 days. Deleted items and photos are kept 30 days so they can be restored.
+- **Your rights:** JSON download and account deletion, both in Account.
+
+The terms page covers: acceptable use, Pro billing, trial, renewal and cancellation, no warranty, and ending an account. Note at the top of your report that neither page is legal advice and Tom must review both.
+
+The pages describe gosmpl.app. State that a self-hosted copy is run by its own operator.
+
+### 8.2 Automatic photos become opt-in
+
+They send item names and brands to Openverse, and are on by default today.
+
+1. `migrateV7`: `UPDATE users SET auto_photos = 0`. Existing "on" values are defaults, not choices, so they are reset too.
+2. Change the default to 0 in `schema.sql`. SQLite cannot change the default on existing databases, so `createUser` must insert `auto_photos` as 0 explicitly. `toUser` treats a missing value as false.
+3. The setting's text already explains what is sent. Keep it.
+
+**Tests:** a new user has automatic photos off, on both a fresh and a migrated database. The migration turns off existing accounts.
+
+## Task 9 — Correct the claims
+
+| Where | Change |
 |---|---|
-| `app/api/items/[id]/route.ts` (PATCH and DELETE) | `safeDeleteItemPhoto` → `trashPhoto` |
-| `app/api/items/[id]/photo/route.ts` | same |
-| `app/api/items/bulk/route.ts` | same |
-| `app/api/items/[id]/auto-photo/route.ts` | same for `previousPath`. Keep the immediate `deleteFile(filename)` for the new file that was never attached. |
-| `app/api/user/avatar/route.ts` (POST) | Save the new file, update the user, then trash the old avatar. It currently deletes the old one first. |
-| `app/api/user/avatar/route.ts` (DELETE) | Update the user, then trash the old avatar. |
+| `app/welcome/page.tsx`, Data Ownership row | "1-click JSON export on every plan, CSV on Pro. Downgrades never delete your data" |
+| `LandingInteractive.tsx`, privacy FAQ | Remove the absolute "Completely". Say that data is never sold and there are no ad trackers, that automatic photos are optional and send the item's name and brand to Openverse, and link `/privacy`. |
+| `LandingInteractive.tsx`, trial FAQ | A card is required. Cancel anytime from Account. Drop "single click". |
+| README, social sign-in | Remove the Apple section |
+| `lib/email.ts` | Fallback text says "Google", not "Google or Apple". Remove the Apple label. |
+| README, tech stack | Remove "Server Actions" (none exist). Replace "WCAG AA certified" with "contrast checked against WCAG AA". |
 
-Remove `safeDeleteItemPhoto` once nothing uses it.
+FAQ answers are plain strings, so allow a `ReactNode` answer for the link. Search `docs/` for the same claims and fix them.
 
-#### 11.3.4 Account deletion stays immediate
+## Task 10 — Security headers
 
-Someone who deletes their account must not have photos kept for another 30 days.
+In `next.config.ts`, extend the config with `headers()` for `/:path*`:
 
-- `deleteUserAccount` (`lib/db/users.ts`) also adds the paths of that owner's `photo_trash` rows to `photoPaths`, and deletes those rows, in the same transaction.
-- `app/api/user/account/route.ts` keeps deleting files immediately. If `deleteFile` returns `false`, insert a `photo_trash` row with `trashed_at = 0` so the next purge retries it.
-
-### 11.4 Orphan cleanup covers R2 (`cleanupOrphanedPhotos`)
-
-An orphan is a stored photo with no referencing item or avatar and no `photo_trash` row. Cleanup **moves orphans to the trash** instead of deleting them. This also protects an upload whose database row has not been written yet.
-
-1. Scan local files in `UPLOAD_DIR`, as now (skip dotfiles and directories).
-2. If R2 is configured, also scan it with `listFiles("u")`. Consider only keys matching `/^u\d+-(item|avatar)-[^/]+$/`. Never touch any other key, especially `backups/`.
-3. Insert a `photo_trash` row for each orphan. Take the owner from the `u<id>-` prefix, or use `0`. Count a photo found in both places once.
-4. Run `purgeExpiredPhotos` without a limit.
-
-If listing R2 fails, let the error propagate so the endpoint returns its existing 500.
-
-`CleanupResult` becomes `{ scanned, trashed, deleted, errors }`. `freedBytes` is removed; only the operator endpoint returns it.
-
-
-### 11.5 Tests
-
-**Update existing tests:**
-
-- `tests/features.test.ts` and `tests/permissions.test.ts` expect cleanup to delete orphans at once. They should now expect: the first cleanup trashes orphans and leaves the files, and a purge with `now` 31 days later deletes them. Active photos survive both.
-- `tests/lifecycle.test.ts` expects schema version 4. Change it to 5.
-
-**Add to `tests/backup.test.ts`** for `selectStaleBackupStamps`:
-
-- 20 snapshots in one day keep the 14 newest.
-- A burst of 14 snapshots today does not remove the daily snapshot from each earlier day.
-- Within an older day, only the newest snapshot is kept.
-- Day 30 is kept and day 31 is stale, given 14 newer snapshots.
-- The 14 newest are kept even if all are older than 30 days.
-- Unsorted and duplicate input works.
-
-**Add `tests/storage-r2.test.ts`** and register it in `scripts/run-tests.mjs`. Use an in-memory fake client, with no network:
-
-- Export `setS3ClientForTesting(client)` from `lib/storage.ts`.
-- `isS3Configured` is computed at import, so set dummy `R2_*` variables first, then load the modules with `await import(...)`.
-
-Cover:
-
-- `getFile`: missing object returns `null`; other errors throw `StorageUnavailableError`.
-- Startup restore: all keys missing returns `false`; an error or empty file throws, creates no database file and does not try the next key; a valid snapshot is restored.
-- `trashPhoto`: the file remains, a referenced photo is not trashed, and trashing twice keeps the first time.
-- `purgeExpiredPhotos`: keeps a file at 29 days, deletes at 31, spares a photo that is referenced again, and keeps the row when deletion fails.
-- Cleanup: trashes an R2 orphan, and ignores `backups/` and unrecognised keys.
-- Pruning: deletes both files of a stale pair and never a `-latest` key.
-
-**Add to `tests/account.test.ts`:** account deletion returns the user's trashed photo paths, removes those rows, and leaves other users' rows alone.
-
-### 11.6 Documentation
-
-In `README.md`, add a short backup section covering: what is kept (the 14 newest, plus one per day for 30 days), the 30-day photo delay, startup stopping when R2 cannot be read, and that photos have no copy outside the main bucket.
-
-### 11.7 Done when
-
-- `npm run check`, `npm run lint` and `npm run smoke` all pass (`smoke` includes the production build).
-- `git grep safeDeleteItemPhoto -- app lib` finds nothing.
-- `git status` shows no changes under `data/`.
-- Your final report lists anything skipped or changed from this spec.
-
----
-
-# Finished work: Tasks 1–10 (reference only)
-
-These tasks covered every open ticket in the Plane project **GOSMPL** as of 2026-12-22: GOSMPL-5, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19.
-
-- **Repository:** `/home/tom/Repositories/smpl`, written against commit `ff738ed`.
-- **Stack:** Next.js 15 App Router, React 19, TypeScript 5, Node 22 `node:sqlite`, Tailwind 3.
-- **Not the same file as `specs.md`,** which is the finished earlier remediation. Its invariants still apply; the ones that matter here are repeated below.
-
-Line numbers are from `ff738ed` and drift as you edit. Find code by the quoted text.
-
----
-
-## 0. Rules for Tasks 1–10
-
-1. Work on a new branch: `git switch -c gosmpl-open-tickets`. Commit once per numbered task, with the ticket id in the message. **Do not push, deploy, or change anything in Plane.**
-2. Do the tasks **in order**. Task 1 is the safety net for the refactor in Tasks 6 and 7.
-3. Never touch `data/` or `.env.local`. Never print or commit a secret.
-4. **Money:** `null` means "never recorded" (shows `—`); `0` means free. Never turn a blank into `0`.
-5. **Dates** are local `YYYY-MM-DD` strings. Use `lib/dates.ts`, never `toISOString().slice(0, 10)`.
-6. Colours come from the tokens in `tailwind.config.ts`. No stock Tailwind colours, no hex values.
-7. **Never build a Tailwind class name from pieces** (`` `bg-${x}` ``). Tailwind only generates classes it can read as complete strings. That is the bug in Task 2.
-8. In `lib/`, relative imports use explicit `.ts` extensions. A new `lib/*.ts` file with a test must be added to `scripts/run-tests.mjs`.
-9. The only new dependency is `playwright`, as a dev dependency (Task 1).
-10. If the code contradicts this spec, keep existing behaviour, do the smallest thing that satisfies the ticket, and say so in your final report.
-
-### Checks
-
-After **every** task:
-
-```bash
-npx tsc --noEmit
-npm run lint
-npm test
-```
-
-After every task that changes the UI, also:
-
-```bash
-node scripts/contrast-check-css.mjs app/globals.css templates/contrast-pairs.json
-node scripts/token-coverage.mjs
-npm run smoke
-```
-
-These may run in parallel, except that `npm run smoke` runs `next build`, so do not run it beside `npm run build` or a running `next dev` (they share `.next`).
-
-Baseline at `ff738ed`: all green, with exactly three lint warnings. Task 6 removes those three. Never add new ones.
-
-### Order
-
-| Task | Ticket | What |
-|---|---|---|
-| 1 | GOSMPL-7 | Browser smoke test |
-| 2 | GOSMPL-15 | Category tag backgrounds |
-| 3 | GOSMPL-16 | Lora everywhere |
-| 4 | GOSMPL-14, 18, 19 | Inventory table: Value, duplicate button, Brand width |
-| 5 | GOSMPL-13, 17 | Top navbar and flow chart |
-| 6 | GOSMPL-5 | Split the four table clients |
-| 7 | GOSMPL-8 | Wishlist edit sheet |
-| 8 | GOSMPL-11 | Paste images |
-| 9 | GOSMPL-12 | Automatic photos |
-| 10 | GOSMPL-10 | Cooldown reminders on the hosted app |
-
----
-
-## Task 1 — GOSMPL-7: browser smoke test
-
-This file already passes against `ff738ed`, so any later failure is a regression you introduced.
-
-1. `npm install --save-dev --save-exact playwright@1.66.1`
-2. `npx playwright install chromium`
-   If the download is impossible, set `SMOKE_CHROMIUM` to an existing Chromium binary (look under `~/.cache/ms-playwright/`).
-3. In `package.json`, add to `scripts`: `"smoke": "next build && node scripts/smoke.mjs"`. Leave `check` alone.
-4. Create `scripts/smoke.mjs` exactly as below.
-5. In `README.md`, next to the existing `npm test` documentation, add: `npm run smoke` builds the app and clicks through the five main screens in a headless browser, using a throwaway database.
-
-Keep it one file and one fixture user. Do not add filter coverage.
-
-```js
-/**
- * Browser smoke test: one fixture user, five main screens.
- *
- *   npm run smoke          # builds, then runs this file
- *
- * Runs `next start` against a throwaway data directory. It never touches
- * data/, and it blanks every credential .env.local could supply, so no
- * payment, email, storage or photo-search service is ever called.
- *
- * Set SMOKE_CHROMIUM=/path/to/chrome to use an existing browser.
- */
-import { spawn } from "node:child_process";
-import fs from "node:fs";
-import net from "node:net";
-import os from "node:os";
-import path from "node:path";
-import { chromium } from "playwright";
-
-const ROOT = process.cwd();
-const EMAIL = "smoke@example.com";
-const PASSWORD = "smoke-test-password";
-const ITEM = "Smoke test lamp";
-const LOCATION = "Hall closet";
-const WISH = "Smoke test espresso machine";
-
-if (!fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
-  console.error("No production build found. Run `npm run smoke`, or `npm run build` first.");
-  process.exit(1);
-}
-
-const BLANK = [
-  "STRIPE_SECRET_KEY", "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "STRIPE_WEBHOOK_SECRET",
-  "R2_ENDPOINT", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL",
-  "S3_ENDPOINT", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_BUCKET", "S3_PUBLIC_URL",
-  "RESEND_API_KEY", "EMAIL_WEBHOOK_URL", "CRON_SECRET",
-  "OPENVERSE_CLIENT_ID", "OPENVERSE_CLIENT_SECRET",
-];
-
-const freePort = () =>
-  new Promise((resolve, reject) => {
-    const s = net.createServer();
-    s.once("error", reject);
-    s.listen(0, "127.0.0.1", () => {
-      const { port } = s.address();
-      s.close(() => resolve(port));
-    });
-  });
-
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "smpl-smoke-"));
-const port = await freePort();
-const base = `http://localhost:${port}`;
-let log = "";
-const server = spawn(
-  process.execPath,
-  [path.join(ROOT, "node_modules/next/dist/bin/next"), "start", "-p", String(port)],
-  {
-    cwd: ROOT,
-    env: {
-      ...process.env,
-      ...Object.fromEntries(BLANK.map((k) => [k, ""])),
-      SMPL_DATA_DIR: dataDir,
-      DECLUTTER_DATA_DIR: dataDir,
-      NEXT_TELEMETRY_DISABLED: "1",
-    },
-  }
-);
-server.stdout.on("data", (d) => (log += d));
-server.stderr.on("data", (d) => (log += d));
-
-let browser;
-let current = "start the server";
-const step = async (name, fn) => {
-  current = name;
-  await fn();
-  console.log(`  ok   ${name}`);
-};
-const assert = (cond, message) => {
-  if (!cond) throw new Error(message);
-};
-
-let failed = false;
-try {
-  await step("start the server", async () => {
-    for (let i = 0; i < 120; i++) {
-      if (server.exitCode !== null) throw new Error("next start exited early");
-      const ok = await fetch(`${base}/welcome`).then((r) => r.ok, () => false);
-      if (ok) return;
-      await new Promise((r) => setTimeout(r, 250));
-    }
-    throw new Error("server did not answer within 30s");
-  });
-
-  const res = await fetch(`${base}/api/auth/register`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: EMAIL, password: PASSWORD, name: "Smoke" }),
-  });
-  assert(res.status === 201, `fixture registration returned ${res.status}`);
-
-  browser = await chromium.launch({ executablePath: process.env.SMOKE_CHROMIUM || undefined });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  page.setDefaultTimeout(10_000);
-  const pageErrors = [];
-  page.on("pageerror", (e) => pageErrors.push(e.message));
-
-  const row = (name) => page.locator("tbody tr", { hasText: name });
-  const money = page.locator('a[title="Money not spent by skipping wishlist purchases"]');
-
-  await step("sign in and land on the dashboard", async () => {
-    await page.goto(`${base}/auth/login`);
-    await page.fill("#email", EMAIL);
-    await page.fill("#password", PASSWORD);
-    await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await page.waitForURL(`${base}/`);
-    await page.getByRole("heading", { name: "Items by category" }).waitFor();
-  });
-
-  await step("add an item with a name, a value and a location", async () => {
-    await page.goto(`${base}/items/new`);
-    await page.fill("#name", ITEM);
-    await page.fill("#currentValue", "42");
-    await page.fill("#location", LOCATION);
-    await page.getByRole("button", { name: /^Add item/ }).click();
-    await page.waitForURL(/\/items\/\d+$/);
-    await page.getByText("$42", { exact: true }).first().waitFor();
-  });
-
-  await step("the item shows on Inventory", async () => {
-    await page.goto(`${base}/items`);
-    await row(ITEM).getByText(LOCATION).waitFor();
-  });
-
-  await step("the item shows on a narrow Inventory", async () => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: `Open ${ITEM}` }).waitFor();
-    await page.getByText(LOCATION).locator("visible=true").first().waitFor();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-    );
-    assert(overflow <= 0, `page scrolls sideways by ${overflow}px at 390px`);
-    await page.setViewportSize({ width: 1280, height: 900 });
-  });
-
-  await step("stage it to Purgatory with the flame action", async () => {
-    await row(ITEM).getByRole("button", { name: "Move to Purgatory" }).click();
-    await row(ITEM).waitFor({ state: "detached" });
-    await page.goto(`${base}/purgatory`);
-    await row(ITEM).waitFor();
-  });
-
-  await step("restore it to Inventory", async () => {
-    await row(ITEM).getByRole("button", { name: "Restore back to inventory" }).click();
-    await row(ITEM).waitFor({ state: "detached" });
-    await page.goto(`${base}/items`);
-    await row(ITEM).waitFor();
-  });
-
-  await step("add a wishlist item", async () => {
-    await page.goto(`${base}/wishlist`);
-    await page.getByLabel("Quick add wishlist item").fill(WISH);
-    await page.getByLabel("Price", { exact: true }).fill("300");
-    await page.getByLabel("Price", { exact: true }).press("Enter");
-    await row(WISH).waitFor();
-  });
-
-  await step("skip it: money-not-spent goes up", async () => {
-    await row(WISH).getByRole("button", { name: "Remove from wishlist" }).click();
-    await page.getByRole("button", { name: /\$300 kept by skipping 1 purchase/ }).waitFor();
-    await row(WISH).waitFor({ state: "detached" });
-  });
-
-  await step("undo: money-not-spent goes back down", async () => {
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
-    await row(WISH).waitFor();
-    await page.getByRole("button", { name: /kept by skipping/ }).waitFor({ state: "detached" });
-    await page.reload();
-    await row(WISH).waitFor();
-    await page.setViewportSize({ width: 1440, height: 900 });
-    assert((await money.innerText()).includes("$0"), "navbar total did not return to $0");
-  });
-
-  await step("Account shows the plan card with no “Coming soon”", async () => {
-    await page.goto(`${base}/account`);
-    const card = page.locator("#subscription");
-    await card.getByRole("heading", { name: /Membership & plan/ }).waitFor();
-    assert(!/coming soon/i.test(await card.innerText()), "plan card still says Coming soon");
-  });
-
-  await step("no uncaught page errors", async () => {
-    assert(pageErrors.length === 0, pageErrors.join("; "));
-  });
-} catch (err) {
-  failed = true;
-  console.error(`  FAIL ${current}\n       ${err instanceof Error ? err.message : err}`);
-  console.error(`\nserver log (tail):\n${log.slice(-2000)}`);
-} finally {
-  await browser?.close();
-  if (server.exitCode === null) {
-    const exited = new Promise((r) => server.once("exit", r));
-    server.kill("SIGTERM");
-    await exited;
-  }
-  fs.rmSync(dataDir, { recursive: true, force: true });
-}
-console.log(failed ? "\nSmoke test failed." : "\nSmoke test passed.");
-process.exit(failed ? 1 : 0);
-```
-
-**Done when** `npm run smoke` prints `Smoke test passed.` Prove it can fail: temporarily change `"$42"` to `"$43"`, confirm exit code 1, and revert.
-
----
-
-## Task 2 — GOSMPL-15: category tag backgrounds
-
-**Cause (confirmed in the built CSS):** `chipStyle()` in `lib/format.ts` returns `` `bg-chip-${i}-soft text-chip-${i}` ``. Tailwind never sees a complete class name, so none of the 16 chip classes are generated. Every category, subcategory and year tag loses its colour, on every page.
-
-In `lib/format.ts`, replace the function and its comment:
-
-```ts
-/**
- * The chip palette: eight muted Warm Paper pairs, each a text colour with
- * a matching soft surface. Chips are labels, not signals, so they stay
- * low-saturation and never use a stock Tailwind colour.
- *
- * Written out in full on purpose. Tailwind only generates classes it can
- * find as complete strings, so building these from a number drops them all.
- */
-const CHIP_STYLES = [
-  "bg-chip-1-soft text-chip-1",
-  "bg-chip-2-soft text-chip-2",
-  "bg-chip-3-soft text-chip-3",
-  "bg-chip-4-soft text-chip-4",
-  "bg-chip-5-soft text-chip-5",
-  "bg-chip-6-soft text-chip-6",
-  "bg-chip-7-soft text-chip-7",
-  "bg-chip-8-soft text-chip-8",
-] as const;
-
-export function chipStyle(n: number): string {
-  return CHIP_STYLES[(n - 1) % CHIP_STYLES.length];
-}
-```
-
-`CHIP_STYLES` must be above `CATEGORY_STYLES`, which calls `chipStyle` when the module loads. The year chips under Acquired and Est. EOL regain colour too. That is intended.
-
-**Test** — in `tests/security.test.ts`, which already uses `check`, import `fs` from `node:fs` and `path` from `node:path`, then add:
-
-```ts
-const formatSource = fs.readFileSync(path.join(process.cwd(), "lib", "format.ts"), "utf8");
-for (let i = 1; i <= 8; i++) {
-  check(`chip ${i} is a literal Tailwind class`, formatSource.includes(`"bg-chip-${i}-soft text-chip-${i}"`));
-}
-```
-
-**Done when**, after a build, `grep -c "bg-chip-1-soft" .next/static/css/*.css` is not 0, and tags on `/items` have a coloured background in light and dark mode.
-
----
-
-## Task 3 — GOSMPL-16: Lora everywhere
-
-**Decision from Tom:** bring back **Lora**, the font used before the 16 December redesign, for the whole app: tables, filters, sorts, controls *and* headings. Inter and Fraunces both go.
-
-### 3.1 Build the font file
-
-Lora is under the SIL Open Font License. It must be self-hosted; do not use `next/font/google`.
-
-```bash
-T=$(mktemp -d)
-curl -fsSL -o "$T/Lora.ttf" 'https://raw.githubusercontent.com/google/fonts/main/ofl/lora/Lora%5Bwght%5D.ttf'
-curl -fsSL -o fonts/Lora-OFL.txt 'https://raw.githubusercontent.com/google/fonts/main/ofl/lora/OFL.txt'
-python3 -m fontTools.subset "$T/Lora.ttf" --output-file=fonts/Lora-Variable.woff2 --flavor=woff2 --layout-features='*' --unicodes='U+0020-007E,U+00A0-017F,U+0192,U+02C6,U+02DA,U+02DC,U+2013,U+2014,U+2018-201A,U+201C-201E,U+2020-2022,U+2026,U+2030,U+2032,U+2033,U+2039,U+203A,U+2044,U+20AC,U+2122,U+2212'
-```
-
-The result is about 42 KB. `--layout-features='*'` is required: Lora's default digits have different widths, and the `tnum` feature is what lines up number columns. fontTools is already installed on this machine. If it is missing, use a virtualenv (`pip install fonttools brotli`) outside the repo.
-
-Then `git rm fonts/Inter-Variable.woff2 fonts/Fraunces-latin.woff2 fonts/Fraunces-latin-ext.woff2`.
-
-### 3.2 Wire it up
-
-`app/fonts.ts`, whole file:
-
-```ts
-import localFont from "next/font/local";
-
-/**
- * Self-hosted type: no request ever leaves the server for Google Fonts.
- * Lora carries everything. Headings and UI share it, so --font-display is
- * an alias of --font-sans (see app/globals.css).
- */
-export const lora = localFont({
-  src: "../fonts/Lora-Variable.woff2",
-  variable: "--font-sans",
-  display: "swap",
-  weight: "400 700",
-});
-```
-
-The variable keeps the name `--font-sans` so every `font-sans` class and the share-card canvas keep working.
-
-- `app/layout.tsx`: import `{ lora }`, and set `className={lora.variable}` on `<html>`.
-- `app/globals.css`:
-  - First line inside the light `:root` block: `--font-display: var(--font-sans);`
-  - `body` font-family: `var(--font-sans), ui-serif, Georgia, Cambria, serif`
-  - `.display` font-family: `var(--font-display), ui-serif, Georgia, Cambria, serif`. Remove `font-optical-sizing` and the Fraunces comments; Lora has no optical-size axis.
-  - In `@layer base`, after `body`, add `kbd { font-family: inherit; }`. Without it the browser uses a monospace font for keyboard hints.
-- `tailwind.config.ts`: `sans: ["var(--font-sans)", "ui-serif", "Georgia", "Cambria", "serif"]` and `display: ["var(--font-display)", "ui-serif", "Georgia", "Cambria", "serif"]`.
-- `components/ShareWinModal.tsx`: the canvas fallbacks at the top of the file become `"Lora, Georgia, serif"` for both `sans` and `display`, and the `${sans}, system-ui, sans-serif` template becomes `${sans}, Georgia, serif`.
-- `README.md` line 45 and `docs/LAUNCH_KIT.md` line 28: name Lora instead of Inter and Fraunces.
-- Leave alone: `app/icon.svg`, `public/icon.svg`, `app/og/`, the inline fonts in `lib/email.ts`, and the deliberate `font-mono` in `ImportModal.tsx` and `LandingInteractive.tsx`.
-
-### 3.3 Sort headers and arrows
-
-Lora has no arrow glyphs, so arrows fall back to whatever font the device has. Draw the ones used as interface icons.
-
-1. In `components/icons.tsx`, following `IconArrowLeft`, add:
-
-   ```tsx
-   export function IconArrowRight(props: IconProps) {
-     return (
-       <svg {...base(props)}>
-         <path d="M5 12h14M13 6l6 6-6 6" />
-       </svg>
-     );
-   }
-
-   export function IconArrowUp(props: IconProps) {
-     return (
-       <svg {...base(props)}>
-         <path d="M12 19V5M6 11l6-6 6 6" />
-       </svg>
-     );
-   }
-
-   export function IconArrowDown(props: IconProps) {
-     return (
-       <svg {...base(props)}>
-         <path d="M12 5v14M6 13l6 6 6-6" />
-       </svg>
-     );
-   }
-   ```
-
-2. `components/table/SortableTh.tsx`:
-   - The heading `<button>` ignores the uppercase style of its `<th>`, because browsers reset `text-transform` on buttons. Add `uppercase tracking-[inherit]` to its classes, so sortable headings match "ACTIONS".
-   - Replace the `▲`/`▼` text with `<IconArrowUp width={10} height={10} />` or `<IconArrowDown width={10} height={10} />` inside the same `aria-hidden` span, keeping the opacity classes.
-3. Replace arrow characters used as interface icons, each with `aria-hidden="true"`, inside an `inline-flex items-center gap-1` parent where needed:
-   - `components/TopNavbar.tsx`: `↑` and `↓` in both the desktop and mobile metrics (10px icons)
-   - `app/(app)/page.tsx`: `View all →`
-   - `components/CategoryHierarchyChart.tsx`: both `← All categories` buttons
-   - `components/ItemEditorDrawer.tsx` and the wishlist "View item" notice: `&rarr;`
-   - `components/CommandPalette.tsx`: the `↑` and `↓` keys
-4. Leave `⌘` and `↵` as text. They are key names, and a system fallback is correct. Leave `lib/email.ts` and the landing page copy as they are.
-
-**Done when** computed `font-family` starts with `lora` on table cells, `select`, `input`, `button` and headings, and `git grep -nE "Inter|Fraunces" -- app components lib README.md docs` finds only `icon.svg` and unrelated words such as `Interval`.
-
----
-
-## Task 4 — GOSMPL-14, 18, 19: the Inventory table
-
-These belong together: Lora is wider, and with all three done the table fits exactly at 1440px. At 1280px it scrolls sideways inside its card, as wide tables already do. The *page* must never scroll sideways.
-
-**GOSMPL-14, remove Value from the `/items` table**
-
-- `lib/sort.ts`: delete the `value` entry from `SORT_COLUMNS`. **Keep** `"value"` in `SortKey`, `DEFAULT_DIRECTION` and the comparator. Existing tests use them, and so do old `?sort=value` links.
-- `app/(app)/items/ItemsClient.tsx`: delete the `{/* Value */}` `<td>`, and `formatMoney` from the import if it becomes unused.
-- Keep the value in the edit drawer, on the item page, in the phone card list, and in the Purgatory table. The ticket names only this table.
-
-**GOSMPL-18, remove the duplicate button from the row**
-
-- `app/(app)/items/ItemsMobileList.tsx`: remove the Duplicate button from `ItemQuickActions`, the `onDuplicate` and `duplicateBusy` props from both components, and the `IconCopy` import.
-- `app/(app)/items/ItemsClient.tsx`: remove `handleDuplicate`, `duplicateBusy` and the props that passed them.
-- **Keep** Duplicate in the edit drawer (`onDuplicated` stays wired) and on the item page, along with its API route.
-
-**GOSMPL-19, widen Brand**
-
-- In the `SORT_COLUMNS.map` heading, add a case for `col.key === "brand"`: `"min-w-[150px] px-3 sm:px-4"`.
-- Add `min-w-[150px]` to the Brand `<td>`, and change its `widthClass` from `w-[120px]` to `w-[140px]`.
-
-**Done when**, at 1440×900, the Actions column is fully visible, "Otterbox Commuter" fits on one line, and each row has two actions (flame, delete).
-
----
-
-## Task 5 — GOSMPL-13 and GOSMPL-17
-
-### 5.1 GOSMPL-13: no bar behind the top navbar (`components/TopNavbar.tsx`)
-
-Keep every element, in its current position. Remove only the bar.
-
-- `<header>`: replace `sticky top-0 z-30 border-b border-line bg-shell/90 backdrop-blur` with `relative`.
-- Mobile metrics row: replace `border-t border-line-soft bg-paper/60 px-2 py-1.5` with `px-2 py-1.5`.
-- Leave the metric cards' own borders and backgrounds. They are elements, not the bar.
-
-The header now scrolls with the page. This is deliberate: without a background, a sticky title would sit on top of table text and be unreadable. Do not keep it sticky.
-
-Search for other code that assumes a sticky header (`grep -rn "top-\[\|top-1[0-9]\|scroll-mt" app components`) and adjust only what is visibly wrong.
-
-### 5.2 GOSMPL-17: no labels on the flow chart (`components/CategoryHierarchyChart.tsx`)
-
-Only `CategorySankey` changes. `CategoryBarsMobile` is a labelled bar list and stays as it is.
-
-1. Delete all four `<text>` elements in the SVG: the drilled category label, the drilled subcategory labels, the category labels and the subcategory labels, with their `h >= 11` / `h >= 12` conditions.
-2. Remove variables this leaves unused. `midY` is still needed for category nodes, where it is passed to `handleDrillCategory`.
-3. With no visible label, give each node group an `aria-label` such as `Kitchen: 12 items, $340 (25%)`.
-4. Make the hover text above the chart bigger, and stop it moving the chart:
-   - Outer bar: from `flex flex-wrap items-center justify-between gap-2 text-xs` to `flex flex-col gap-2 text-sm`.
-   - Inspection line: `min-h-[20px]` becomes `min-h-[28px]`. The category and subcategory readouts get `text-[15px]`. The two idle hints go from `text-[11px]` to `text-[13px]`.
-   - Count/value toggle: add `self-start`.
-
-**Done when** the desktop chart has no text inside the SVG, hovering any ribbon or bar shows its name, count, value and share above the chart, and the chart does not move while hovering.
-
----
-
-## Task 6 — GOSMPL-5: split the four table clients
-
-A pure refactor. **No visible change**: inline editing, bulk actions, undo toasts, filters, URL syncing and phone lists all behave as before. Move code; do not rewrite it.
-
-Target: each `*Client.tsx` is state plus page shell, roughly 250–400 lines.
-
-General rules:
-
-- New components are presentational. They receive data and callbacks and never call `fetch`.
-- Move the row JSX unchanged, then replace closures with props.
-- Every new file starts with `"use client";`, except pure helper modules.
-- Name inline-edit state the same way everywhere:
-
-  ```ts
-  export interface CellEditing {
-    isEditing: (itemId: number, field: string) => boolean;
-    start: (itemId: number, field: string) => void;
-    cancel: () => void;
-    save: (itemId: number, patch: Record<string, unknown>) => void;
-  }
-  ```
-
-  Put it in `components/table/useCellEditing.ts`, with a hook `useCellEditing(save): CellEditing` that owns the `editingCell` state. `save` clears the open cell first and then calls the page's own save function, which keeps its error handling.
-
-Every table component takes these shared props, plus those listed:
-
-```ts
-interface SharedTableProps<T, K> {
-  items: T[];                       // the current page only
-  sort: { key: K; direction: "asc" | "desc" };
-  onSort: (key: K) => void;
-  selectedIds: Set<number>;
-  allPageSelected: boolean;
-  onToggleOne: (id: number) => void;
-  onToggleAll: () => void;
-  editing: CellEditing;
-}
-```
-
-| New file | Takes from | Extra props |
-|---|---|---|
-| `items/ItemsTable.tsx` | the desktop `<table>`, `InlineValueCell`, `QUALITY_OPTIONS`, `USAGE_OPTIONS` | `totalCount` (for the caption), `categoryOptions`, `subOptions`, `onOpen`, `onMoveToPurgatory`, `onDelete` |
-| `items/ItemsDialogs.tsx` | the bulk bar and all confirm/category dialogs | selected count, busy flags, open flags, handlers |
-| `purgatory/PurgatoryTable.tsx` | the desktop `<table>`, `COLUMNS` | `busyId`, `categoryChoices`, `subOptions`, `onOpen`, `onRestore`, `onOffload`, `onDelete` |
-| `purgatory/PurgatoryDialogs.tsx` | the bulk bar and dialogs | as above |
-| `offloaded/OffloadedTable.tsx` | the desktop `<table>`, `COLUMNS`, `STATUS_OPTIONS`, `CELL*`, `QUARTER_CHIP` | `saleAmounts`, `busyId`, `optionsForCategory`, `optionsForSubcategory`, `onOpen`, `onRestore`, `onDelete` |
-| `offloaded/OffloadedFilterBar.tsx` | the search and filter header | filter values and setters, `onShare` |
-| `wishlist/WishlistTable.tsx` | the desktop `<table>`, `COLUMNS`, `CELL*`, `CooldownRing`, `clampPriority`, `clampCooldown` | `categoryOptions`, `subOptions`, `onOpen`, `onSkip`, `onConvert` |
-| `wishlist/WishlistToolbar.tsx` | the summary, search and filter header | totals, filter values and setters, `onShowAvoided`, `onToggleAdd` |
-| `wishlist/WishlistDialogs.tsx` | the bulk bar and dialogs | as above |
-| `wishlist/wishlist-list.ts` | the body of the `filteredItems` memo | pure `filterAndSortWishlist(items, filters, sort)` |
-
-All paths are under `app/(app)/`. The wishlist edit modal is **not** extracted here: Task 7 replaces it. `WishlistClient.tsx` therefore reaches its target only after Task 7.
-
-Do the tables one at a time, in this order: Offloaded, Purgatory, Items, Wishlist. Run the checks after each.
-
-Watch for:
-
-- In Purgatory the whole row opens the drawer. Keep `stopPropagation` on the checkbox, age and action cells.
-- In `ItemsClient.tsx`, `ItemEditorDrawer` already closes on Escape. Keep the existing duplicate listener unless you can show that it is redundant.
-
-**Lint warnings, fixed in the same task**
-
-1. `WishlistClient.tsx`, effect missing `initialItems`: `wishlist/page.tsx` always passes `initialItems`. Make the prop required, initialise `items` from it, remove `if (!initialItems) load();`, and start `loading` as `false`. The effect then only reads the URL and `[]` is correct. `load()` stays for use after adding or undoing.
-2. `components/ui.tsx`: delete the unused `ReactNode` import.
-3. `components/UserAvatar.tsx`: keep the `<img>` and put this above it, matching `ItemPhoto`:
-
-   ```tsx
-   // Served by an authenticated route, which the next/image optimizer cannot call.
-   // eslint-disable-next-line @next/next/no-img-element
-   ```
-
-**Done when** `npm run lint` reports 0 warnings, the smoke test passes, and `ItemsClient`, `PurgatoryClient` and `OffloadedClient` are each about 400 lines or fewer.
-
----
-
-## Task 7 — GOSMPL-8: one edit sheet for the wishlist too
-
-### 7.1 Extract the shell
-
-Create `components/EditorSheet.tsx` from the outer markup of `ItemEditorDrawer`: backdrop, `role="dialog"`, slide-over form, header with close button, scrolling body, footer.
-
-```ts
-export interface EditorSheetProps {
-  title: string;
-  /** Small line under the title, e.g. the "View full item page" link. */
-  subtitle?: ReactNode;
-  error: string | null;
-  busy: boolean;
-  /** False while a nested dialog is open, so Escape closes only that one. */
-  closeOnEscape?: boolean;
-  onClose: () => void;
-  onSubmit: (e: React.FormEvent) => void;
-  /** The row of secondary actions above Cancel / Save. */
-  actions: ReactNode;
-  children: ReactNode;
-  /** Rendered outside the form, e.g. a ConfirmDialog. */
-  dialogs?: ReactNode;
-}
-```
-
-It owns backdrop-click close, the Escape listener, `handleFormQuickSave`, the error box, and the Cancel and Save buttons (including "Saving…" and the `⌘↵` hint). Use `useId()` for the title id.
-
-Refactor `ItemEditorDrawer` onto it with no visible change. It keeps its fields, requests and desktop-only name focus.
-
-### 7.2 `app/(app)/wishlist/WishlistEditorSheet.tsx`
-
-```ts
-interface WishlistEditorSheetProps {
-  item: WishlistItem | null;        // open while non-null
-  currencySymbol: string;
-  categoryNames: string[];
-  subOptions: (category: string, current?: string) => string[];
-  onClose: () => void;
-  onSaved: (item: WishlistItem) => void;
-  onSkip: (item: WishlistItem) => void;      // counts as money not spent
-  onRemove: (item: WishlistItem) => void;    // does not count
-  onConvert: (item: WishlistItem) => void;   // opens the existing convert modal
-}
-```
-
-- **Fields**, same as today's modal: name (required), price, category and subcategory (text inputs with datalists), priority (ring, slider, number), cooldown days, store link, notes. Keep the `edit-*` ids and labels.
-- **Move in** all `edit*` state, the submit handler and the focus effect from `WishlistClient`. Reset fields only when `item?.id` changes, as `ItemEditorDrawer` does.
-- **Save** sends the same PATCH body. On success call `onSaved(data.item)` and close. The parent replaces that item in its list instead of reloading everything.
-- **Actions:** "Skip (count as saved)", "Remove without counting" and "Bought". Each closes the sheet, then calls its handler, so the undo toast is not hidden.
-- Keep `WishlistConvertModal`. Buying is a separate action.
-
-### 7.3 Opening it
-
-- **Desktop:** clicking anywhere on a row opens the sheet (`onClick` on `<tr>`, plus `cursor-pointer`). Keep the name as a real `<button>` for keyboard users. Call `stopPropagation` on the checkbox cell, store link, "Edit"/"Add link" buttons, action buttons and any open inline editor. `InlineCell` already stops propagation. Inline editing stays.
-- **Phone:** tapping the text area of a card opens the sheet. The checkbox, store link, Skip and Bought do not. The card's Edit button currently shows a trash icon; change it to `IconPencil`.
-- Delete the old modal and its state from `WishlistClient.tsx`.
-
-**Smoke test:** in `scripts/smoke.mjs`, insert this step directly before "skip it":
-
-```js
-  await step("a wishlist row opens the edit sheet", async () => {
-    await row(WISH).click({ position: { x: 200, y: 8 } });
-    const sheet = page.getByRole("dialog");
-    await sheet.getByRole("button", { name: /Skip/ }).waitFor();
-    await sheet.getByRole("button", { name: /Remove without counting/ }).waitFor();
-    await sheet.getByRole("button", { name: /Bought/ }).waitFor();
-    await page.keyboard.press("Escape");
-    await sheet.waitFor({ state: "detached" });
-  });
-```
-
-If the click lands on a control, change the position, not the behaviour.
-
-**Done when** the sheet opens from a row at 1440px and from a card at 390px, all three actions work with undo where they had it, and `WishlistClient.tsx` is about 400 lines or fewer.
-
----
-
-## Task 8 — GOSMPL-11: paste images into items
-
-Paste real image data, not image URLs. Works in the edit drawer and on the add/edit item form.
-
-### 8.1 `lib/clipboard-image.ts`
-
-Pure, no React:
-
-```ts
-/** The part of DataTransfer we read, so tests can pass a plain object. */
-export interface ClipboardLike {
-  files: ArrayLike<File>;
-  getData: (type: string) => string;
-}
-
-/**
- * The image on the clipboard, or null when this paste should be left alone.
- *
- * Copying from a spreadsheet or a document puts text AND a picture of it on
- * the clipboard. In a text field the person wants the text.
- */
-export function imageFromClipboard(data: ClipboardLike | null, inTextField: boolean): File | null {
-  if (!data) return null;
-  if (inTextField && data.getData("text/plain").trim() !== "") return null;
-  return Array.from(data.files).find((f) => f.type.startsWith("image/")) ?? null;
-}
-```
-
-### 8.2 `components/useImagePaste.ts`
-
-```ts
-export function useImagePaste(enabled: boolean, onImage: (file: File) => void): void
-```
-
-- While `enabled`, listen for `paste` on `window`. Keep `onImage` in a ref so the listener is not re-added on each render.
-- `inTextField` is true when the event target is an `INPUT`, `TEXTAREA` or `isContentEditable` element.
-- When `imageFromClipboard` returns a file, call `preventDefault()` and `onImage(file)`. Otherwise do nothing, so normal pasting is unaffected.
-
-### 8.3 `components/PasteImageButton.tsx`
-
-A `btn-secondary text-xs py-1.5 px-3` button labelled **Paste image**, for phones and for people who do not guess the shortcut. Props: `onImage`, `onError(message)`, `disabled`.
-
-- Render it only after mount, and only if `navigator.clipboard?.read` exists.
-- On click, call `navigator.clipboard.read()`, take the first `image/*` type and build `new File([blob], "pasted-image.png", { type: blob.type })` with the extension that matches the type.
-- No image: `onError("There is no image on the clipboard.")`. Permission refused: `onError("Your browser blocked clipboard access. Press Ctrl+V or ⌘V instead.")`.
-
-### 8.4 Use it
-
-- **`ItemEditorDrawer.tsx`:** `useImagePaste(Boolean(item) && !confirmDelete && !photoBusy, uploadPhoto)`. Hooks must run before the `if (!item) return null` line, and `uploadPhoto` is defined after it, so route the call through a ref or move the function up. Add the button beside "Add photo", and the hint `or paste an image` in `text-[11px] text-muted`.
-- **`ItemForm.tsx`:** extract the file input's `onChange` body into `choosePhoto(file: File)` and use it for the input, the hook and the button. Revoke the previous `blob:` preview URL when it is replaced and on unmount. Change the help text to `JPEG, PNG, WebP, AVIF up to 10MB. You can also paste an image.`
-- Uploading still goes through `compressImage` and `POST /api/items/[id]/photo`. No server change.
-
-**Tests** — `tests/clipboard.test.ts`, registered in `scripts/run-tests.mjs` with `lib/clipboard-image.ts`:
-
-- an image outside a text field is returned
-- an image alone inside a text field is returned
-- text plus an image inside a text field returns null
-- text plus an image outside a text field returns the image
-- text only, a PDF only, and `null` all return null
-
-**Done when** copying a picture from a web page and pressing Ctrl+V in the open drawer uploads it, and pasting text into Notes still pastes text.
-
----
-
-## Task 9 — GOSMPL-12: automatic photos
-
-### 9.0 Decisions already made
-
-- **Source: Openverse**, chosen by Tom. Its photos are openly licensed, so they may be stored with a credit line. Do not scrape search engines, and do not add Google or Bing.
-- **Coverage is patchy.** Many products have no match. No photo is better than a wrong photo, so matching is strict.
-- **A person's own photo is never replaced.** The database enforces this, not just the interface.
-- **It needs credentials.** Without `OPENVERSE_CLIENT_ID` and `OPENVERSE_CLIENT_SECRET` the feature is off and nothing changes. Anonymous access showed a limit of 10 searches a day.
-- **Privacy.** A search sends the item's name and brand to Openverse, and nothing else. Users can turn it off.
-
-| Situation | Result |
+| Header | Value |
 |---|---|
-| Item created with no photo | Search once |
-| Item edited, still no photo | Search, unless this name and brand were already searched |
-| Name or brand edited, current photo is automatic | Search; replace only if something is found |
-| Photo uploaded or pasted by the user | Never searched, never replaced |
-| Automatic photo removed by the user | Not fetched again until the name or brand changes |
-| Search failed or was rate limited | Not remembered; tried again at the next edit |
-| Spreadsheet import, bulk actions | Never searched |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+| `Content-Security-Policy` | below |
 
-### 9.1 Database: migration v4 (`lib/db/migrations.ts`)
-
-Copy the shape of `migrateV3` (BEGIN, COMMIT, ROLLBACK, `PRAGMA user_version = 4`), register it in `MIGRATIONS`, and use the existing `ensureColumn`:
-
-```ts
-/** v4: automatic item photos — where a photo came from, and who to credit. */
-ensureColumn(d, "items", "photo_source", "photo_source TEXT NOT NULL DEFAULT ''");
-ensureColumn(d, "items", "photo_credit", "photo_credit TEXT NOT NULL DEFAULT ''");
-ensureColumn(d, "items", "photo_credit_url", "photo_credit_url TEXT NOT NULL DEFAULT ''");
-ensureColumn(d, "items", "auto_photo_key", "auto_photo_key TEXT NOT NULL DEFAULT ''");
-ensureColumn(d, "users", "auto_photos", "auto_photos INTEGER NOT NULL DEFAULT 1");
+```
+default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none';
+base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
 
-Add the same columns to `lib/schema.sql`. `photo_source` is `'auto'` or `''`. **Every photo that is not `'auto'` counts as the user's own**, so existing photos are protected with no backfill.
+- `'unsafe-inline'` stays for scripts because the theme script and Next's own scripts are inline. A nonce-based policy is out of scope.
+- In development only, add `'unsafe-eval'` to `script-src` and `ws:` to `connect-src`.
+- Send `Strict-Transport-Security: max-age=31536000` only when `x-forwarded-proto` is `https`, using a `has` condition. Self-hosters on plain HTTP must not receive it.
+- `camera=()` does not affect choosing a photo through a file input.
+- Remove the unused `experimental.serverActions` block.
 
-### 9.2 Types and data access
-
-- `Item`: add `photoSource: "auto" | ""`, `photoCredit: string`, `photoCreditUrl: string`. Map them in `toItem`. Fix any object literals the compiler reports.
-- `User`: add `autoPhotos: boolean`. Map and update it exactly like `emailReminders` in `lib/db/users.ts` (`toUser`, `updateUserProfile`) and in `app/api/user/profile/route.ts`.
-
-In `lib/db/items.ts`:
-
-1. **`updateItem`:** when `input.photoPath !== undefined && input.photoPath !== existing.photoPath`, also set `photo_source = '', photo_credit = '', photo_credit_url = ''` for that item. This makes every upload the user's own and clears the credit on removal. Do not clear `auto_photo_key`: it is what stops a removed photo coming back.
-2. **`duplicateItem`:** after `createItem`, copy the four photo columns from the original to the copy with one `UPDATE`, then return `getItem(...)`.
-3. **`setItemPhotoFile(ownerId, id, photoPath)`:** changes only `photo_path`. Use it in `app/api/items/[id]/duplicate/route.ts` in place of `updateItem`, so a copy of an automatic photo keeps its credit.
-4. **`getAutoPhotoKey(ownerId, id): string`** and **`setAutoPhotoKey(ownerId, id, key): void`**.
-5. The guarded write:
-
-```ts
-/**
- * Attach an automatic photo, unless the user added their own or renamed the
- * item while the search was running. Returns null when it was not applied.
- */
-export function saveAutoPhoto(
-  ownerId: number,
-  id: number,
-  searched: { name: string; brand: string },
-  photo: { path: string; credit: string; creditUrl: string; key: string }
-): { item: Item; previousPath: string | null } | null {
-  const result = withTransaction((d) => {
-    const before = getItem(ownerId, id);
-    if (!before || before.name !== searched.name || before.brand !== searched.brand) return null;
-    const res = d
-      .prepare(
-        `UPDATE items
-         SET photo_path = ?, photo_source = 'auto', photo_credit = ?, photo_credit_url = ?,
-             auto_photo_key = ?, updated_at = datetime('now')
-         WHERE id = ? AND owner_id = ? AND (photo_path IS NULL OR photo_source = 'auto')`
-      )
-      .run(photo.path, photo.credit, photo.creditUrl, photo.key, id, ownerId);
-    if (Number(res.changes) === 0) return null;
-    return { item: getItem(ownerId, id)!, previousPath: before.photoPath };
-  });
-  if (result) scheduleAutoBackup();
-  return result;
-}
-```
-
-Export the new functions from `lib/db.ts` if it lists exports by name.
-
-### 9.3 `lib/auto-photo.ts`
-
-Create exactly this file. It is tested code.
-
-```ts
-/**
- * Finds an openly licensed photo for an item on Openverse.
- *
- * No database or storage imports: the route owns those. `fetchImpl` is
- * injected so tests never touch the network. Only fixed paths are ever
- * requested, all on api.openverse.org, so a search result can never steer
- * the server to another address.
- */
-const API = "https://api.openverse.org/v1";
-const USER_AGENT = "smpl/1.0 (+https://gosmpl.app)";
-const TIMEOUT_MS = 8000;
-export const MAX_AUTO_PHOTO_BYTES = 5 * 1024 * 1024;
-
-const PHOTO_EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
-
-type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
-
-export interface AutoPhotoConfig {
-  clientId: string;
-  clientSecret: string;
-}
-
-export interface FoundPhoto {
-  id: string;
-  credit: string;
-  creditUrl: string;
-}
-
-export type FindPhotoResult =
-  | { outcome: "found"; photo: FoundPhoto }
-  /** The search worked and nothing matched. Safe to remember. */
-  | { outcome: "none" }
-  /** Rate limited, offline or rejected. Must be retried another time. */
-  | { outcome: "unavailable"; reason: string };
-
-/** Null unless both credentials are set: the feature is then switched off. */
-export function autoPhotoConfig(
-  env: Record<string, string | undefined> = process.env
-): AutoPhotoConfig | null {
-  const clientId = env.OPENVERSE_CLIENT_ID?.trim();
-  const clientSecret = env.OPENVERSE_CLIENT_SECRET?.trim();
-  return clientId && clientSecret ? { clientId, clientSecret } : null;
-}
-
-const STOP = new Set(["the", "and", "for", "with", "an", "of", "in", "my", "copy"]);
-
-function tokens(text: string): string[] {
-  const words = text.normalize("NFKD").toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  const kept = words
-    .filter((w) => w.length > 1 && !STOP.has(w))
-    .map((w) => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
-  return [...new Set(kept)];
-}
-
-/** Identifies a search. An item is searched again only when this changes. */
-export function photoQueryKey(name: string, brand: string): string {
-  return `${tokens(brand).join(" ")}|${tokens(name).join(" ")}`;
-}
-
-/** At most two searches: the full text, then a shorter one for long names. */
-export function photoQueries(name: string, brand: string): string[] {
-  const b = tokens(brand);
-  const n = tokens(name).filter((t) => !b.includes(t));
-  if (b.length + n.length === 0) return [];
-  const out = [[...b, ...n].join(" ")];
-  if (n.length >= 3) out.push([...b, n[0], n[n.length - 1]].join(" "));
-  return out;
-}
-
-export interface OpenverseImage {
-  id?: unknown;
-  title?: unknown;
-  creator?: unknown;
-  license?: unknown;
-  license_version?: unknown;
-  foreign_landing_url?: unknown;
-  mature?: unknown;
-}
-
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
-/**
- * The best title match, or null. A brand, when given, must appear in the
- * title, along with 60% of the name. No photo beats a wrong photo.
- */
-export function pickPhoto(results: OpenverseImage[], name: string, brand: string): FoundPhoto | null {
-  const b = tokens(brand);
-  const n = tokens(name).filter((t) => !b.includes(t));
-  if (b.length + n.length === 0) return null;
-  let best: OpenverseImage | null = null;
-  let bestScore = 0;
-  for (const r of results) {
-    if (typeof r.id !== "string" || !UUID.test(r.id) || r.mature === true) continue;
-    const t = tokens(typeof r.title === "string" ? r.title : "");
-    if (t.length === 0) continue;
-    const brandHits = b.filter((x) => t.includes(x)).length;
-    const nameHits = n.filter((x) => t.includes(x)).length;
-    if (b.length > 0 && brandHits === 0) continue;
-    if (n.length > 0 && nameHits < Math.ceil(n.length * 0.6)) continue;
-    const hits = brandHits + nameHits;
-    const score = (2 * hits) / (b.length + n.length) + hits / t.length;
-    if (score > bestScore) {
-      bestScore = score;
-      best = r;
-    }
-  }
-  if (!best) return null;
-  const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-  const title = text(best.title, 120) || "Untitled";
-  const creator = text(best.creator, 80) || "unknown creator";
-  const code = text(best.license, 20).toLowerCase();
-  const version = text(best.license_version, 10);
-  const license =
-    code === "cc0" ? "CC0" : code === "pdm" ? "Public domain" : `CC ${code.toUpperCase()} ${version}`.trim();
-  return {
-    id: String(best.id),
-    credit: `“${title}” by ${creator}, ${license}, via Openverse`,
-    creditUrl: text(best.foreign_landing_url, 500),
-  };
-}
-
-let cachedToken: { value: string; clientId: string; expiresAt: number } | null = null;
-let pausedUntil = 0;
-
-/** Test hook: forget the token and any rate-limit pause. */
-export function resetAutoPhotoState(): void {
-  cachedToken = null;
-  pausedUntil = 0;
-}
-
-function noteRateLimit(res: Response): void {
-  const seconds = Number(res.headers.get("retry-after"));
-  const wait = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 86_400) : 3600;
-  pausedUntil = Date.now() + wait * 1000;
-}
-
-async function getToken(cfg: AutoPhotoConfig, fetchImpl: FetchLike): Promise<string | null> {
-  if (cachedToken && cachedToken.clientId === cfg.clientId && cachedToken.expiresAt > Date.now()) {
-    return cachedToken.value;
-  }
-  const res = await fetchImpl(`${API}/auth_tokens/token/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT },
-    body: new URLSearchParams({
-      grant_type: "client_credentials",
-      client_id: cfg.clientId,
-      client_secret: cfg.clientSecret,
-    }).toString(),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (res.status === 429) noteRateLimit(res);
-  if (!res.ok) return null;
-  const data = (await res.json()) as { access_token?: unknown; expires_in?: unknown };
-  if (typeof data.access_token !== "string") return null;
-  const ttl = Number(data.expires_in) || 3600;
-  cachedToken = {
-    value: data.access_token,
-    clientId: cfg.clientId,
-    expiresAt: Date.now() + Math.max(60, ttl - 300) * 1000,
-  };
-  return cachedToken.value;
-}
-
-export async function findPhoto(
-  name: string,
-  brand: string,
-  cfg: AutoPhotoConfig,
-  fetchImpl: FetchLike = fetch
-): Promise<FindPhotoResult> {
-  if (Date.now() < pausedUntil) return { outcome: "unavailable", reason: "rate_limited" };
-  try {
-    const token = await getToken(cfg, fetchImpl);
-    if (!token) return { outcome: "unavailable", reason: "auth_failed" };
-    for (const q of photoQueries(name, brand)) {
-      const params = new URLSearchParams({
-        q,
-        page_size: "10",
-        license_type: "commercial,modification",
-        mature: "false",
-      });
-      const res = await fetchImpl(`${API}/images/?${params}`, {
-        headers: { Authorization: `Bearer ${token}`, "User-Agent": USER_AGENT },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (res.status === 429) {
-        noteRateLimit(res);
-        return { outcome: "unavailable", reason: "rate_limited" };
-      }
-      if (res.status === 401) cachedToken = null;
-      if (!res.ok) return { outcome: "unavailable", reason: `search_${res.status}` };
-      const data = (await res.json()) as { results?: unknown };
-      const results = Array.isArray(data.results) ? (data.results as OpenverseImage[]) : [];
-      const photo = pickPhoto(results, name, brand);
-      if (photo) return { outcome: "found", photo };
-    }
-    return { outcome: "none" };
-  } catch (err) {
-    return { outcome: "unavailable", reason: err instanceof Error ? err.name : "error" };
-  }
-}
-
-/** Download the Openverse-hosted thumbnail. Null when it is not a usable image. */
-export async function downloadPhoto(
-  id: string,
-  fetchImpl: FetchLike = fetch
-): Promise<{ buffer: Buffer; contentType: string; ext: string } | null> {
-  if (!UUID.test(id)) return null;
-  try {
-    const res = await fetchImpl(`${API}/images/${id}/thumb/`, {
-      headers: { "User-Agent": USER_AGENT },
-      redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!res.ok) return null;
-    const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-    const ext = PHOTO_EXT[contentType];
-    if (!ext || Number(res.headers.get("content-length")) > MAX_AUTO_PHOTO_BYTES) return null;
-    const buffer = Buffer.from(await res.arrayBuffer());
-    if (buffer.length === 0 || buffer.length > MAX_AUTO_PHOTO_BYTES) return null;
-    return { buffer, contentType, ext };
-  } catch {
-    return null;
-  }
-}
-```
-
-### 9.4 `app/api/items/[id]/auto-photo/route.ts`
-
-`POST`, no body, `runtime = "nodejs"`, `dynamic = "force-dynamic"`. Start with the same auth, id and ownership checks as the photo route (401, 400, 404). Then, in order:
-
-1. No `autoPhotoConfig()` or `!user.autoPhotos` → `{ status: "disabled" }`
-2. `item.photoPath && item.photoSource !== "auto"` → `{ status: "kept" }`
-3. `key = photoQueryKey(item.name, item.brand)`. If `photoQueries(...)` is empty, or `key === getAutoPhotoKey(...)` → `{ status: "unchanged" }`
-4. `checkRateLimit("autophoto:user:" + user.id, 30, 3600)`, then `checkRateLimit("autophoto:all", limit, 86400)`, where `limit` is `OPENVERSE_DAILY_LIMIT` when it is a positive integer, else `200`. Refused → `{ status: "unavailable" }`
-5. `findPhoto(item.name, item.brand, cfg)`
-   - `unavailable` → log the reason only (never the item name) and return `{ status: "unavailable" }`. Do **not** store the key.
-   - `none` → `setAutoPhotoKey`, return `{ status: "none" }`
-6. `downloadPhoto(photo.id)`. Null → `{ status: "unavailable" }`
-7. `saveFile` as `` `u${user.id}-item-${item.id}-${Date.now()}.${ext}` ``. The `u<id>-` prefix is required by the photo-serving route.
-8. `saveAutoPhoto(...)`. If null, delete the file just saved with `deleteFile` and return `{ status: "kept" }`.
-9. If `previousPath` differs, call `trashPhoto(previousPath, user.id)` (Task 11; originally `safeDeleteItemPhoto`). Return `{ status: "added", item }`.
-
-All of these are HTTP 200. Finding nothing is normal and must never show the user an error.
-
-### 9.5 Calling it
-
-`lib/auto-photo-client.ts`:
-
-```ts
-import type { Item } from "@/lib/db";
-
-/** Ask the server to find a photo. Never throws; null means nothing changed. */
-export async function requestAutoPhoto(itemId: number): Promise<Item | null> {
-  try {
-    const res = await fetch(`/api/items/${itemId}/auto-photo`, { method: "POST" });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { item?: Item };
-    return data.item ?? null;
-  } catch {
-    return null;
-  }
-}
-```
-
-- **`ItemForm.tsx`:** after a successful save with no `photoFile`, wait for `Promise.race([requestAutoPhoto(id), new Promise((r) => setTimeout(r, 6000))])`, then navigate. Skip it when the user just removed the photo in this form. If a chosen photo fails to upload, do not search.
-- **`ItemEditorDrawer.tsx`:** after `onSaved` and `onClose`, call `void requestAutoPhoto(id).then((it) => it && onSaved(it))`. Do not make the user wait. The parents merge by id, so this is safe after closing.
-- **`ItemsClient.tsx`:** after a successful inline save whose patch contains `brand`, do the same and merge the result.
-- **`WishlistClient.tsx`:** after a successful conversion, `void requestAutoPhoto(data.item.id)`.
-
-The server decides whether anything happens; the client never needs to check.
-
-### 9.6 Credit and the setting
-
-- **Item page and edit drawer:** when `item.photoSource === "auto" && item.photoCredit`, show the credit under the photo in `text-[11px] text-muted`. Link it to `sanitizeExternalUrl(item.photoCreditUrl)` with `target="_blank" rel="noopener noreferrer"`, or show plain text when that is empty. This is a licence requirement, not decoration. The drawer must stop showing it as soon as the user replaces or removes the photo.
-- **Account, below the cooldown email checkbox**, built the same way (`ProfileSection.tsx`, `AccountClient.tsx`):
-  - Label: **Find photos for items automatically**
-  - Help: `Sends the item's name and brand to Openverse, a library of openly licensed images. Your own photos are never replaced. smpl. uses Openverse but is not endorsed or certified by it.`
-  - Render it only when the server is configured: pass `autoPhotosAvailable={autoPhotoConfig() !== null}` from `account/page.tsx`. Never pass the credentials themselves.
-- **`.env.example` and the README table:** add `OPENVERSE_CLIENT_ID`, `OPENVERSE_CLIENT_SECRET` and `OPENVERSE_DAILY_LIMIT` (default 200), with a line saying that automatic photos stay off until both credentials are set.
-
-### 9.7 Tests
-
-`tests/auto-photo.test.ts`, exactly as below. Register it and `lib/auto-photo.ts` in `scripts/run-tests.mjs`.
-
-```ts
-/** Photo matching and the Openverse client. No network: fetch is injected. */
-import {
-  autoPhotoConfig,
-  downloadPhoto,
-  findPhoto,
-  photoQueries,
-  photoQueryKey,
-  pickPhoto,
-  resetAutoPhotoState,
-} from "../lib/auto-photo.ts";
-
-let failed = 0;
-function check(label: string, cond: boolean, detail: unknown = ""): void {
-  if (!cond) failed++;
-  console.log(`  ${cond ? "ok  " : "FAIL"} ${label}${!cond && detail !== "" ? ` — ${String(detail)}` : ""}`);
-}
-
-const ID = "c50fd9db-493e-4cd3-8a13-6139550ef788";
-const img = (title: string, extra: Record<string, unknown> = {}) => ({
-  id: ID, title, creator: "Ann", license: "by", license_version: "2.0",
-  foreign_landing_url: "https://www.flickr.com/photos/1", mature: false, ...extra,
-});
-const cfg = { clientId: "id", clientSecret: "secret" };
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
-
-async function main() {
-  check("off without credentials", autoPhotoConfig({}) === null);
-  check("off with half the credentials", autoPhotoConfig({ OPENVERSE_CLIENT_ID: "x" }) === null);
-  check("key ignores case and spacing", photoQueryKey(" Phone  Case", "OtterBox") === photoQueryKey("phone case", "otterbox"));
-  check("key changes with the name", photoQueryKey("Lamp", "") !== photoQueryKey("Desk", ""));
-  check("long names get a second, shorter search",
-    photoQueries("Commuter phone case", "Otterbox").join("/") === "otterbox commuter phone case/otterbox commuter case");
-  check("nothing to search for", photoQueries("!", "").length === 0);
-
-  const case_ = pickPhoto([img("Samsung Galaxy Otterbox case"), img("OtterBox Commuter Case for HTC")], "Commuter phone case", "Otterbox");
-  check("brand and name match", case_?.credit === "“OtterBox Commuter Case for HTC” by Ann, CC BY 2.0, via Openverse", case_?.credit);
-  check("brand must appear", pickPhoto([img("Commuter phone case")], "Commuter phone case", "Otterbox") === null);
-  check("closest title wins", pickPhoto([img("Om Yoga Mat Bag"), img("Yoga mats")], "Yoga mat", "")?.credit.startsWith("“Yoga mats”") === true);
-  check("unrelated titles are refused", pickPhoto([img("Bacon shadows")], "Tent", "") === null);
-  check("mature results are refused", pickPhoto([img("Tent", { mature: true })], "Tent", "") === null);
-  check("a malformed id is refused", pickPhoto([img("Tent", { id: "../../x" })], "Tent", "") === null);
-
-  resetAutoPhotoState();
-  const urls: string[] = [];
-  const api = async (url: string) => {
-    urls.push(url);
-    if (url.includes("auth_tokens")) return json({ access_token: "t", expires_in: 36000 });
-    return json({ results: url.includes("phone") ? [] : [img("OtterBox Commuter Case")] });
-  };
-  const found = await findPhoto("Commuter phone case", "Otterbox", cfg, api);
-  check("falls back to the shorter search", found.outcome === "found" && urls.length === 3, urls.length);
-  await findPhoto("Tent", "", cfg, api);
-  check("the token is reused", urls.filter((u) => u.includes("auth_tokens")).length === 1);
-
-  resetAutoPhotoState();
-  let calls = 0;
-  const limited = async (url: string) => {
-    calls++;
-    return url.includes("auth_tokens")
-      ? json({ access_token: "t", expires_in: 36000 })
-      : json({}, 429, { "Retry-After": "60" });
-  };
-  const first = await findPhoto("Tent", "", cfg, limited);
-  const before = calls;
-  const second = await findPhoto("Tent", "", cfg, limited);
-  check("429 is unavailable, not none", first.outcome === "unavailable" && second.outcome === "unavailable");
-  check("429 pauses further calls", calls === before);
-  resetAutoPhotoState();
-  const offline = await findPhoto("Tent", "", cfg, async () => { throw new TypeError("offline"); });
-  check("offline is unavailable", offline.outcome === "unavailable");
-
-  const bytes = (type: string) => async () => new Response(new Uint8Array([1, 2]), { headers: { "Content-Type": type } });
-  check("jpeg is accepted", (await downloadPhoto(ID, bytes("image/jpeg")))?.ext === "jpg");
-  check("html is refused", (await downloadPhoto(ID, bytes("text/html"))) === null);
-  check("bad id is never fetched", (await downloadPhoto("../x", bytes("image/jpeg"))) === null);
-
-  console.log(failed ? `\n${failed} failed` : "\nAll auto-photo checks passed");
-  process.exit(failed ? 1 : 0);
-}
-void main();
-```
-
-In `tests/lifecycle.test.ts`, add database checks:
-
-- `saveAutoPhoto` works on an item with no photo and sets source and credit
-- after `updateItem(..., { photoPath: "mine.jpg" })` the source is `''`, the credit is empty, and `saveAutoPhoto` returns null and leaves `mine.jpg` in place
-- `saveAutoPhoto` replaces a photo whose source is `auto` and reports the previous path
-- it returns null when the item was renamed during the search, and for another user's item
-- after `updateItem(..., { photoPath: null })`, `getAutoPhotoKey` still holds the old key
-- a duplicate of an item with an automatic photo keeps its source and credit
-- `getSchemaVersion(getDb())` is 5 (Task 11; originally 4)
-
-**Tests must never call Openverse.** The smoke test already blanks the credentials.
-
-**Done when** all tests pass, and with no credentials set, adding and editing items behaves exactly as before.
+**Tests:** in the smoke test, assert the headers on `/welcome` and on an API response, and fail on any console message containing "Content Security Policy". By hand, check photo preview, paste, CSV template download, theme switching, and the Google and Stripe redirects as far as possible without real credentials.
 
 ---
 
-## Task 10 — GOSMPL-10: cooldown reminders on the hosted app
+# Phase D — Dates
 
-> **Superseded.** Commit `6e8a84b` removed cooldown emails. Do not rebuild them or follow the setup steps below.
+## Task 11 — Use each person's timezone
 
-### 10.1 Code: the scheduled call cannot currently reach the server
+**Problem:** the server uses its own timezone (UTC in production), and wishlist ages slice the date out of a UTC timestamp. Cooldowns, Purgatory days and "today" can be off by one.
 
-Setting the secrets would not have been enough. The production image runs Next's standalone `server.js`, which listens on the address in `$HOSTNAME`. Docker sets that to the container's own name, so the server does not listen on `127.0.0.1`, where `lib/reminder-cron.ts` sends its daily request. Reproduced locally: bound to the machine's address, the call failed to connect; bound to `0.0.0.0`, it returned `{"due":0,"sent":0,"skipped":0,"errors":[]}`.
+### 11.1 Data
 
-1. `Dockerfile`, runner stage, after `ENV PORT=3000`:
+`migrateV8`: add `users.timezone TEXT NOT NULL DEFAULT ''`. Empty means unknown and behaves as UTC. Add `timezone` to `User`, and accept it in `PATCH /api/user/profile` only when `Intl.DateTimeFormat` accepts it (otherwise 400).
 
-   ```dockerfile
-   # The standalone server binds to $HOSTNAME, which Docker sets to the container
-   # id. Bind every interface so the in-process reminder call to 127.0.0.1 works.
-   ENV HOSTNAME=0.0.0.0
-   ```
+Add a client component `TimezoneSync`, next to `CurrencySync` in the app layout. When the browser's timezone differs from the saved one, it saves it once and calls `router.refresh()`. There is no setting: the app follows the browser.
 
-2. `lib/reminder-cron.ts`: an HTTP error is currently ignored, because `fetch` only rejects on network failure. In `tick`, log the outcome:
-   - Status not OK: `console.warn("[reminders] daily cooldown call returned " + status)`
-   - OK: log only the counts, `[reminders] due=… sent=… skipped=… errors=…`. **Never log the `errors` text or the secret**, since provider errors can contain email addresses.
-   - Widen `FetchLike` to return `Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>`. A body that is not JSON must not throw.
-   - Extract this as an exported `runReminderCall(url, secret, fetchImpl, log)` and test it in `tests/account.test.ts`: a 200, a 500, a rejected fetch and a non-JSON body. None may throw, and no log line may contain the secret.
+### 11.2 Helpers in `lib/dates.ts`
 
-"A user who turned reminders off is skipped" is already covered by `tests/account.test.ts` ("cron list skips the account that turned email off"). Keep that test.
+Add these. Each takes an explicit `tz` and an optional `now`:
 
-### 10.2 Production setup: for Tom, not the implementing agent
+- `todayIn(tz, now?)` → `YYYY-MM-DD`, from `Intl.DateTimeFormat(...).formatToParts`.
+- `instantToDateIn(value, tz)` → the calendar date of a UTC timestamp. SQLite's `YYYY-MM-DD HH:MM:SS` has no zone marker, so parse it explicitly as UTC. A value that is only a date is returned unchanged.
+- `daysSinceDateIn(dateOnly, tz, now?)` → whole calendar days, computed with `Date.UTC` on the date parts, so DST cannot affect it.
+- `currentQuarterIn(tz, now?)`.
 
-**Implementing agent: do not do this section.** Do not run `railway`, create accounts, set variables or send email. List it as outstanding in your report.
+An empty or invalid `tz` falls back to `"UTC"`. Do not keep a module-level "current timezone": on the server it would leak between users.
 
-1. Deploy the code above first.
-2. In Resend, verify the domain `gosmpl.app`, then create an API key. Until the domain is verified, mail from `reminders@gosmpl.app` is rejected.
-3. In Railway → production service → Variables, add `CRON_SECRET` (generate with `openssl rand -hex 32`) and `RESEND_API_KEY`. Do not paste either into Plane.
-4. Before the first call, know that it is live: it emails **every** user whose cooldown has already ended, up to 200 items per call.
-5. Test it, typing the secret so that it is not saved in shell history:
+### 11.3 Use them
 
-   ```bash
-   read -rs CRON_SECRET && curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" https://gosmpl.app/api/reminders/cooldown; unset CRON_SECRET
-   ```
+- **Database layer:** add `todayFor(ownerId)` in `lib/db/users.ts`. Use it in `items.ts` (`createItem`, `updateItem`, `moveItemToPurgatory`, `offloadItem`) and `wishlist.ts` (`convertWishlistItemToInventory`).
+- **API routes:** `items/bulk`, `items/import`, `items/[id]/dispose`, `items/[id]/offload` and `export` use `user.timezone`.
+- **Stats:** `computeStats` gets a `tz` parameter. It must also use its `now` argument for idle days, which it ignores today.
+- **`lib/sort.ts` and `lib/domain.ts`:** pass `tz` through. `wishlistDaysWaiting(item, tz, now?)` uses `instantToDateIn(createdAt)`. Delete the unused `isWishlistReady`.
+- **Client components:** add a `TimezoneProvider` and `useTimezone()` hook, filled from the saved timezone in the app layout. This keeps server and browser output identical and avoids hydration errors. Convert `ItemForm`, `ItemActions`, `ItemsFilterBar`, `OffloadModal`, the Purgatory files and the wishlist files. All wishlist ages go through `wishlistDaysWaiting`.
 
-   Expect `{"due":N,"sent":N,"skipped":0,"errors":[]}`. `skipped` above 0 means no mail provider is configured. `401` means the secret does not match.
-6. To check the opt-out live: turn reminders off on a test account with a finished cooldown, repeat the call, and confirm that no email arrives.
-7. After the next 08:15 UTC, look for the `[reminders]` line in the Railway logs.
+Afterwards, `grep -rnE "\btoday\(|daysSinceDate\(|currentQuarter\(" app components lib` may only find the definitions in `lib/dates.ts`. Delete any old helper that no longer has a caller, and port its tests.
 
-For Task 9 in production, also register an application at `https://api.openverse.org/v1/auth_tokens/register/` (name, description, email), **confirm the email**, and add `OPENVERSE_CLIENT_ID` and `OPENVERSE_CLIENT_SECRET`. An unconfirmed application gets the anonymous limits.
+**Tests:** run the date suite under `TZ=UTC` and `TZ=America/Los_Angeles` with the same expectations. Cover: 23:30 in Los Angeles when it is already tomorrow in UTC; Auckland, ahead of UTC; a cooldown across a DST change; an invalid timezone.
 
 ---
 
-## Final verification for Tasks 1–10
+# Phase E — Wishlist and data features
 
-```bash
-npx tsc --noEmit
-npm run lint          # 0 warnings
-npm test
-node scripts/contrast-check-css.mjs app/globals.css templates/contrast-pairs.json
-node scripts/token-coverage.mjs
-npm run smoke         # includes the production build
+## Task 12 — Separate Skip and Remove in the wishlist bulk bar
+
+**Problem:** the bulk "Delete" button adds to money not spent.
+
+1. `POST /api/wishlist/bulk`: replace `delete` with `skip` (counts) and `remove` (does not count). Track `wishlist_skip` only for `skip`. Return `removed: [{ item, avoidedId }]`. An old `delete` request gets 400.
+2. `WishlistDialogs`: two buttons. "Skip" says "Counts as money not spent." "Remove" says "For typos and duplicates. Not counted."
+3. Both show an undo toast. Undo calls `/api/wishlist/restore` for each entry in `removed`, then reloads the list.
+4. In `WishlistTable`, the row action already skips, so change its label from "Remove from wishlist" to "Skip". Update the smoke test to match.
+
+**Tests:** skip two and remove one: the total rises only for the two. Undo returns it to zero and keeps the original `createdAt`.
+
+## Task 13 — Keep decision history
+
+**Problem:** skipping saves only the name and price, and buying leaves no wishlist record.
+
+### 13.1 Table (`migrateV9`)
+
+```sql
+CREATE TABLE IF NOT EXISTS wishlist_decisions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  outcome       TEXT    NOT NULL,            -- 'skipped' | 'bought'
+  name          TEXT    NOT NULL,
+  category      TEXT    NOT NULL DEFAULT '', -- '' = unknown (older rows)
+  subcategory   TEXT    NOT NULL DEFAULT '',
+  price         REAL,                        -- listed price
+  paid_price    REAL,                        -- bought only
+  cooldown_days INTEGER,                     -- NULL = unknown
+  days_waited   INTEGER,                     -- NULL = unknown
+  item_id       INTEGER REFERENCES items(id) ON DELETE SET NULL,
+  decided_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_wishlist_decisions_owner ON wishlist_decisions(owner_id, outcome);
+CREATE INDEX IF NOT EXISTS idx_wishlist_decisions_item ON wishlist_decisions(item_id);
 ```
 
-Then look at `/`, `/items`, `/purgatory`, `/offloaded`, `/wishlist` and `/account` at 1440×900 and 390×844, in light and dark mode. Use a throwaway `SMPL_DATA_DIR`, never `data/`. Confirm that no page scrolls sideways and the console has no errors.
+If `wishlist_avoided` exists, copy its rows as `skipped`, keeping `id`, `owner_id`, `name`, `price` and `created_at` (as `decided_at`). Check that the counts match, then drop it, all in one transaction. Remove it from `schema.sql`.
 
-Also confirm:
+### 13.2 Writes and reads
 
-- `git status` shows nothing under `data/`, and no `.env*` file except `.env.example`
-- `` git grep -nE '(bg|text|border)-[a-z-]*\$\{' -- app components lib `` finds no class names built from pieces
+- `removeWishlistItem` with `avoided: true` writes a full `skipped` row. `days_waited` comes from `wishlistDaysWaiting`.
+- `convertWishlistItemToInventory` writes a `bought` row with `item_id` and `paid_price`, in its existing transaction. This also covers the bulk action.
+- `recordAvoidedWishlistItem` (guest items) writes `skipped` with unknown details.
+- Keep the names and response shapes of `getAvoidedTotals`, `listAvoidedWishlistItems` and `/api/wishlist/avoided`. They now filter on `outcome = 'skipped'`.
+- Deleting an avoided entry must also filter on `skipped`.
+- Account deletion removes the user's decisions.
 
-### Report back
+### 13.3 Show it
 
-For each ticket: done, partly done or blocked, with the commit. List every deviation from this spec, anything you could not verify, and Tom's outstanding steps from 10.2. Do not mark tickets as done in Plane.
+Add a pure function `decisionInsights(rows)` in `lib/decisions.ts`, and return its result as `insights` from `GET /api/wishlist/avoided`:
+
+- **Overall:** number decided, skip rate, and purchases made before the cooldown ended out of those where the wait is known.
+- **By category:** decided count and skip rate, only for known categories with **at least 5** decisions, most decisions first, at most 5.
+
+In `WishlistAvoidedModal`, show a "Your pattern" block above the list, for example "You skip 70% of electronics (7 of 10)" and "Bought before the wait ended: 2 of 6". Hide the block when fewer than 5 decisions exist overall.
+
+Add `decisions` to the JSON export. Keep `wishlistAvoided` and `avoidedTotals` there for compatibility.
+
+**Tests:** the migration keeps rows, IDs and totals; it works on a fresh database and on one starting at version 0. Skip and buy write the right rows. Undoing a skip removes its row. Insights hide categories below 5 and unknown ones. Deleting a bought item keeps the decision with a null `item_id`.
+
+## Task 14 — Restore from a JSON export
+
+**Problem:** everyone can download JSON, but nothing can read it back.
+
+### 14.1 Export format
+
+Add `format: "smpl-export"` and `version: 2` to `buildJson`. Restore must also accept older files, which have neither: recognise them by `exportedAt` plus an `items` array.
+
+### 14.2 Endpoint: `POST /api/import/backup`
+
+Put validation in `lib/restore.ts` (pure) and writing in `lib/db/restore.ts`. It **adds to** the account and never deletes or changes existing rows.
+
+- **Limits:** 10 MB body, checked against the bytes actually read. At most 10,000 rows per list. Over either limit: 413 or 400, and nothing is written.
+- **Validate** with the existing parsers. Extract the shared row parser from `parseImportItemsPayload` instead of copying it. Unlike CSV import, keep `purgatoryDate`, `lastUsedAt` and `createdAt`. Rows without a name are skipped and counted.
+- **Ignore** file-supplied IDs, owner IDs, user details and photo paths. Use old item IDs only to connect disposals and decisions to their new items. Skip disposals whose item is missing.
+- **Timestamps:** accept `createdAt` and `decidedAt` only as valid `YYYY-MM-DD HH:MM:SS` that are not in the future. Otherwise use now.
+- **Store links** go through `sanitizeExternalUrl`.
+- **Categories** are restored even above the Free limit, because a downgrade never deletes data.
+- **Decisions:** use `decisions` when present, otherwise `wishlistAvoided`.
+- **Running it twice must add nothing.** Match on name + `createdAt` for items and wishlist, and outcome + name + `decidedAt` for decisions. Compare **counts**, not just existence: four identical chairs imported in the same second are four real rows. For each key, add only as many rows as the file has beyond what the account already holds. Do not add disposals to an item that was skipped as already present.
+- One transaction: everything or nothing.
+- Return counts of rows added and skipped for each type.
+
+### 14.3 UI
+
+In "Your data" on the account page, add "Restore from JSON" beside the download button. After choosing a file, show what it contains and "This adds to your account. Nothing is replaced. Photos are not included." Then a Restore button, and the counts afterwards.
+
+If someone picks a `.json` file in the CSV import window, point them to this button.
+
+**Tests:** export, restore into an empty account, and compare every field except IDs and photos. Restore twice: the second adds nothing. Four identical rows survive. A hostile file with another owner's ID, a photo path and a `javascript:` link is made harmless. A failure midway leaves nothing behind. An old-format file works.
+
+## Task 15 — Undo for deleted items
+
+**Problem:** photos are kept for 30 days after deletion, but the items are gone at once.
+
+### 15.1 Data (`migrateV10`)
+
+```sql
+CREATE TABLE IF NOT EXISTS deleted_items (
+  item_id    INTEGER PRIMARY KEY,
+  owner_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name       TEXT    NOT NULL,
+  payload    TEXT    NOT NULL,  -- JSON: { item, disposals, decisionIds }
+  deleted_at INTEGER NOT NULL   -- Unix milliseconds
+);
+CREATE INDEX IF NOT EXISTS idx_deleted_items_owner ON deleted_items(owner_id, deleted_at);
+```
+
+A separate table means no existing query has to learn to skip deleted rows.
+
+### 15.2 Behaviour
+
+- `deleteItem` saves the raw item row, its disposals and linked decision IDs, then deletes, in one transaction. The bulk route must call the same function rather than its own SQL. Photos still go through `trashPhoto`.
+- `restoreDeletedItems(ownerId, ids)`: in one transaction, re-insert each item with its **original ID** (`AUTOINCREMENT` never reuses IDs), its disposals and decision links, then remove the saved row and any `photo_trash` row for its photo. Take column names from `PRAGMA table_info(items)`, never from the payload, so a payload saved before a schema change still restores.
+- `listDeletedItems(ownerId)`: ID, name and deletion date, newest first.
+- `purgeDeletedItems(now)`: removes rows older than `PHOTO_TRASH_DAYS`. Call it at the end of `deleteItem`, and from daily maintenance (Task 18). Restoring an expired row returns 404.
+- Account deletion removes `deleted_items` rows and collects the photo paths in them.
+- Endpoints: `GET /api/items/deleted`, and `POST /api/items/deleted` with `{ itemIds }` to restore. `DELETE /api/items/[id]` keeps its current response.
+
+### 15.3 UI
+
+- After deleting, show an undo toast for 10 seconds. The delete sites are `ItemForm`, `ItemActions`, `ItemsClient`, `PurgatoryClient`, `OffloadedClient` and `ItemEditorDrawer`, plus the bulk actions in the three list clients. Share one helper instead of nine copies.
+- After undo, the item must reappear without a manual reload, including when the user has moved to another page.
+- Keep the confirmation dialogs, but replace "permanently" and "cannot be undone" with "You can restore it from Account for 30 days."
+- In "Your data", add "Recently deleted": a list with a Restore button for each item. Hide it when empty.
+
+**Tests:** delete and restore a sold item with a disposal and photo: same ID, all fields equal, the photo still loads, and stats match. Bulk works the same way. Another user cannot list or restore it. Expired rows are purged. A photo shared with a duplicate survives. Add a smoke step for delete and undo.
+
+---
+
+# Phase F — Photo backups
+
+## Task 16 — A second copy of photos, and a tested restore
+
+**Problem:** photos exist only in the main bucket. Database snapshots are in that same bucket.
+
+### 16.1 Configuration
+
+`BACKUP_S3_BUCKET` turns the feature on. `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` are optional and fall back to the main storage values. If the endpoint and bucket are the same as the main ones, log an error and leave the feature off. Document these in the README and `.env.example`, and recommend a different provider or account.
+
+### 16.2 Behaviour (`lib/storage.ts`)
+
+`PHOTO_KEY` decides what counts as a photo.
+
+- **`saveFile`:** after a photo is saved to the main bucket, copy it to the backup without delaying the response. A failure is logged and never fails the upload.
+- **`syncPhotoBackup()`:** list photos in both buckets and copy those missing from the backup, one at a time. Copy only keys that are still referenced or in `photo_trash`, checked just before each write, so it cannot bring back a deleted photo. Return `{ copied, missing, errors }`.
+- **`deleteFile`:** for photos, delete from both buckets. Return `false` if either fails, so the existing retry covers it. This keeps account deletion immediate everywhere.
+- **`getFile`:** for photos only, if the main bucket fails or has no such object, try the backup. **Never do this for `backups/` keys**: the startup restore depends on a clear error.
+- **Database:** once per UTC day, `runBackup` also uploads the snapshot to the backup bucket as `backups/smpl-daily-YYYY-MM-DD.sqlite`, and deletes daily copies older than 30 days. A failure is recorded in the backup status, but does not fail the main backup.
+- Run `syncPhotoBackup` daily from maintenance (Task 18), and from `POST /api/backup`. Do not let two runs overlap.
+- Show the last sync result in `getBackupStatus()`.
+
+### 16.3 Restore tools
+
+- `scripts/restore-drill.mjs [--from=main|backup]` checks that a restore would work and **changes nothing**. It downloads the newest snapshot into a temporary directory, runs `PRAGMA integrity_check` and `foreign_key_check`, prints row counts and the snapshot's age, and lists every referenced photo or avatar missing from that bucket. It deletes the temporary files and exits non-zero on any problem. It must never open the live database.
+- `scripts/restore-photos.mjs` copies photos missing from the main bucket back from the backup. It prints a plan by default and only writes with `--apply`.
+- Copy both scripts into the Docker image, and add a short "Restoring" section to the README covering lost database, lost photos and lost main bucket.
+
+**Tests** (extend `tests/storage-r2.test.ts` with a second fake client): upload reaches both; a backup failure does not fail an upload; sync copies only what is missing and does not revive a deleted photo; delete removes both and retries after a failure; reads fall back for photos but not for `backups/`; identical buckets disable the feature. Test the drill's checks against a good snapshot, a corrupt one, and one with a missing photo.
+
+---
+
+# Phase G — Next.js 16
+
+## Task 17 — Upgrade
+
+This also clears the PostCSS advisory: Next 16.5.3 ships PostCSS 8.5.23. Read the [official guide](https://nextjs.org/docs/app/guides/upgrading/version-16) first.
+
+1. Upgrade `next`, `react`, `react-dom`, `@types/react`, `@types/react-dom`, `eslint-config-next` and `@next/eslint-plugin-next`. Use the newest stable 16.x.
+2. Rename `middleware.ts` to `proxy.ts` and its function to `proxy`. It then runs on Node instead of Edge; it uses nothing Edge-specific. `tests/permissions.test.ts` reads `middleware.ts` by name, so update it.
+3. `eslint-config-next` 16 is a flat config. Import `eslint-config-next/core-web-vitals` and `/typescript` directly, and remove `FlatCompat` and `@eslint/eslintrc`. Keep the existing rules and ignores.
+4. The new React Hooks rules report errors in existing code. Fix real bugs. Set `react-hooks/set-state-in-effect` and any other noisy new rule to `warn`, with a comment. Do not rewrite working components in this task.
+5. Turbopack is now the default for builds. If the build or standalone output fails because of it, use `next build --webpack` and explain why in the report.
+6. Accept the changes Next makes to `tsconfig.json`. Check that `.next/dev` is ignored.
+7. Do not turn on `cacheComponents` or the React Compiler.
+8. Update the version in the README.
+
+**Done when:** all checks pass, `npm audit --omit=dev` no longer reports PostCSS, and the Docker image starts with an empty temporary data directory, serves `/welcome`, returns 401 for a signed-out `/api/items`, and sends the Task 10 headers.
+
+---
+
+# Phase H — Cleanup
+
+## Task 18
+
+### 18.1 Daily maintenance
+
+Add `lib/maintenance.ts` with `runMaintenance()`. Each step catches and logs its own error:
+
+- `purgeExpiredSessions()`, which today only a test calls.
+- Delete `password_resets` that expired more than a day ago.
+- Delete `analytics_events` older than 180 days (`ANALYTICS_RETENTION_DAYS`).
+- `purgeDeletedItems()` and `purgeExpiredPhotos()`.
+- `syncPhotoBackup()` when configured.
+
+Start it from `instrumentation.ts` **after** the database restore has finished, because opening the database creates it. Run once shortly after startup, then every 24 hours with an unref'd timer. It must not run during `next build`, and must not start twice.
+
+The 7-day retention figure in `getAnalyticsSummary` now covers only the last 180 days. Say so in its comment.
+
+**Tests:** old rows go and recent rows stay, for each table. One failing step does not stop the others.
+
+### 18.2 Dead code
+
+Check each name again with `grep` before removing it. Remove it only if nothing outside its own definition and tests uses it, and remove those tests too.
+
+- **Icons:** `IconBell`, `IconCamera`, `IconClock`, `IconDatabase`, `IconLeaf`, `IconLock`, `IconRobot`, `IconShoppingCart`, `IconChevronRight`.
+- **Helpers:** `daysBefore`, `relativeDays`, `getCachedCurrentUser`, `getPublicUrl`.
+- **Stats nothing displays:** `averageOwnedValue`, `ownedWithoutValue`, `itemsWithoutPrice`, `disposalsWithoutAmount`, `soldWithoutAmount`, `byCategory`, `earningsByMonth`, `disposalBreakdown`, `topCategories`, `possessionsOverTime`, `currentQuarterNet`, `currentQuarterAcquired`, `currentQuarterOffloaded`, `lifetimeDonationValue`, `itemsDisposed`. **Keep** `totalSpent`, `neverUsed`, `idleOver90Days`, `lifetimeSalesEarnings`, `ownedItems` and `totalValueOwned`: the iPhone app reads them. If a removed field's test protects the null-versus-zero money rule, move that assertion to a field that stays.
+- **Wishlist:** `savedCount` and `initialSavedCount` in `WishlistClient`, if the count they feed can come from `items`.
+- **Stale comment:** the "in-process reminder call" note in the `Dockerfile`. Keep `HOSTNAME=0.0.0.0`; the container needs it to accept connections.
+
+### 18.3 Documents
+
+1. Create `docs/archive/`. Move `specs.md` there with `git mv`. Save the previous version of this file with `git show e299323:spec.md > docs/archive/spec-tasks-1-11.md`.
+2. Add `CLAUDE.md`, under 60 lines, containing only what the code does not make obvious:
+   - the commands to run before finishing;
+   - Rules 1–11 above, shortened;
+   - that pushing `master` deploys production;
+   - where things live: `lib/db`, migrations, storage and backups, billing;
+   - a pointer to `spec.md` for current work and `docs/archive/` for finished work.
+3. Add `ios`, `docs`, `tests` and `.github` to `.dockerignore`, after confirming the image does not need them.
+
+### 18.4 Pause the iPhone app
+
+Add a note at the top of `ios/README.md`: development is paused until the web app has regular users; the code is kept, and the web API still supports it (list the endpoints from Rule 11). Change no Swift code.
+
+---
+
+# Owner steps (Tom only)
+
+The implementing agent must not do these. Repeat the ones still open in the final report.
+
+**Before merging Phase B**
+1. In Stripe, look at the trial price and anyone subscribed to it. If it is $0 and recurring, those people have Pro for free indefinitely. The code will not move them, so decide what to do.
+2. Check for customers with more than one live subscription, and refund if needed.
+3. In the Stripe customer portal settings, allow switching between the monthly and yearly prices, and allow cancellation. Without this, plan switching falls back to the plain portal page.
+4. Make sure the webhook sends `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`.
+5. Consider turning on Stripe's trial-ending reminder email.
+
+**Before launch**
+
+6. Fill in `lib/legal.ts`, then review the privacy and terms pages. Confirm the name in `LICENSE`.
+7. After the CI workflow is on `master` and green, run `railway config plan`, read it, and then `railway config apply`. The volume must not appear as removed.
+8. Create the backup bucket, ideally with another provider, and set the `BACKUP_S3_*` variables.
+9. Run `node scripts/restore-drill.mjs` inside the production container for both `main` and `backup`.
+
+**Deploying**
+
+10. Merge one phase at a time. Take a backup first for B, C, D and E, which change the database. Task 13 drops `wishlist_avoided` after copying it, so rolling back past Phase E means restoring that backup.
+
+---
+
+# Final report
+
+For each task: done, partly done or skipped, with the reason. Include the output summary of each check, any check that could not run, decisions this spec did not cover, empty values in `lib/legal.ts`, and the open owner steps.
