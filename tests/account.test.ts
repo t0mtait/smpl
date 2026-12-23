@@ -211,6 +211,22 @@ const future = new Date(Date.now() + 86400000).toISOString();
   );
 }
 
+/* -------------------------------------------- signing out other devices */
+
+{
+  const me = db.createUser("devices@example.com", "Devices", hashPassword("device-password"));
+  const them = db.createUser("bystander@example.com", "Them", hashPassword("their-password"));
+  db.createSession(me.id, "this-device", future);
+  db.createSession(me.id, "other-device", future);
+  db.createSession(them.id, "their-device", future);
+  db.deleteOtherSessions(me.id, "this-device");
+  eq("the current session still resolves", db.findSessionUser("this-device")?.id, me.id);
+  eq("the other one does not", db.findSessionUser("other-device"), null);
+  eq("another user is untouched", db.findSessionUser("their-device")?.id, them.id);
+  db.deleteOtherSessions(me.id, null);
+  eq("with nothing to keep, all go", db.findSessionUser("this-device"), null);
+}
+
 /* ---------------------------------------------------------- export rules */
 
 {

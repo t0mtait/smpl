@@ -108,13 +108,18 @@ export function authenticate(email: string, password: string): User | null {
   return safeUser;
 }
 
+/** The stored hash of this request's session token, or null. */
+export async function currentSessionHash(): Promise<string | null> {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value || jar.get(LEGACY_SESSION_COOKIE)?.value;
+  return token ? hashToken(token) : null;
+}
+
 /** The account signed in on this request, or null. */
 export const currentUser = cache(async function currentUser(): Promise<User | null> {
-  const jar = await cookies();
-  const token =
-    jar.get(SESSION_COOKIE)?.value || jar.get(LEGACY_SESSION_COOKIE)?.value;
-  if (!token) return null;
-  const user = findSessionUser(hashToken(token));
+  const hash = await currentSessionHash();
+  if (!hash) return null;
+  const user = findSessionUser(hash);
   if (!user) return null;
   return user;
 });

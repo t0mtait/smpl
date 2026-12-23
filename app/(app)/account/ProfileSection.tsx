@@ -114,7 +114,10 @@ export default function ProfileSection({
     if (result.ok) {
       setCurrentPassword("");
       setNewPassword("");
-      setProfileMsg({ type: "success", text: "Account updated successfully." });
+      setProfileMsg({
+        type: "success",
+        text: payload.newPassword ? "Password updated. Other devices were signed out." : "Account updated successfully.",
+      });
     } else {
       setProfileMsg({ type: "error", text: result.error });
     }

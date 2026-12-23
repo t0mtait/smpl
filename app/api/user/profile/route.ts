@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
-import { getUserByEmail, getUserById, listItems, listWishlist, updateUserProfile } from "@/lib/db";
-import { apiUser, hashPassword, verifyPassword } from "@/lib/auth";
+import {
+  deleteOtherSessions,
+  deletePasswordResets,
+  getUserByEmail,
+  getUserById,
+  listItems,
+  listWishlist,
+  updateUserProfile,
+  withTransaction,
+} from "@/lib/db";
+import { apiUser, currentSessionHash, hashPassword, verifyPassword } from "@/lib/auth";
 import { isOffloadedItem } from "@/lib/domain";
 import { parseEmail } from "@/lib/validation";
 
@@ -105,6 +114,14 @@ export async function PATCH(req: Request) {
     patch.passwordHash = hashPassword(newPassword);
   }
 
-  const updated = updateUserProfile(user.id, patch);
+  const keep = patch.passwordHash ? await currentSessionHash() : null;
+  const updated = withTransaction(() => {
+    const result = updateUserProfile(user.id, patch);
+    if (patch.passwordHash) {
+      deleteOtherSessions(user.id, keep);
+      deletePasswordResets(user.id);
+    }
+    return result;
+  });
   return NextResponse.json({ user: updated });
 }

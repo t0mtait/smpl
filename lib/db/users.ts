@@ -349,8 +349,15 @@ export function purgeExpiredSessions(): void {
   getDb().prepare("DELETE FROM sessions WHERE expires_at <= ?").run(new Date().toISOString());
 }
 
-export function deleteSessionsForUser(userId: number): void {
-  getDb().prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+/** Sign out every device except the one holding `keepTokenHash` (if any). */
+export function deleteOtherSessions(userId: number, keepTokenHash: string | null): void {
+  getDb()
+    .prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?")
+    .run(userId, keepTokenHash);
+}
+
+export function deletePasswordResets(userId: number): void {
+  getDb().prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
 }
 
 export function listOAuthProviders(userId: number): string[] {
