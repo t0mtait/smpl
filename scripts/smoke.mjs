@@ -102,8 +102,26 @@ try {
   page.setDefaultTimeout(10_000);
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
+  const cspMessages = [];
+  page.on("console", (m) => {
+    if (/Content Security Policy/i.test(m.text())) cspMessages.push(m.text());
+  });
 
   const row = (name) => page.locator("tbody tr", { hasText: name });
+
+  await step("security headers on a page and an API response", async () => {
+    for (const url of ["/welcome", "/api/auth/session"]) {
+      const { headers } = await fetch(`${base}${url}`);
+      assert(headers.get("x-content-type-options") === "nosniff", `${url}: no nosniff`);
+      assert(headers.get("x-frame-options") === "DENY", `${url}: framing allowed`);
+      assert(headers.get("referrer-policy") === "strict-origin-when-cross-origin", `${url}: referrer policy`);
+      assert(/camera=\(\)/.test(headers.get("permissions-policy") ?? ""), `${url}: permissions policy`);
+      assert(/frame-ancestors 'none'/.test(headers.get("content-security-policy") ?? ""), `${url}: no CSP`);
+      assert(!headers.get("strict-transport-security"), `${url}: HSTS sent over plain HTTP`);
+    }
+    const secure = await fetch(`${base}/welcome`, { headers: { "x-forwarded-proto": "https" } });
+    assert(secure.headers.get("strict-transport-security"), "no HSTS over HTTPS");
+  });
 
   await step("the privacy and terms pages are public", async () => {
     for (const [url, title] of [["/privacy", "Privacy"], ["/terms", "Terms"]]) {
@@ -207,6 +225,10 @@ try {
     });
     assert(added.ok(), `adding a sixth category returned ${added.status()}`);
     assert((await added.json()).categories.length >= 6, "fewer than six categories");
+  });
+
+  await step("no Content Security Policy violations", async () => {
+    assert(cspMessages.length === 0, cspMessages.join("; "));
   });
 
   await step("no uncaught page errors", async () => {
