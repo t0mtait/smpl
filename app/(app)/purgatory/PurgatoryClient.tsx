@@ -1,5 +1,6 @@
 "use client";
 
+import { useDeleteUndo } from "@/components/useDeleteUndo";
 import { useTimezone } from "@/components/TimezoneProvider";
 import { useUndoToast } from "@/components/UndoToast";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
@@ -31,6 +32,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showUndoToast } = useUndoToast();
+  const offerDeleteUndo = useDeleteUndo();
 
   const initialQuery = searchParams.get("q") ?? "";
   const initialCategory = searchParams.get("category") ?? "all";
@@ -163,6 +165,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
     try {
       const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
       if (res.ok || res.status === 404) {
+        if (res.ok) offerDeleteUndo([item.id], item.name);
         setItems((prev) => prev.filter((i) => i.id !== item.id));
         removeId(item.id);
         setEditingItem(null);
@@ -200,6 +203,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
           prev.map((i) => (selectedIds.has(i.id) ? { ...i, category: extra.category as string, subcategory: "" } : i))
         );
       }
+      if (action === "delete") offerDeleteUndo(ids);
       clearSelection();
       setConfirmBulkDelete(false);
       setConfirmBulkOffload(false);

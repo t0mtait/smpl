@@ -177,6 +177,16 @@ CREATE TABLE IF NOT EXISTS wishlist_decisions (
 CREATE INDEX IF NOT EXISTS idx_wishlist_decisions_owner ON wishlist_decisions(owner_id, outcome);
 CREATE INDEX IF NOT EXISTS idx_wishlist_decisions_item ON wishlist_decisions(item_id);
 
+-- Deleted items, kept 30 days so they can be restored.
+CREATE TABLE IF NOT EXISTS deleted_items (
+  item_id    INTEGER PRIMARY KEY,
+  owner_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name       TEXT    NOT NULL,
+  payload    TEXT    NOT NULL,  -- JSON: { item, disposals, decisionIds }
+  deleted_at INTEGER NOT NULL   -- Unix milliseconds
+);
+CREATE INDEX IF NOT EXISTS idx_deleted_items_owner ON deleted_items(owner_id, deleted_at);
+
 -- Lightweight, privacy-first funnel & retention analytics (no PII, no third-party scripts).
 CREATE TABLE IF NOT EXISTS analytics_events (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,

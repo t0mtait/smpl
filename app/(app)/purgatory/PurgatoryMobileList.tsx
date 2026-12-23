@@ -35,7 +35,7 @@ export function PurgatoryRowActions({
   const actions: RowAction[] = [
     { key: "restore", title: "Restore back to inventory", Icon: IconUndo, tone: "text-accent hover:bg-accent-soft", run: onRestore },
     { key: "offload", title: "Offload item", Icon: IconCheck, tone: "text-clay hover:bg-clay-soft", run: onOffload },
-    { key: "delete", title: "Delete item permanently", Icon: IconTrash, tone: "text-danger hover:bg-danger-soft", run: onDelete },
+    { key: "delete", title: "Delete item", Icon: IconTrash, tone: "text-danger hover:bg-danger-soft", run: onDelete },
   ];
   return (
     <div className="inline-flex items-center justify-end gap-1">

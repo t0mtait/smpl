@@ -504,6 +504,32 @@ function migrateV9(d: DatabaseSync): void {
   }
 }
 
+/** Undo for deleted items. A separate table, so no `items` query skips rows. */
+function migrateV10(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    d.exec(`
+      CREATE TABLE IF NOT EXISTS deleted_items (
+        item_id    INTEGER PRIMARY KEY,
+        owner_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name       TEXT    NOT NULL,
+        payload    TEXT    NOT NULL,  -- JSON: { item, disposals, decisionIds }
+        deleted_at INTEGER NOT NULL   -- Unix milliseconds
+      );
+      CREATE INDEX IF NOT EXISTS idx_deleted_items_owner ON deleted_items(owner_id, deleted_at);
+    `);
+    d.exec("PRAGMA user_version = 10;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
@@ -514,6 +540,7 @@ const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 7, run: migrateV7 },
   { version: 8, run: migrateV8 },
   { version: 9, run: migrateV9 },
+  { version: 10, run: migrateV10 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

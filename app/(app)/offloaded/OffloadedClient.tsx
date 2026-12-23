@@ -1,5 +1,6 @@
 "use client";
 
+import { useDeleteUndo } from "@/components/useDeleteUndo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
 import { useRouter } from "next/navigation";
@@ -33,6 +34,7 @@ export default function OffloadedClient({
   initialQuarterFilter?: "all" | "this_quarter";
 }) {
   const router = useRouter();
+  const offerDeleteUndo = useDeleteUndo();
   const [items, setItems] = useState<Item[]>(initialItems);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -178,6 +180,7 @@ export default function OffloadedClient({
     try {
       const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
       if (res.ok || res.status === 404) {
+        if (res.ok) offerDeleteUndo([item.id], item.name);
         setItems((prev) => prev.filter((i) => i.id !== item.id));
         removeId(item.id);
         setDrawerItem(null);
@@ -198,10 +201,11 @@ export default function OffloadedClient({
     setBulkBusy(true);
     setBulkError(null);
     try {
+      const ids = Array.from(selectedIds);
       const res = await fetch("/api/items/bulk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, itemIds: Array.from(selectedIds), ...extra }),
+        body: JSON.stringify({ action, itemIds: ids, ...extra }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -212,6 +216,7 @@ export default function OffloadedClient({
       } else if (action === "category" && typeof extra.category === "string") {
         setItems((prev) => prev.map((i) => (selectedIds.has(i.id) ? { ...i, category: extra.category as string, subcategory: "" } : i)));
       }
+      if (action === "delete") offerDeleteUndo(ids);
       clear();
       setConfirmBulkDelete(false);
       setShowBulkCategoryModal(false);
@@ -322,9 +327,9 @@ export default function OffloadedClient({
 
       <ConfirmDialog
         open={Boolean(deletingItem)}
-        title="Delete item permanently?"
-        message={deletingItem ? (<>Are you sure you want to delete <strong className="text-ink">{deletingItem.name}</strong>? It will be completely removed as if it was made by mistake, and won&apos;t count in your offloaded or sales history.</>) : ""}
-        confirmLabel="Delete permanently"
+        title="Delete item?"
+        message={deletingItem ? (<>Are you sure you want to delete <strong className="text-ink">{deletingItem.name}</strong>? It will be removed as if it was made by mistake, and won&apos;t count in your offloaded or sales history. You can restore it from Account for 30 days.</>) : ""}
+        confirmLabel="Delete"
         busy={deleteBusy}
         onConfirm={() => { if (deletingItem) deleteItemPermanently(deletingItem); }}
         onCancel={() => setDeletingItem(null)}
@@ -336,13 +341,13 @@ export default function OffloadedClient({
       <BulkActionBar selectedCount={selectedIds.size} onClear={clear}>
         <button type="button" onClick={() => executeBulkAction("restore")} disabled={bulkBusy} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Restore selected items to inventory"><IconUndo width={14} height={14} className="shrink-0" /><span>Restore</span></button>
         <button type="button" onClick={() => setShowBulkCategoryModal(true)} disabled={bulkBusy} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Change category for selected items"><IconTag width={14} height={14} className="shrink-0" /><span>Category</span></button>
-        <button type="button" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy} className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Delete selected items permanently"><IconTrash width={14} height={14} className="shrink-0" /><span>Delete</span></button>
+        <button type="button" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy} className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Delete selected items"><IconTrash width={14} height={14} className="shrink-0" /><span>Delete</span></button>
       </BulkActionBar>
 
       <ConfirmDialog
         open={confirmBulkDelete}
-        title={`Delete ${selectedIds.size} item${selectedIds.size === 1 ? "" : "s"} permanently?`}
-        message={<>Are you sure you want to permanently delete <strong>{selectedIds.size}</strong> selected item{selectedIds.size === 1 ? "" : "s"}? Their photos and histories will be permanently removed.</>}
+        title={`Delete ${selectedIds.size} item${selectedIds.size === 1 ? "" : "s"}?`}
+        message={<>Are you sure you want to delete <strong>{selectedIds.size}</strong> selected item{selectedIds.size === 1 ? "" : "s"}? You can restore them from Account for 30 days.</>}
         confirmLabel="Delete selected"
         busy={bulkBusy}
         onConfirm={() => executeBulkAction("delete")}

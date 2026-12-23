@@ -1,5 +1,6 @@
 "use client";
 
+import { useDeleteUndo } from "@/components/useDeleteUndo";
 import { useTimezone } from "@/components/TimezoneProvider";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -36,6 +37,7 @@ export default function ItemActions({ item }: { item: Item }) {
   const currencySymbol = getCurrencySymbol();
   const router = useRouter();
   const { showUndoToast } = useUndoToast();
+  const offerDeleteUndo = useDeleteUndo();
   const [open, setOpen] = useState(false);
   const [disposition, setDisposition] = useState<Disposition>("sold");
   const [amount, setAmount] = useState(item.currentValue === null ? "" : String(item.currentValue));
@@ -105,6 +107,7 @@ export default function ItemActions({ item }: { item: Item }) {
     try {
       const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
       if (res.ok || res.status === 404) {
+        if (res.ok) offerDeleteUndo([item.id], item.name);
         router.push("/items");
         router.refresh();
       } else {
@@ -147,16 +150,17 @@ export default function ItemActions({ item }: { item: Item }) {
   const deleteDialog = (
     <ConfirmDialog
       open={confirmDelete}
-      title="Delete item permanently?"
+      title="Delete item?"
       message={
         <>
-          Are you sure you want to permanently delete <strong className="text-ink">{item.name}</strong>
+          Are you sure you want to delete <strong className="text-ink">{item.name}</strong>
           {isOffloaded || isPurgatory
-            ? " and all of its recorded history? It will be completely removed and won't count in your stats."
-            : " and all of its recorded history? This action cannot be undone."}
+            ? " and all of its recorded history? It won't count in your stats."
+            : " and all of its recorded history?"}{" "}
+          You can restore it from Account for 30 days.
         </>
       }
-      confirmLabel="Delete permanently"
+      confirmLabel="Delete"
       busy={busy}
       onConfirm={remove}
       onCancel={() => setConfirmDelete(false)}
@@ -288,7 +292,7 @@ export default function ItemActions({ item }: { item: Item }) {
               <StatusTag status={{ label: "Purgatory", style: STATUS_STYLES.purgatory }} />
             </div>
             <p className="mt-2 text-[13px] text-muted">
-              Staged in Purgatory to get rid of. Restore it, record how it left, or delete it permanently.
+              Staged in Purgatory to get rid of. Restore it, record how it left, or delete it.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -304,7 +308,7 @@ export default function ItemActions({ item }: { item: Item }) {
             ) : null}
             <button className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
               <IconTrash width={15} height={15} />
-              Delete permanently
+              Delete
             </button>
           </div>
         </div>
@@ -322,7 +326,7 @@ export default function ItemActions({ item }: { item: Item }) {
           <div>
             <StatusTag status={{ label: STATUS_LABELS[item.status] ?? item.status, style: STATUS_STYLES[item.status] }} />
             <p className="mt-2 text-[13px] text-muted">
-              Restoring returns this item to “owned”. You can also delete it permanently if it was added or offloaded by mistake.
+              Restoring returns this item to “owned”. You can also delete it if it was added or offloaded by mistake.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -332,7 +336,7 @@ export default function ItemActions({ item }: { item: Item }) {
             </button>
             <button className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
               <IconTrash width={15} height={15} />
-              Delete permanently
+              Delete
             </button>
           </div>
         </div>
@@ -366,7 +370,7 @@ export default function ItemActions({ item }: { item: Item }) {
       <div className="flex items-center justify-end gap-3 border-t border-line px-6 py-4">
         <button className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
           <IconTrash width={15} height={15} />
-          Delete permanently
+          Delete
         </button>
       </div>
 

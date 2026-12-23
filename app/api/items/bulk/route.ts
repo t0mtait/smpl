@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiUser } from "@/lib/auth";
-import { getDb, offloadItem, restoreItem, withTransaction } from "@/lib/db";
+import { deleteItem, getDb, offloadItem, restoreItem, withTransaction } from "@/lib/db";
 import type { Disposition } from "@/lib/db";
 import { scheduleAutoBackup } from "@/lib/backup";
 import { trashPhoto } from "@/lib/storage";
@@ -72,12 +72,8 @@ export async function POST(req: Request) {
   }
 
   if (action === "delete") {
-    withTransaction((tx) => {
-      tx.prepare(`DELETE FROM disposals WHERE item_id IN (${targetPlaceholders})`).run(...targetIds);
-      tx.prepare(`DELETE FROM items WHERE owner_id = ? AND id IN (${targetPlaceholders})`).run(
-        user.id,
-        ...targetIds
-      );
+    withTransaction(() => {
+      for (const id of targetIds) deleteItem(user.id, id);
     });
 
     // Photos go after the rows, and only when nothing else references them.

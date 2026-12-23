@@ -15,6 +15,7 @@ import {
   isPhotoReferenced,
   listExpiredPhotoTrash,
 } from "./db/items.ts";
+import { PHOTO_TRASH_DAYS } from "./domain.ts";
 
 // Cloudflare R2 / S3 Configuration from environment
 const S3_ENDPOINT = process.env.R2_ENDPOINT || process.env.S3_ENDPOINT;
@@ -190,7 +191,7 @@ export async function deleteFile(filename: string): Promise<boolean> {
 }
 
 /** Deleted photos are kept this long, so an older database still finds them. */
-export const PHOTO_TRASH_DAYS = 30;
+export { PHOTO_TRASH_DAYS };
 
 /**
  * Mark a photo for deletion once nothing references it. Call AFTER the DB row

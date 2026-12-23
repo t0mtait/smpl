@@ -484,6 +484,11 @@ export function deleteUserAccount(userId: number): DeletedAccount | null {
     }[];
     for (const row of trashed) paths.add(String(row.path));
     d.prepare("DELETE FROM photo_trash WHERE owner_id = ?").run(userId);
+    const deleted = d
+      .prepare("SELECT json_extract(payload, '$.item.photo_path') AS p FROM deleted_items WHERE owner_id = ?")
+      .all(userId) as { p: string | null }[];
+    for (const row of deleted) if (row.p) paths.add(String(row.p));
+    d.prepare("DELETE FROM deleted_items WHERE owner_id = ?").run(userId);
 
     d.prepare(
       "DELETE FROM disposals WHERE item_id IN (SELECT id FROM items WHERE owner_id = ?)"

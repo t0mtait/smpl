@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { DELETE_CONFIRMATION } from "@/lib/account-privacy";
 import { IconExport, IconTrash } from "@/components/icons";
 import RestoreBackup from "./RestoreBackup";
+import RecentlyDeleted, { type DeletedEntry } from "./RecentlyDeleted";
 
 interface PrivacySectionProps {
   isPro: boolean;
+  deletedItems: DeletedEntry[];
 }
 
-export default function PrivacySection({ isPro }: PrivacySectionProps) {
+export default function PrivacySection({ isPro, deletedItems }: PrivacySectionProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -83,6 +85,8 @@ export default function PrivacySection({ isPro }: PrivacySectionProps) {
           <span>Delete my account</span>
         </button>
       </div>
+
+      <RecentlyDeleted items={deletedItems} />
 
       {open ? (
         <div

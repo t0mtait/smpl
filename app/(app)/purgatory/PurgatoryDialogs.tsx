@@ -47,22 +47,22 @@ export function PurgatoryDialogs({
     { key: "restore", label: "Restore", title: "Restore selected items to inventory", Icon: IconUndo, tone: "", run: () => onBulkAction("restore") },
     { key: "offload", label: "Offload", title: "Offload selected items", Icon: IconCheck, tone: "text-clay hover:bg-clay-soft", run: () => setConfirmBulkOffload(true) },
     { key: "category", label: "Category", title: "Change category for selected items", Icon: IconTag, tone: "", run: () => setShowBulkCategoryModal(true) },
-    { key: "delete", label: "Delete", title: "Delete selected items permanently", Icon: IconTrash, tone: "", run: () => setConfirmBulkDelete(true) },
+    { key: "delete", label: "Delete", title: "Delete selected items", Icon: IconTrash, tone: "", run: () => setConfirmBulkDelete(true) },
   ];
 
   return (
     <>
     <ConfirmDialog
       open={Boolean(deletingItem)}
-      title="Delete item permanently?"
+      title="Delete item?"
       message={
         deletingItem ? (
           <>
-            Are you sure you want to delete <strong className="text-ink">{deletingItem.name}</strong>? It will be completely removed as if it was made by mistake, and won&apos;t count as offloaded or kept.
+            Are you sure you want to delete <strong className="text-ink">{deletingItem.name}</strong>? It will be removed as if it was made by mistake, and won&apos;t count as offloaded or kept. You can restore it from Account for 30 days.
           </>
         ) : ""
       }
-      confirmLabel="Delete permanently"
+      confirmLabel="Delete"
       busy={deleteBusy}
       onConfirm={() => {
         if (deletingItem) onDeleteItem(deletingItem);
@@ -88,11 +88,11 @@ export function PurgatoryDialogs({
 
     <ConfirmDialog
       open={confirmBulkDelete}
-      title={`Delete ${selectedCount} item${selectedCount === 1 ? "" : "s"} permanently?`}
+      title={`Delete ${selectedCount} item${selectedCount === 1 ? "" : "s"}?`}
       message={
         <>
-          Are you sure you want to permanently delete <strong>{selectedCount}</strong> selected item
-          {selectedCount === 1 ? "" : "s"}? Their photos and histories will be permanently removed.
+          Are you sure you want to delete <strong>{selectedCount}</strong> selected item
+          {selectedCount === 1 ? "" : "s"}? You can restore them from Account for 30 days.
         </>
       }
       confirmLabel="Delete selected"

@@ -231,6 +231,20 @@ try {
     await page.getByText("0 items added, 1 skipped").waitFor();
   });
 
+  await step("delete an item, then undo from the toast", async () => {
+    await page.goto(`${base}/items`);
+    await row(ITEM).getByRole("button", { name: "Delete item", exact: true }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await row(ITEM).waitFor({ state: "detached" });
+    // Undo from another page: the item must be there on the way back.
+    await page.getByRole("link", { name: "Wishlist" }).first().click();
+    await page.waitForURL(/\/wishlist/);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).waitFor({ state: "detached" });
+    await page.getByRole("link", { name: "Inventory" }).first().click();
+    await row(ITEM).waitFor();
+  });
+
   await step("self-hosted: a sixth category can be added", async () => {
     const added = await page.request.post(`${base}/api/user/categories`, {
       data: { action: "add_category", category: "smoke-sixth" },

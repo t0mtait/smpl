@@ -88,3 +88,6 @@ export function safeReturnTo(raw: string | null | undefined, fallback = "/"): st
 export function wishlistDaysWaiting(item: { createdAt: string }, tz: string, now?: Date): number {
   return Math.max(0, daysSinceDateIn(instantToDateIn(item.createdAt, tz), tz, now) ?? 0);
 }
+
+/** How long a deleted item or photo can still be brought back. */
+export const PHOTO_TRASH_DAYS = 30;

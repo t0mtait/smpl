@@ -1,5 +1,6 @@
 "use client";
 
+import { useDeleteUndo } from "@/components/useDeleteUndo";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -63,6 +64,7 @@ export function ItemEditorDrawer({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { showUndoToast } = useUndoToast();
+  const offerDeleteUndo = useDeleteUndo();
   const currencySymbol = getCurrencySymbol();
   const { userCategories, subOptions } = useUserCategories(initialCategories);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -315,6 +317,7 @@ export function ItemEditorDrawer({
       setError("Failed to delete item.");
       return;
     }
+    if (res.ok) offerDeleteUndo([item.id], item.name);
     onRemoved(item.id, "deleted");
     onClose();
     router.refresh();
@@ -389,14 +392,14 @@ export function ItemEditorDrawer({
       dialogs={
         <ConfirmDialog
           open={confirmDelete}
-          title="Delete item permanently?"
+          title="Delete item?"
           message={
             <>
               Are you sure you want to delete <strong className="text-ink">{item.name}</strong>? It will be
-              completely removed as if it was made by mistake, and won&apos;t count as sold, offloaded, or kept.
+              removed as if it was made by mistake, and won&apos;t count as sold, offloaded, or kept. You can restore it from Account for 30 days.
             </>
           }
-          confirmLabel="Delete permanently"
+          confirmLabel="Delete"
           busy={actionBusy}
           onConfirm={remove}
           onCancel={() => setConfirmDelete(false)}

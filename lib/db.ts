@@ -11,4 +11,5 @@ export * from "./db/wishlist.ts";
 export * from "./db/categories.ts";
 export * from "./db/analytics.ts";
 export * from "./db/restore.ts";
+export * from "./db/deleted.ts";
 export { normalizeCategory } from "./format.ts";

@@ -59,7 +59,7 @@ export function ItemsDialogs({
 
       <button type="button" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy}
         className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
-        title="Delete selected items permanently">
+        title="Delete selected items">
         <IconTrash width={14} height={14} className="shrink-0" />
         <span>Delete</span>
       </button>
@@ -68,8 +68,8 @@ export function ItemsDialogs({
     {/* Confirm Bulk Delete Dialog */}
     <ConfirmDialog
       open={confirmBulkDelete}
-      title={`Delete ${selectedCount} item${selectedCount === 1 ? "" : "s"} permanently?`}
-      message={<>Are you sure you want to permanently delete <strong>{selectedCount}</strong> selected item{selectedCount === 1 ? "" : "s"}? Their photos and histories will be permanently removed.</>}
+      title={`Delete ${selectedCount} item${selectedCount === 1 ? "" : "s"}?`}
+      message={<>Are you sure you want to delete <strong>{selectedCount}</strong> selected item{selectedCount === 1 ? "" : "s"}? You can restore them from Account for 30 days.</>}
       confirmLabel="Delete selected" busy={bulkBusy}
       onConfirm={() => onBulkAction("delete")} onCancel={() => setConfirmBulkDelete(false)}
     />
@@ -86,9 +86,9 @@ export function ItemsDialogs({
     {/* Delete One Item Dialog */}
     <ConfirmDialog
       open={deletingItem !== null}
-      title={`Delete “${deletingItem?.name ?? "item"}” permanently?`}
-      message={<>Are you sure you want to permanently delete <strong>{deletingItem?.name}</strong>? Its photo and history will be permanently removed.</>}
-      confirmLabel="Delete permanently" busy={deleteBusy}
+      title={`Delete “${deletingItem?.name ?? "item"}”?`}
+      message={<>Are you sure you want to delete <strong>{deletingItem?.name}</strong>? You can restore it from Account for 30 days.</>}
+      confirmLabel="Delete" busy={deleteBusy}
       onConfirm={() => deletingItem && onDeleteItem(deletingItem.id)}
       onCancel={() => setDeletingItem(null)}
     />

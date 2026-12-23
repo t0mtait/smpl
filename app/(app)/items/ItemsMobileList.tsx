@@ -57,11 +57,11 @@ export function ItemQuickActions({
           e.stopPropagation();
           onDelete();
         }}
-        title="Delete item permanently"
+        title="Delete item"
         className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft"
       >
         <IconTrash width={16} height={16} />
-        <span className="sr-only">Delete item permanently</span>
+        <span className="sr-only">Delete item</span>
       </button>
     </div>
   );

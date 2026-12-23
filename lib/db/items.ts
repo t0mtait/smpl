@@ -329,18 +329,6 @@ export function saveAutoPhoto(
   return result;
 }
 
-export function deleteItem(ownerId: number, id: number): boolean {
-  const changed = withTransaction((d) => {
-    const existing = getItem(ownerId, id);
-    if (!existing) return false;
-    d.prepare("DELETE FROM disposals WHERE item_id = ?").run(id);
-    const res = d.prepare("DELETE FROM items WHERE id = ? AND owner_id = ?").run(id, ownerId);
-    return Number(res.changes) > 0;
-  });
-  if (changed) scheduleAutoBackup();
-  return changed;
-}
-
 /**
  * Mark an item sold / donated / disposed. Records a disposal row and flips
  * the item's status. Items are never silently deleted — they stay in the

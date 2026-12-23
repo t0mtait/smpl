@@ -11,6 +11,7 @@ import ProfileSection, { type ProfilePayload, type ProfileResult } from "./Profi
 import CategoriesSection, { type UserCategoryData } from "./CategoriesSection";
 import SubscriptionSection from "./SubscriptionSection";
 import PrivacySection from "./PrivacySection";
+import type { DeletedEntry } from "./RecentlyDeleted";
 import ShareSection from "./ShareSection";
 import type { ShareWinStats } from "@/components/ShareWinModal";
 
@@ -27,6 +28,7 @@ interface AccountStats {
 }
 
 interface AccountClientProps {
+  deletedItems?: DeletedEntry[];
   stripeEnabled?: boolean;
   /** True while the account has never had a free trial or a subscription. */
   trialAvailable?: boolean;
@@ -50,7 +52,7 @@ function initialIntervalFor(user: User, trialAvailable: boolean): Interval {
   return user.subscriptionInterval === "yearly" ? "yearly" : "monthly";
 }
 
-export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, trialAvailable = false, autoPhotosAvailable = false, googleLinkedNotice = false, shareStats }: AccountClientProps) {
+export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, trialAvailable = false, autoPhotosAvailable = false, googleLinkedNotice = false, shareStats, deletedItems = [] }: AccountClientProps) {
   const router = useRouter();
 
   const [user, setUser] = useState<User>(initialUser);
@@ -274,7 +276,7 @@ export default function AccountClient({ initialUser, initialCategories = [], str
         onRemoveAvatar={handleRemoveAvatar}
       >
         <ShareSection stats={shareStats} />
-        <PrivacySection isPro={isPro} />
+        <PrivacySection isPro={isPro} deletedItems={deletedItems} />
       </ProfileSection>
 
       {/* Categories & Membership Side by Side */}

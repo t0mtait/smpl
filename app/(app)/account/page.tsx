@@ -1,9 +1,10 @@
 import { requireUser } from "@/lib/auth";
-import { getUserById, isTrialUsed, listUserCategories } from "@/lib/db";
+import { getUserById, isTrialUsed, listDeletedItems, listUserCategories } from "@/lib/db";
 import { isStripeConfigured, stripe } from "@/lib/stripe";
 import { syncCustomerSubscriptions } from "@/lib/stripe-sync";
 import { autoPhotoConfig } from "@/lib/auto-photo";
 import { buildShareSnapshot } from "@/lib/share";
+import { instantToDateIn } from "@/lib/dates";
 import AccountClient from "./AccountClient";
 
 export const dynamic = "force-dynamic";
@@ -61,6 +62,11 @@ export default async function AccountPage({
   return (
     <AccountClient
       shareStats={shareStats}
+      deletedItems={listDeletedItems(freshUser.id).map((item) => ({
+        id: item.id,
+        name: item.name,
+        deletedOn: instantToDateIn(new Date(item.deletedAt).toISOString(), freshUser.timezone),
+      }))}
       initialUser={freshUser}
       googleLinkedNotice={notice === "google-linked"}
       initialCategories={initialCategories}

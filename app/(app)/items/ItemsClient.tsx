@@ -1,5 +1,6 @@
 "use client";
 
+import { useDeleteUndo } from "@/components/useDeleteUndo";
 import { useTimezone } from "@/components/TimezoneProvider";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
@@ -33,6 +34,7 @@ function InventoryInner({
   const router = useRouter();
   const params = useSearchParams();
   const { showUndoToast } = useUndoToast();
+  const offerDeleteUndo = useDeleteUndo();
   const [items, setItems] = useState<Item[] | null>(initialItems);
 
   useEffect(() => {
@@ -177,6 +179,7 @@ function InventoryInner({
           ? prev.map((i) => selectedIds.has(i.id) ? { ...i, priority: extra.priority as any } : i)
           : null);
       }
+      if (action === "delete") offerDeleteUndo(ids);
       clear();
       setConfirmBulkDelete(false);
       setConfirmBulkPurgatory(false);
@@ -216,6 +219,7 @@ function InventoryInner({
     try {
       const res = await fetch(`/api/items/${id}`, { method: "DELETE" });
       if (res.ok || res.status === 404) {
+        if (res.ok) offerDeleteUndo([id], items?.find((item) => item.id === id)?.name);
         setItems((prev) => (prev ? prev.filter((item) => item.id !== id) : null));
         removeId(id);
         setEditingItem(null);

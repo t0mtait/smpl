@@ -63,7 +63,8 @@ export default function PrivacyPage() {
             Database backups can still contain it for about 30 days, or longer if very few backups have been made
             since.
           </li>
-          <li>A photo you delete or replace is kept for 30 days before it is removed.</li>
+          <li>Deleted items and photos are kept 30 days so they can be restored.</li>
+          <li>A photo you replace is also kept for 30 days before it is removed.</li>
         </ul>
       </LegalSection>
 

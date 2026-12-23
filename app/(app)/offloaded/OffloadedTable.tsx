@@ -111,7 +111,7 @@ export function OffloadedTable({
                 <td className={CELL_R}>
                   <div className="flex items-center justify-end gap-2">
                     <button type="button" className="btn-secondary px-2.5 py-1 text-[12px]" onClick={(e) => { e.stopPropagation(); onRestore(item); }} disabled={busyId === item.id} title="Restore back to inventory"><IconUndo width={13} height={13} />Restore</button>
-                    <button type="button" className="btn border border-line text-muted hover:border-danger hover:bg-danger-soft hover:text-danger px-2.5 py-1 text-[12px]" onClick={(e) => { e.stopPropagation(); onDelete(item); }} disabled={busyId === item.id} title="Delete item permanently"><IconTrash width={13} height={13} /><span className="sr-only">Delete item permanently</span></button>
+                    <button type="button" className="btn border border-line text-muted hover:border-danger hover:bg-danger-soft hover:text-danger px-2.5 py-1 text-[12px]" onClick={(e) => { e.stopPropagation(); onDelete(item); }} disabled={busyId === item.id} title="Delete item"><IconTrash width={13} height={13} /><span className="sr-only">Delete item</span></button>
                   </div>
                 </td>
               </tr>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useDeleteUndo } from "@/components/useDeleteUndo";
 import { useTimezone } from "@/components/TimezoneProvider";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -64,6 +65,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
   const currentYear = Number(todayIn(tz).slice(0, 4));
   const currencySymbol = getCurrencySymbol();
   const router = useRouter();
+  const offerDeleteUndo = useDeleteUndo();
   const formRef = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -160,6 +162,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
     try {
       const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
       if (res.ok || res.status === 404) {
+        if (res.ok) offerDeleteUndo([item.id], item.name);
         router.push("/items");
         router.refresh();
       } else {
@@ -669,7 +672,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
             disabled={saving || deleteBusy}
           >
             <IconTrash width={15} height={15} />
-            Delete permanently
+            Delete
           </button>
         ) : null}
       </div>
@@ -677,13 +680,13 @@ export default function ItemForm({ item, initialCategories }: Props) {
       {item ? (
         <ConfirmDialog
           open={confirmDelete}
-          title="Delete item permanently?"
+          title="Delete item?"
           message={
             <>
-              Are you sure you want to delete <strong className="text-ink">{item.name}</strong>? It will be completely removed as if it was made by mistake, and won&apos;t count as sold, offloaded, or kept.
+              Are you sure you want to delete <strong className="text-ink">{item.name}</strong>? It will be removed as if it was made by mistake, and won&apos;t count as sold, offloaded, or kept. You can restore it from Account for 30 days.
             </>
           }
-          confirmLabel="Delete permanently"
+          confirmLabel="Delete"
           busy={deleteBusy}
           onConfirm={remove}
           onCancel={() => setConfirmDelete(false)}

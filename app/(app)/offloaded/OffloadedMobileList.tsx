@@ -109,10 +109,10 @@ export function OffloadedMobileList({
                 onClick={() => onDelete(item)}
                 disabled={busyId === item.id}
                 className="btn inline-flex items-center gap-1 border border-line px-2.5 py-1 text-[12px] text-muted transition-colors hover:border-danger hover:bg-danger-soft hover:text-danger"
-                title="Delete item permanently"
+                title="Delete item"
               >
                 <IconTrash width={13} height={13} />
-                <span className="sr-only">Delete item permanently</span>
+                <span className="sr-only">Delete item</span>
               </button>
             </div>
           </li>
