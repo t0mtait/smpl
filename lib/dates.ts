@@ -53,15 +53,6 @@ export function daysFromNow(days: number, from: Date = new Date()): string {
   return toDateOnly(d);
 }
 
-/** The local calendar date `days` days before the given date string. */
-export function daysBefore(dateOnly: string, days: number): string {
-  const d = parseDateOnly(dateOnly);
-  if (!d) return dateOnly;
-  const out = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  out.setDate(out.getDate() - days);
-  return toDateOnly(out);
-}
-
 /* ------------------------------------------------- in a person's timezone */
 
 /** An empty or unknown timezone behaves as UTC. */
@@ -195,4 +186,3 @@ export function orderToQuarter(order: number): string {
   const q = ((order - 1) % 4) + 1;
   return `Q${q} ${year}`;
 }
-

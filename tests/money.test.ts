@@ -138,26 +138,8 @@ check("a real amount is known", !isUnknownMoney(5));
   eq("closed is counted as gone", stats.totalItems - stats.ownedItems, 4);
 
   eq("only known values are summed", stats.totalValueOwned, 100);
-  eq("unknown-value items are counted separately", stats.ownedWithoutValue, 1);
-  eq(
-    "the average divides by the priced items only",
-    Math.round(stats.averageOwnedValue),
-    100
-  );
-
   eq("only known sale proceeds are summed", stats.lifetimeSalesEarnings, 40);
-  eq("disposals with no amount are counted", stats.disposalsWithoutAmount, 3);
-  eq("sales with no recorded proceeds are counted separately", stats.soldWithoutAmount, 1);
 
-  const breakdown = Object.fromEntries(
-    stats.disposalBreakdown.map((d) => [d.disposition, d.count])
-  );
-  eq("the breakdown includes closed", breakdown.closed, 1);
-  eq("the breakdown counts both sales", breakdown.sold, 2);
-  eq("the breakdown includes donated", breakdown.donated, 1);
-
-  const closedEntry = stats.disposalBreakdown.find((d) => d.disposition === "closed");
-  eq("a closed disposal has no money attached", closedEntry?.amount, 0);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

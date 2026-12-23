@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         <p>
           We count a few actions, such as visiting the landing page, signing up and skipping a wishlist item. The
           counts are first-party only and are tied to your account when you are signed in. If you delete your
-          account, they are no longer linked to you. There are no advertising trackers, and your data is never
+          account, they are no longer linked to you. They are kept 180 days. There are no advertising trackers, and your data is never
           sold.
         </p>
       </LegalSection>

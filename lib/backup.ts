@@ -61,7 +61,8 @@ function getStatusFilePath(): string {
 let cachedStatus: BackupStatus | null = null;
 
 function readSavedStatus(): BackupStatus {
-  if (cachedStatus) return cachedStatus;
+  // Read the file each time: the startup job and the API routes may not share
+  // this module's memory. The cache is the fallback when it cannot be read.
   const config = getStorageConfig();
   const defaultStatus: BackupStatus = {
     configured: config.isConfigured,
@@ -87,8 +88,7 @@ function readSavedStatus(): BackupStatus {
     }
   }
 
-  cachedStatus = defaultStatus;
-  return cachedStatus;
+  return cachedStatus ?? defaultStatus;
 }
 
 function saveBackupStatus(status: BackupStatus): void {

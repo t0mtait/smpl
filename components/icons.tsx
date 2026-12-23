@@ -41,27 +41,6 @@ export function IconSparkles(props: IconProps) {
   );
 }
 
-export function IconRobot(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <rect x="4" y="8" width="16" height="12" rx="3" />
-      <path d="M12 8V4M9 3.5h6M2 13v3M22 13v3" />
-      <circle cx="9" cy="13.5" r="1.3" />
-      <circle cx="15" cy="13.5" r="1.3" />
-      <path d="M9.5 17h5" />
-    </svg>
-  );
-}
-
-export function IconBell(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-    </svg>
-  );
-}
-
 export function IconPlus(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -115,15 +94,6 @@ export function IconRecycle(props: IconProps) {
   );
 }
 
-export function IconClock(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3.5 2" />
-    </svg>
-  );
-}
-
 export function IconSearch(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -137,14 +107,6 @@ export function IconChevronDown(props: IconProps) {
   return (
     <svg {...base(props)}>
       <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
-}
-
-export function IconChevronRight(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="m9 6 6 6-6 6" />
     </svg>
   );
 }
@@ -181,15 +143,6 @@ export function IconArrowDown(props: IconProps) {
   );
 }
 
-export function IconCamera(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-      <circle cx="12" cy="13" r="3.5" />
-    </svg>
-  );
-}
-
 export function IconCheck(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -211,15 +164,6 @@ export function IconChart(props: IconProps) {
   return (
     <svg {...base(props)}>
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-    </svg>
-  );
-}
-
-export function IconLeaf(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M4 20s0-8 7-11c4-1.7 9-1 9-1s.7 6-2 10c-3 4.5-9 4-9 4" />
-      <path d="M4 20 12 12" />
     </svg>
   );
 }
@@ -295,25 +239,6 @@ export function IconCloud(props: IconProps) {
   );
 }
 
-export function IconDatabase(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <ellipse cx="12" cy="5" rx="9" ry="3" />
-      <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
-      <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3" />
-    </svg>
-  );
-}
-
-export function IconLock(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
-  );
-}
-
 export function IconEye(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -327,16 +252,6 @@ export function IconEyeOff(props: IconProps) {
   return (
     <svg {...base(props)}>
       <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61M2 2l20 20" />
-    </svg>
-  );
-}
-
-export function IconShoppingCart(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <circle cx="8" cy="21" r="1" />
-      <circle cx="19" cy="21" r="1" />
-      <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
     </svg>
   );
 }
@@ -361,4 +276,3 @@ export function IconExport(props: IconProps) {
     </svg>
   );
 }
-

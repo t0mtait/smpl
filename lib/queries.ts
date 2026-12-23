@@ -16,7 +16,6 @@ if (typeof window !== "undefined") {
   throw new Error("lib/queries.ts is server-only.");
 }
 
-export const getCachedCurrentUser = cache(currentUser);
 export const getCachedItems = cache((userId: number) => listItems(userId));
 export const getCachedDisposals = cache((userId: number) => listDisposals(userId));
 export const getCachedStats = cache((userId: number) =>

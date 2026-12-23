@@ -49,6 +49,7 @@ export function getAnalyticsSummary(days = 30): AnalyticsSummary {
     .prepare("SELECT COUNT(*) AS c FROM users WHERE is_bootstrap = 0")
     .get() as { c: number };
 
+  // Events are kept 180 days (lib/maintenance.ts), so this covers only those.
   const day7Row = d
     .prepare(
       `SELECT COUNT(DISTINCT a.user_id) AS c

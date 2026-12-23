@@ -182,16 +182,6 @@ export function getYearStyle(value: string | null | undefined): string {
   return chipStyle((Math.abs(year) % 8) + 1);
 }
 
-export function relativeDays(days: number | null): string {
-  if (days === null) return "—";
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days < 30) return `${days} days ago`;
-  if (days < 365) return `${Math.floor(days / 30)} mo ago`;
-  const years = days / 365;
-  return `${years.toFixed(1)} yr ago`;
-}
-
 export const STATUS_LABELS: Record<string, string> = {
   heavy_use: "Heavy",
   occasional_use: "Occasional",

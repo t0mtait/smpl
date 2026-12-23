@@ -1,7 +1,7 @@
 import { getUserById, listDisposals, listItems } from "./db.ts";
 import type { Item, Disposal } from "./db/types.ts";
 import { TERMINAL_STATUSES, isActiveOwnedItem } from "./domain.ts";
-import { currentQuarterIn, daysSinceDateIn, quarterToOrder, orderToQuarter, todayIn } from "./dates.ts";
+import { currentQuarterIn, daysSinceDateIn, quarterToOrder, orderToQuarter } from "./dates.ts";
 
 export interface Stats {
   totalItems: number;
@@ -16,29 +16,10 @@ export interface Stats {
   /** Sum of the prices we actually know. Items with an unknown price are excluded. */
   totalSpent: number;
   lifetimeSalesEarnings: number;
-  lifetimeDonationValue: number;
-  itemsDisposed: number;
   declutterRate: number;
-  averageOwnedValue: number;
-  /** How many owned items have no recorded value — the totals above are partial. */
-  ownedWithoutValue: number;
-  /** How many items have no recorded purchase price. */
-  itemsWithoutPrice: number;
-  /** How many disposals have no recorded amount (gifted away, or never written down). */
-  disposalsWithoutAmount: number;
-  /** Sales with no recorded proceeds. The earnings total covers only the rest. */
-  soldWithoutAmount: number;
-  byCategory: { category: string; count: number; value: number }[];
-  earningsByMonth: { month: string; amount: number }[];
-  disposalBreakdown: { disposition: string; count: number; amount: number }[];
-  topCategories: { category: string; count: number }[];
   neverUsed: number;
   idleOver90Days: number;
   currentQuarter: string;
-  currentQuarterNet: number;
-  currentQuarterAcquired: number;
-  currentQuarterOffloaded: number;
-  possessionsOverTime: { quarter: string; count: number }[];
   quarterlyChange: {
     quarter: string;
     itemsCount: number;
@@ -46,10 +27,6 @@ export interface Stats {
     totalValue: number;
     valueChangePct: number;
   }[];
-}
-
-function monthKey(date: string): string {
-  return date.slice(0, 7);
 }
 
 export function computeStats(
@@ -68,55 +45,15 @@ export function computeStats(
   // folding it in would quietly understate what the inventory is worth.
   const totalValueOwned = owned.reduce((sum, i) => sum + (i.currentValue ?? 0), 0);
   const totalSpent = items.reduce((sum, i) => sum + (i.purchasePrice ?? 0), 0);
-  const ownedWithoutValue = owned.filter((i) => i.currentValue === null).length;
-  const itemsWithoutPrice = items.filter((i) => i.purchasePrice === null).length;
-
   const lifetimeSalesEarnings = disposals
     .filter((d) => d.disposition === "sold")
     .reduce((sum, d) => sum + (d.amount ?? 0), 0);
-  const lifetimeDonationValue = disposals
-    .filter((d) => d.disposition === "donated")
-    .reduce((sum, d) => sum + (d.amount ?? 0), 0);
-  const disposalsWithoutAmount = disposals.filter((d) => d.amount === null).length;
-  const soldWithoutAmount = disposals.filter(
-    (d) => d.disposition === "sold" && d.amount === null
-  ).length;
-
   // Only items that actually left count as decluttered. Purgatory items are
   // still in the house, so they are not "gone" yet.
   const offloadedCount = sold.length + donated.length + disposed.length + closed.length;
   const declutterRate = items.length === 0 ? 0 : Math.round((offloadedCount / items.length) * 100);
 
-  // Categories
-  const catMap = new Map<string, { count: number; value: number }>();
-  for (const item of owned) {
-    const key = item.category || "uncategorized";
-    const entry = catMap.get(key) ?? { count: 0, value: 0 };
-    entry.count += 1;
-    entry.value += item.currentValue ?? 0;
-    catMap.set(key, entry);
-  }
-  const byCategory = [...catMap.entries()]
-    .map(([category, v]) => ({ category, ...v }))
-    .sort((a, b) => b.value - a.value || b.count - a.count);
-
-  // Earnings by month, last 12 months
-  const monthKeys: string[] = [];
-  const [thisYear, thisMonth] = todayIn(tz, now).split("-").map(Number);
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(thisYear, thisMonth - 1 - i, 1);
-    monthKeys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-  }
-  const earnMap = new Map<string, number>();
-  for (const key of monthKeys) earnMap.set(key, 0);
-  for (const d of disposals) {
-    if (d.disposition !== "sold") continue;
-    const key = monthKey(d.disposedAt);
-    if (earnMap.has(key)) earnMap.set(key, (earnMap.get(key) ?? 0) + (d.amount ?? 0));
-  }
-  const earningsByMonth = monthKeys.map((month) => ({ month, amount: earnMap.get(month) ?? 0 }));
-
-  // Net items & possessions over time
+  // Possessions per quarter
   const curQuarter = currentQuarterIn(tz, now);
   const curOrder = quarterToOrder(curQuarter)!;
 
@@ -152,19 +89,6 @@ export function computeStats(
     return { acqOrder, offloadOrder, purgatoryOrder, val };
   });
 
-  let currentQuarterAcquired = 0;
-  let currentQuarterOffloaded = 0;
-  for (const t of timeline) {
-    if (t.acqOrder === curOrder) {
-      currentQuarterAcquired++;
-    }
-    if (t.offloadOrder === curOrder) {
-      currentQuarterOffloaded++;
-    }
-  }
-  const currentQuarterNet = currentQuarterAcquired - currentQuarterOffloaded;
-
-  const possessionsOverTime: { quarter: string; count: number }[] = [];
   const rawQuarterSeries: { quarter: string; count: number; value: number }[] = [];
   for (let i = 7; i >= 0; i--) {
     const ord = curOrder - i;
@@ -180,7 +104,6 @@ export function computeStats(
     });
     const count = active.length;
     const value = active.reduce((acc, cur) => acc + cur.val, 0);
-    possessionsOverTime.push({ quarter: quarterLabel, count });
     rawQuarterSeries.push({ quarter: quarterLabel, count, value });
   }
 
@@ -212,29 +135,6 @@ export function computeStats(
     };
   });
 
-  const breakdownMap = new Map<string, { count: number; amount: number }>();
-  for (const d of disposals) {
-    const entry = breakdownMap.get(d.disposition) ?? { count: 0, amount: 0 };
-    entry.count += 1;
-    entry.amount += d.amount ?? 0;
-    breakdownMap.set(d.disposition, entry);
-  }
-  const disposalBreakdown = ["sold", "donated", "disposed", "closed"].map((disposition) => ({
-    disposition,
-    count: breakdownMap.get(disposition)?.count ?? 0,
-    amount: breakdownMap.get(disposition)?.amount ?? 0,
-  }));
-
-  const allCatCounts = new Map<string, number>();
-  for (const item of owned) {
-    const key = item.category || "uncategorized";
-    allCatCounts.set(key, (allCatCounts.get(key) ?? 0) + 1);
-  }
-  const topCategories = [...allCatCounts.entries()]
-    .map(([category, count]) => ({ category, count }))
-    .sort((a, b) => b.count - a.count || a.category.localeCompare(b.category))
-    .slice(0, 8);
-
   const neverUsed = owned.filter((i) => !i.lastUsedAt).length;
   const idleOver90Days = owned.filter((i) => {
     const ref = i.lastUsedAt ?? i.purchaseDate;
@@ -249,34 +149,16 @@ export function computeStats(
     totalItems: items.length,
     ownedItems: owned.length,
     soldItems: sold.length,
-    soldWithoutAmount,
     donatedItems: donated.length,
     disposedItems: disposed.length,
     closedItems: closed.length,
     totalValueOwned,
     totalSpent,
     lifetimeSalesEarnings,
-    lifetimeDonationValue,
-    itemsDisposed: disposed.length,
     declutterRate,
-    averageOwnedValue:
-      owned.length - ownedWithoutValue === 0
-        ? 0
-        : totalValueOwned / (owned.length - ownedWithoutValue),
-    ownedWithoutValue,
-    itemsWithoutPrice,
-    disposalsWithoutAmount,
-    byCategory,
-    earningsByMonth,
-    disposalBreakdown,
-    topCategories,
     neverUsed,
     idleOver90Days,
     currentQuarter: curQuarter,
-    currentQuarterNet,
-    currentQuarterAcquired,
-    currentQuarterOffloaded,
-    possessionsOverTime,
     quarterlyChange,
   };
 }

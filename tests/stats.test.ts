@@ -52,16 +52,12 @@ const now = new Date(2026, 10, 23);
 {
   const stats = computeStats([], [], "UTC", now);
   eq("empty stats currentQuarter", stats.currentQuarter, "Q4 2026");
-  eq("empty stats currentQuarterNet", stats.currentQuarterNet, 0);
-  eq("empty stats currentQuarterAcquired", stats.currentQuarterAcquired, 0);
-  eq("empty stats currentQuarterOffloaded", stats.currentQuarterOffloaded, 0);
-  eq("empty stats possessionsOverTime length is 8", stats.possessionsOverTime.length, 8);
-  eq("empty stats last quarter is Q4 2026", stats.possessionsOverTime[7].quarter, "Q4 2026");
-  eq("empty stats last quarter count is 0", stats.possessionsOverTime[7].count, 0);
-  eq("empty stats topCategories is empty array", stats.topCategories.length, 0);
+  eq("empty stats has 8 quarters", stats.quarterlyChange.length, 8);
+  eq("empty stats last quarter is Q4 2026", stats.quarterlyChange[7].quarter, "Q4 2026");
+  eq("empty stats last quarter count is 0", stats.quarterlyChange[7].itemsCount, 0);
 }
 
-/* --------------------------------------------------- Current quarter net & possessions --------------------------------------------------- */
+/* --------------------------------------------------- Possessions per quarter --------------------------------------------------- */
 {
   const items: Item[] = [
     // 3 items bought in Q4 2026
@@ -83,59 +79,26 @@ const now = new Date(2026, 10, 23);
   const stats = computeStats(items, disposals, "UTC", now);
 
   eq("currentQuarter is Q4 2026", stats.currentQuarter, "Q4 2026");
-  // Items 1, 2, 3 acquired in Q4 2026 => 3
-  eq("currentQuarterAcquired is 3", stats.currentQuarterAcquired, 3);
-  // Items 3 and 5 offloaded in Q4 2026 => 2
-  eq("currentQuarterOffloaded is 2", stats.currentQuarterOffloaded, 2);
-  // Net = 3 - 2 = 1
-  eq("currentQuarterNet is 1", stats.currentQuarterNet, 1);
-
   // Possessions timeline (last 8 quarters: Q1 2025 to Q4 2026)
-  const timeline = stats.possessionsOverTime;
+  const timeline = stats.quarterlyChange;
   eq("possessions timeline length", timeline.length, 8);
   eq("first quarter is Q1 2025", timeline[0].quarter, "Q1 2025");
-  eq("first quarter count is 1 (Item 6)", timeline[0].count, 1);
+  eq("first quarter count is 1 (Item 6)", timeline[0].itemsCount, 1);
 
   // In Q2 2025: still 1
-  eq("Q2 2025 count is 1", timeline[1].count, 1);
+  eq("Q2 2025 count is 1", timeline[1].itemsCount, 1);
   // In Q3 2025: still 1
-  eq("Q3 2025 count is 1", timeline[2].count, 1);
+  eq("Q3 2025 count is 1", timeline[2].itemsCount, 1);
   // In Q4 2025: still 1
-  eq("Q4 2025 count is 1", timeline[3].count, 1);
+  eq("Q4 2025 count is 1", timeline[3].itemsCount, 1);
   // In Q1 2026: still 1
-  eq("Q1 2026 count is 1", timeline[4].count, 1);
+  eq("Q1 2026 count is 1", timeline[4].itemsCount, 1);
   // In Q2 2026: still 1
-  eq("Q2 2026 count is 1", timeline[5].count, 1);
+  eq("Q2 2026 count is 1", timeline[5].itemsCount, 1);
   // In Q3 2026: Items 4 & 5 acquired => 1 + 2 = 3
-  eq("Q3 2026 count is 3", timeline[6].count, 3);
+  eq("Q3 2026 count is 3", timeline[6].itemsCount, 3);
   // In Q4 2026: Net items is +1 => 3 + 1 = 4 (Items 1, 2, 4, 6 active)
-  eq("Q4 2026 count is 4", timeline[7].count, 4);
-}
-
-/* --------------------------------------------------- Top categories according to item count --------------------------------------------------- */
-{
-  const items: Item[] = [
-    makeItem({ id: 1, category: "electronics", status: "owned" }),
-    makeItem({ id: 2, category: "clothing", status: "owned" }),
-    makeItem({ id: 3, category: "electronics", status: "owned" }),
-    makeItem({ id: 4, category: "books", status: "owned" }),
-    makeItem({ id: 5, category: "electronics", status: "owned" }),
-    makeItem({ id: 6, category: "clothing", status: "owned" }),
-    makeItem({ id: 7, category: "home", status: "owned" }),
-    // Offloaded or staged items should NOT be counted in current inventory top categories
-    makeItem({ id: 8, category: "books", status: "sold" }),
-    makeItem({ id: 9, category: "books", status: "donated" }),
-    makeItem({ id: 10, category: "home", status: "purgatory" }),
-  ];
-  const stats = computeStats(items, [], "UTC", now);
-  eq("topCategories length is 4", stats.topCategories.length, 4);
-  eq("topCategory #1 is electronics", stats.topCategories[0].category, "electronics");
-  eq("topCategory #1 count is 3", stats.topCategories[0].count, 3);
-  eq("topCategory #2 is clothing", stats.topCategories[1].category, "clothing");
-  eq("topCategory #2 count is 2", stats.topCategories[1].count, 2);
-  eq("topCategory #3 count is 1", stats.topCategories[2].count, 1);
-  eq("books count remains 1 (sold/donated excluded)", stats.topCategories.find((c) => c.category === "books")?.count, 1);
-  eq("home count remains 1 (purgatory excluded)", stats.topCategories.find((c) => c.category === "home")?.count, 1);
+  eq("Q4 2026 count is 4", timeline[7].itemsCount, 4);
 }
 
 /* --------------------------------------------------- Category hierarchy --------------------------------------------------- */

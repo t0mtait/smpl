@@ -29,13 +29,11 @@ const COMMON_CATEGORIES = CATEGORIES;
 
 export default function WishlistClient({
   currency,
-  initialSavedCount = 0,
   initialSumCost = 0,
   initialAvoided = { total: 0, count: 0 },
   initialItems,
 }: {
   currency?: string;
-  initialSavedCount?: number;
   initialSumCost?: number;
   initialAvoided?: { total: number; count: number };
   initialItems: WishlistItem[];
@@ -44,7 +42,6 @@ export default function WishlistClient({
   const tz = useTimezone();
   const currencySymbol = getCurrencySymbol(currency);
   const [items, setItems] = useState<WishlistItem[] | null>(initialItems);
-  const [, setSavedCount] = useState<number>(initialSavedCount);
   const [avoided, setAvoided] = useState(initialAvoided);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +98,6 @@ export default function WishlistClient({
         return;
       }
       const data = await res.json();
-      if (data.savedCount !== undefined) setSavedCount(data.savedCount);
       if (data.avoided) setAvoided(data.avoided);
       setItems(data.items ?? []);
       setError(null);
@@ -167,7 +163,6 @@ export default function WishlistClient({
       if (action === "skip" || action === "remove" || action === "convert") {
         setItems((prev) => (prev ? prev.filter((i) => !selectedIds.has(i.id)) : null));
         if (data.avoided) setAvoided(data.avoided);
-        if (action === "convert" && typeof data.count === "number") setSavedCount((c) => c + data.count);
         if (action !== "convert") offerUndo(action === "skip", data.removed ?? []);
       } else if (action === "category" && typeof extra.category === "string") {
         setItems((prev) =>
@@ -237,7 +232,6 @@ export default function WishlistClient({
       const data = await res.json().catch(() => ({}));
       if (data.avoided) setAvoided(data.avoided);
       setItems((prev) => (prev ? prev.filter((i) => i.id !== item.id) : prev));
-      setSavedCount((c) => Math.max(0, c - 1));
       offerUndo(counted, [{ item, avoidedId: data.avoidedId ?? null }]);
     } catch {
       setError("Network error while removing item.");
@@ -251,7 +245,7 @@ export default function WishlistClient({
   return (
     <div className="space-y-3">
       <WishlistToolbar
-        itemCount={items !== null ? items.length : initialSavedCount}
+        itemCount={items?.length ?? 0}
         totalCost={items !== null ? items.reduce((sum, i) => sum + (i.price ?? 0), 0) : initialSumCost}
         avoided={avoided}
         onShowAvoided={() => setShowAvoided(true)}

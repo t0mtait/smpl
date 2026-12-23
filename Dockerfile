@@ -18,7 +18,7 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 # The standalone server binds to $HOSTNAME, which Docker sets to the container
-# id. Bind every interface so the in-process reminder call to 127.0.0.1 works.
+# id. Bind every interface.
 ENV HOSTNAME=0.0.0.0
 
 # The official node image already ships a `node` user at uid/gid 1000. Using

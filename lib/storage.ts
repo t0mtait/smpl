@@ -325,14 +325,15 @@ export interface PhotoSyncResult {
   errors: number;
 }
 
-let inFlightSync: Promise<PhotoSyncResult> | null = null;
+// On globalThis so that separate server bundles still share one run.
+const running = globalThis as { smplPhotoSync?: Promise<PhotoSyncResult> | null };
 
 /** Copy photos the backup bucket lacks. Overlapping calls share one run. */
 export function syncPhotoBackup(): Promise<PhotoSyncResult> {
-  inFlightSync ??= runPhotoBackupSync().finally(() => {
-    inFlightSync = null;
+  running.smplPhotoSync ??= runPhotoBackupSync().finally(() => {
+    running.smplPhotoSync = null;
   });
-  return inFlightSync;
+  return running.smplPhotoSync;
 }
 
 async function runPhotoBackupSync(): Promise<PhotoSyncResult> {
@@ -375,18 +376,6 @@ async function runPhotoBackupSync(): Promise<PhotoSyncResult> {
     return PHOTO_KEY.test(key) && !main.has(key) && !copies.has(key);
   }).length;
   return result;
-}
-
-/**
- * Returns a public CDN or serving URL if configured, otherwise null.
- */
-export function getPublicUrl(filename: string): string | null {
-  if (S3_PUBLIC_URL) {
-    const base = S3_PUBLIC_URL.replace(/\/$/, "");
-    const key = normalizeKey(filename);
-    return `${base}/${key.split("/").map(encodeURIComponent).join("/")}`;
-  }
-  return null;
 }
 
 export interface CleanupResult {

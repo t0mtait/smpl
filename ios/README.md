@@ -1,5 +1,7 @@
 # smpl. for iPhone
 
+> **Development is paused** until the web app has regular users. The code is kept, and the web API still supports it: `/api/auth/{session,login,register}`, `/api/user/profile`, `/api/stats`, `/api/wishlist`, `/api/wishlist/[id]`, `/api/wishlist/[id]/convert`, `/api/items`, `/api/items/[id]/{purgatory,offload}` and `/api/photos/[name]`.
+
 Native SwiftUI client for the existing smpl server. Version 0.1 covers the core flows: sign in, wishlist cooldown, inventory, and Purgatory.
 
 The app talks to the same cookie-session APIs as the web app. It does not rewrite the web client.

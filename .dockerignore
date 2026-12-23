@@ -6,3 +6,7 @@ data
 .test-build
 README.md
 *.log
+ios
+docs
+tests
+.github
