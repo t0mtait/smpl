@@ -91,6 +91,20 @@ const fake = (subs: SubscriptionLike[]): SubscriptionLister => ({
   old.close();
 }
 
+/* ------------------------------------------- automatic photos are opt-in */
+{
+  eq("fresh database: a new user has them off", db.createUser("p1@example.com", "P", "x").autoPhotos, false);
+
+  const old = new DatabaseSync(":memory:");
+  // A database from before v7: the column defaults to on.
+  old.exec(db.readSchema().replace("auto_photos   INTEGER NOT NULL DEFAULT 0", "auto_photos   INTEGER NOT NULL DEFAULT 1"));
+  old.exec("INSERT INTO users (email) VALUES ('on@example.com'); PRAGMA user_version = 6;");
+  db.runMigrations(old);
+  const on = old.prepare("SELECT auto_photos FROM users").get() as { auto_photos: number };
+  eq("the migration turns existing accounts off", on.auto_photos, 0);
+  old.close();
+}
+
 /* ---------------------------------------------------------- the webhook */
 async function syncChecks(): Promise<void> {
   const user = db.createUser("sync@example.com", "Sync", "x");

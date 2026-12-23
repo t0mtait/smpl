@@ -418,6 +418,26 @@ function migrateV6(d: DatabaseSync): void {
   }
 }
 
+/**
+ * v7: automatic photos become opt-in. Existing "on" values were the default,
+ * not a choice, so they are switched off too.
+ */
+function migrateV7(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    d.exec("UPDATE users SET auto_photos = 0;");
+    d.exec("PRAGMA user_version = 7;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
@@ -425,6 +445,7 @@ const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 4, run: migrateV4 },
   { version: 5, run: migrateV5 },
   { version: 6, run: migrateV6 },
+  { version: 7, run: migrateV7 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { User } from "@/lib/db";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { LegalLinks } from "@/components/LegalPage";
 import { setClientCurrency } from "@/lib/format";
 import { compressImage } from "@/lib/image-compression";
 import ProfileSection, { type ProfilePayload, type ProfileResult } from "./ProfileSection";
@@ -301,6 +302,10 @@ export default function AccountClient({ initialUser, initialCategories = [], str
           setConfirmCancelSub={setConfirmCancelSub}
         />
       </div>
+
+      <p className="text-center text-xs text-muted">
+        <LegalLinks />
+      </p>
 
       <ConfirmDialog
         open={confirmCancelSub}

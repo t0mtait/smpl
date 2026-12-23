@@ -10,7 +10,8 @@ export function createUser(email: string, name: string, passwordHash: string): U
   const normalizedEmail = email.trim().toLowerCase();
   const newUserId = withTransaction((d) => {
     const res = d
-      .prepare("INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)")
+      // auto_photos is explicit: older databases still default the column to 1.
+      .prepare("INSERT INTO users (email, name, password_hash, auto_photos) VALUES (?, ?, ?, 0)")
       .run(normalizedEmail, name, passwordHash);
     const id = Number(res.lastInsertRowid);
     // Seed default 5 categories for the new user
@@ -131,7 +132,7 @@ function toUser(row: Record<string, unknown>): User {
     name: String(row.name ?? ""),
     avatarPath: (row.avatar_path as string | null) ?? null,
     currency: (row.currency as string) || "USD",
-    autoPhotos: row.auto_photos === undefined ? true : Number(row.auto_photos) !== 0,
+    autoPhotos: Number(row.auto_photos ?? 0) !== 0,
     // Without billing (self-hosted) every account has everything. The stored
     // plan is left alone, so turning Stripe on restores it.
     plan: !isBillingEnabled() || row.plan === "premium" ? "premium" : "free",

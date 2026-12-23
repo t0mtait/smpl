@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
   avatar_path   TEXT,
   currency      TEXT    NOT NULL DEFAULT 'USD',
   email_reminders INTEGER NOT NULL DEFAULT 1,
-  auto_photos   INTEGER NOT NULL DEFAULT 1,
+  auto_photos   INTEGER NOT NULL DEFAULT 0,
   -- A bootstrap account holds data that predates accounts. It has no
   -- password, cannot log in, and is claimed by the first real registration.
   is_bootstrap  INTEGER NOT NULL DEFAULT 0,

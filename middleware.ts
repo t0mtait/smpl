@@ -27,6 +27,8 @@ const PUBLIC_PREFIXES = [
   "/api/storage/cleanup",
   "/api/stripe/webhook",
   "/welcome",
+  "/privacy",
+  "/terms",
   "/manifest.webmanifest",
   "/opengraph-image",
   "/twitter-image",

@@ -16,6 +16,7 @@ import {
 } from "@/components/icons";
 import GuestCooldown from "@/components/GuestCooldown";
 import LandingTracker from "@/components/LandingTracker";
+import { LegalLinks } from "@/components/LegalPage";
 import {
   FaqAccordion,
   InteractivePreviewWidget,
@@ -430,8 +431,9 @@ export default async function WelcomePage() {
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-6 text-[13px] text-muted sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-center gap-4 px-4 py-6 text-[13px] text-muted sm:px-6">
           <span>© {new Date().getFullYear()} smpl.</span>
+          <LegalLinks />
         </div>
       </footer>
     </div>

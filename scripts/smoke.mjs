@@ -105,6 +105,13 @@ try {
 
   const row = (name) => page.locator("tbody tr", { hasText: name });
 
+  await step("the privacy and terms pages are public", async () => {
+    for (const [url, title] of [["/privacy", "Privacy"], ["/terms", "Terms"]]) {
+      await page.goto(`${base}${url}`);
+      await page.getByRole("heading", { level: 1, name: title }).waitFor();
+    }
+  });
+
   await step("sign in and land on the dashboard", async () => {
     await page.goto(`${base}/auth/login`);
     await page.fill("#email", EMAIL);

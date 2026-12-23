@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
+import { LegalLinks } from "@/components/LegalPage";
 
 interface Props {
   mode: "login" | "register";
@@ -184,6 +185,12 @@ function AuthFormInner({ mode, googleEnabled = false }: Props) {
           </>
         )}
       </form>
+
+      {isRegister && (
+        <p className="mt-5 text-center text-[13px] text-muted">
+          <LegalLinks />
+        </p>
+      )}
 
       <p className="mt-5 text-center text-[13px] text-muted">
         {isRegister ? (
