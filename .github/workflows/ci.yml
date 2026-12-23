@@ -1,0 +1,39 @@
+name: CI
+
+# Railway only offers "Wait for CI" when a workflow runs on push to the
+# deployed branch.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run lint
+      # Smoke before check: the build generates next-env.d.ts, which git
+      # ignores and tsc needs.
+      - run: npm run smoke
+      - run: npm run check
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t smpl-ci .
+      # lib/ files are copied into the image by hand; importing them proves
+      # none is missing.
+      - run: >-
+          docker run --rm --entrypoint node smpl-ci -e
+          "import('./lib/db.ts').then(() => import('./lib/backup.ts')).then(() => console.log('ok'))"

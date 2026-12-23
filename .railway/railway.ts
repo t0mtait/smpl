@@ -9,7 +9,7 @@ export default defineRailway(() => {
   const data = volume("smpl-volume", { region: "europe-west4-drams3a", sizeMB: 5000 });
 
   const smpl = service("smpl", {
-    source: github("t0mtait/smpl", { branch: "master", checkSuites: false }),
+    source: github("t0mtait/smpl", { branch: "master", checkSuites: true }),
     build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "Dockerfile" },
     deploy: { restartPolicyType: "ON_FAILURE", restartPolicyMaxRetries: 10 },
     volumeMounts: { "/app/data": data },
