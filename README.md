@@ -116,6 +116,8 @@ The hosted app's Railway settings, including the `/app/data` volume, live in `.r
 
 ## Environment Configuration
 
+Without `STRIPE_SECRET_KEY`, every account has all features: a self-hosted install has no Free limits and no billing screens.
+
 | Variable | Default | Description |
 |---|---|---|
 | `SMPL_DATA_DIR` (or `DECLUTTER_DATA_DIR`) | `./data` | Directory where SQLite database and file uploads are stored |

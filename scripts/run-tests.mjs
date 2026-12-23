@@ -109,7 +109,13 @@ function runSuite(name, args) {
   const run = spawnSync("node", args, {
     cwd: ROOT,
     encoding: "utf8",
-    env: { ...process.env, SMPL_DATA_DIR: tmp, DECLUTTER_DATA_DIR: tmp },
+    env: {
+      ...process.env,
+      SMPL_DATA_DIR: tmp,
+      DECLUTTER_DATA_DIR: tmp,
+      // Plan tests cover the hosted case. The key is fake: no test calls Stripe.
+      STRIPE_SECRET_KEY: "sk_test_fake",
+    },
   });
   process.stdout.write(run.stdout || "");
   process.stderr.write(run.stderr || "");

@@ -28,6 +28,15 @@ export default function SubscriptionSection({
   handleSubscribe: (plan: "free" | "premium", interval?: Interval) => void | Promise<void>;
   setConfirmCancelSub: (v: boolean) => void;
 }) {
+  if (!stripeEnabled) {
+    return (
+      <section id="subscription" className="card p-4 sm:p-5 scroll-mt-6 h-full">
+        <h2 className="display text-lg">Membership & plan</h2>
+        <p className="mt-1 text-xs text-muted">Everything is included on your own server.</p>
+      </section>
+    );
+  }
+
   return (
         <section id="subscription" className="card p-4 sm:p-5 scroll-mt-6 flex flex-col h-full justify-between">
           <div>
@@ -80,13 +89,6 @@ export default function SubscriptionSection({
             >
               {subMsg.text}
             </div>
-          )}
-
-          {!stripeEnabled && (
-            <p className="mt-3 rounded-lg border border-line bg-wash px-3 py-2 text-xs text-muted">
-              Billing is not configured on this server, so plans can&apos;t be changed here.
-              Self-hosting smpl? Everything you own stays free on your own install.
-            </p>
           )}
 
           {/* Pricing selector */}

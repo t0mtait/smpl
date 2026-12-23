@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb, withTransaction } from "./connection.ts";
 import { scheduleAutoBackup } from "../backup.ts";
+import { isBillingEnabled } from "../billing.ts";
 import type { OAuthAccount, User } from "./types.ts";
 
 /* ------------------------------------------------------------------ users */
@@ -131,7 +132,9 @@ function toUser(row: Record<string, unknown>): User {
     avatarPath: (row.avatar_path as string | null) ?? null,
     currency: (row.currency as string) || "USD",
     autoPhotos: row.auto_photos === undefined ? true : Number(row.auto_photos) !== 0,
-    plan: ((row.plan as string) || "free") === "premium" ? "premium" : "free",
+    // Without billing (self-hosted) every account has everything. The stored
+    // plan is left alone, so turning Stripe on restores it.
+    plan: !isBillingEnabled() || row.plan === "premium" ? "premium" : "free",
     subscriptionInterval: (row.subscription_interval as "monthly" | "yearly" | "trial") ?? null,
     subscriptionRenewsAt: (row.subscription_renews_at as string) ?? null,
     stripeCustomerId: (row.stripe_customer_id as string | null) ?? null,

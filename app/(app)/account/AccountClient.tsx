@@ -215,16 +215,6 @@ export default function AccountClient({ initialUser, initialCategories = [], str
     targetPlan: "free" | "premium",
     targetInterval: Interval = uiSubInterval
   ) => {
-    // Self-hosted installs have no billing provider: say so plainly instead of
-    // hitting a checkout endpoint that cannot work (spec 2.1).
-    if (!stripeEnabled) {
-      setSubMsg({
-        type: "success",
-        text: "Billing isn't configured on this server, so plans can't be changed here. Everything you own stays free on your own install.",
-      });
-      return;
-    }
-
     setSubBusy(true);
     setSubMsg(null);
     try {

@@ -21,6 +21,7 @@ interface TopNavbarProps {
   email: string;
   avatarPath?: string | null;
   plan: string;
+  billingEnabled: boolean;
 }
 
 function resolveViewMeta(pathname: string, possessiveName: string) {
@@ -94,6 +95,7 @@ export function TopNavbar({
   email,
   avatarPath,
   plan,
+  billingEnabled,
 }: TopNavbarProps) {
   const pathname = usePathname();
   const { title, icon, badgeClass } = resolveViewMeta(pathname, possessiveName);
@@ -138,7 +140,7 @@ export function TopNavbar({
               <span className="max-w-[9rem] truncate text-[13px] font-semibold text-ink group-hover:text-accent transition-colors">
                 {accountName}
               </span>
-              {plan === "premium" ? (
+              {!billingEnabled ? null : plan === "premium" ? (
                 <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent">
                   PRO
                 </span>

@@ -17,6 +17,7 @@ import {
   IconSparkles,
 } from "@/components/icons";
 import { requireUser } from "@/lib/auth";
+import { isBillingEnabled } from "@/lib/billing";
 import { Snowfall } from "@/components/Snowfall";
 import { UndoToastProvider } from "@/components/UndoToast";
 
@@ -40,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Server-side gate: no account, no app. Every page in this group is
   // account-scoped, so this is the single choke point.
   const user = await requireUser();
+  const billingEnabled = isBillingEnabled();
   const accountName = user.name?.trim() || user.email.split("@")[0] || "User";
   const possessiveName = `${accountName}'${accountName.toLowerCase().endsWith("s") ? "" : "s"}`;
   return (
@@ -110,7 +112,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 {accountName}
               </span>
             </div>
-            {user.plan === "premium" ? (
+            {!billingEnabled ? null : user.plan === "premium" ? (
               <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent">
                 PRO
               </span>
@@ -131,6 +133,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           email={user.email}
           avatarPath={user.avatarPath}
           plan={user.plan}
+          billingEnabled={billingEnabled}
         />
 
         <main className="min-w-0 flex-1">

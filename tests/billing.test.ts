@@ -4,6 +4,7 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import * as db from "../lib/db.ts";
+import { canDownloadExport } from "../lib/account-privacy.ts";
 import {
   hasUsedTrial,
   liveSubscriptions,
@@ -130,7 +131,20 @@ async function syncChecks(): Promise<void> {
   check("a Stripe error propagates", threw);
 }
 
+/* ---------------------------------------------------------- self-hosted */
+async function selfHostedChecks(): Promise<void> {
+  const host = db.createUser("self@example.com", "Self", "x");
+  const key = process.env.STRIPE_SECRET_KEY;
+  delete process.env.STRIPE_SECRET_KEY;
+  const open = db.getUserById(host.id)!;
+  eq("without billing a Free user reads as premium", open.plan, "premium");
+  check("and may export CSV", canDownloadExport(open.plan, "csv"));
+  process.env.STRIPE_SECRET_KEY = key;
+  eq("with billing back they read as Free", db.getUserById(host.id)!.plan, "free");
+}
+
 syncChecks()
+  .then(selfHostedChecks)
   .then(() => {
     console.log(`\nBilling tests: ${passed} passed, ${failed} failed.`);
     if (failed > 0) process.exit(1);

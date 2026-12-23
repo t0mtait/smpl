@@ -194,6 +194,14 @@ try {
     assert(!/coming soon/i.test(await card.innerText()), "plan card still says Coming soon");
   });
 
+  await step("self-hosted: a sixth category can be added", async () => {
+    const added = await page.request.post(`${base}/api/user/categories`, {
+      data: { action: "add_category", category: "smoke-sixth" },
+    });
+    assert(added.ok(), `adding a sixth category returned ${added.status()}`);
+    assert((await added.json()).categories.length >= 6, "fewer than six categories");
+  });
+
   await step("no uncaught page errors", async () => {
     assert(pageErrors.length === 0, pageErrors.join("; "));
   });
