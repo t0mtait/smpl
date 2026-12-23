@@ -153,7 +153,9 @@ npm test
 
 ## License
 
-MIT License. Feel free to use, modify, and self-host for your personal inventory management.
+[MIT License](LICENSE). Feel free to use, modify, and self-host for your personal inventory management.
+
+The Lora font in `fonts/` is under the SIL Open Font License ([`fonts/Lora-OFL.txt`](fonts/Lora-OFL.txt)).
 
 ## Social sign-in
 
