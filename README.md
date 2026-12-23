@@ -108,6 +108,10 @@ With R2/S3 configured, database snapshots are uploaded under `backups/`.
 - **Startup:** with no local database, the app restores the latest snapshot. If R2 cannot be read, it stops instead of starting empty, so existing backups are not overwritten.
 - **Photos have no copy outside the main bucket.** Snapshots contain the database only.
 
+### Railway
+
+The hosted app's Railway settings, including the `/app/data` volume, live in `.railway/railway.ts`. Preview changes with `railway config plan` and apply them with `railway config apply`. Read the plan first: removing the volume from the file detaches the production database.
+
 ---
 
 ## Environment Configuration
