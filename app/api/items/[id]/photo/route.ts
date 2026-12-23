@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getItem, updateItem } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
-import { saveFile, safeDeleteItemPhoto } from "@/lib/storage";
+import { saveFile, trashPhoto } from "@/lib/storage";
 import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -63,7 +63,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
   // Remove the previous photo (unless a duplicate still points at it).
   if (item.photoPath && item.photoPath !== filename) {
-    await safeDeleteItemPhoto(item.photoPath);
+    await trashPhoto(item.photoPath, user.id);
   }
   return NextResponse.json({ item: updated, photoPath: filename, bytes: bytes.length });
 }

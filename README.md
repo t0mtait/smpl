@@ -99,6 +99,15 @@ docker compose up -d
 
 The container runs on port `5011` by default with persistent SQLite data and uploads stored in `./data`.
 
+### Backups
+
+With R2/S3 configured, database snapshots are uploaded under `backups/`.
+
+- **Kept:** the 14 newest snapshots, plus the newest snapshot of each UTC day for 30 days.
+- **Deleted photos** stay in storage for 30 days, so restoring an older database does not leave broken images. Deleting an account removes its photos at once.
+- **Startup:** with no local database, the app restores the latest snapshot. If R2 cannot be read, it stops instead of starting empty, so existing backups are not overwritten.
+- **Photos have no copy outside the main bucket.** Snapshots contain the database only.
+
 ---
 
 ## Environment Configuration

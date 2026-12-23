@@ -7,7 +7,12 @@ import {
   confirmationMatches,
   settleBillingBeforeDelete,
 } from "@/lib/account-privacy";
-import { countItemsByPhotoPath, deleteUserAccount, getUserById } from "@/lib/db";
+import {
+  countItemsByPhotoPath,
+  deleteUserAccount,
+  getUserById,
+  insertPhotoTrash,
+} from "@/lib/db";
 import { deleteFile } from "@/lib/storage";
 import { isStripeConfigured, stripe } from "@/lib/stripe";
 
@@ -76,11 +81,8 @@ export async function DELETE(req: Request) {
 
   for (const photoPath of deleted.photoPaths) {
     if (countItemsByPhotoPath(photoPath) > 0) continue;
-    try {
-      await deleteFile(photoPath);
-    } catch {
-      /* the account is already gone; a leftover file is logged by storage */
-    }
+    // The account is already gone. trashed_at 0 makes the next purge retry.
+    if (!(await deleteFile(photoPath))) insertPhotoTrash(photoPath, user.id, 0);
   }
 
   const jar = await cookies();

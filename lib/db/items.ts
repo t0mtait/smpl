@@ -464,3 +464,38 @@ export function listDisposals(ownerId: number): Disposal[] {
     notes: String(r.notes ?? ""),
   }));
 }
+
+/* ---------------------------------------------------------- photo trash */
+
+/** Whether any item or avatar still points at this photo. */
+export function isPhotoReferenced(photoPath: string): boolean {
+  return !!getDb()
+    .prepare(
+      `SELECT 1 FROM items WHERE photo_path = ?
+       UNION ALL SELECT 1 FROM users WHERE avatar_path = ? LIMIT 1`
+    )
+    .get(photoPath, photoPath);
+}
+
+/** An existing row keeps its original time. */
+export function insertPhotoTrash(photoPath: string, ownerId: number, trashedAt: number): void {
+  getDb()
+    .prepare("INSERT OR IGNORE INTO photo_trash (path, owner_id, trashed_at) VALUES (?, ?, ?)")
+    .run(photoPath, ownerId, trashedAt);
+}
+
+export function hasPhotoTrash(photoPath: string): boolean {
+  return !!getDb().prepare("SELECT 1 FROM photo_trash WHERE path = ?").get(photoPath);
+}
+
+/** Paths trashed before `cutoff`, oldest first. */
+export function listExpiredPhotoTrash(cutoff: number, limit?: number): string[] {
+  const rows = getDb()
+    .prepare("SELECT path FROM photo_trash WHERE trashed_at < ? ORDER BY trashed_at LIMIT ?")
+    .all(cutoff, limit ?? -1) as { path: string }[];
+  return rows.map((r) => r.path);
+}
+
+export function deletePhotoTrash(photoPath: string): void {
+  getDb().prepare("DELETE FROM photo_trash WHERE path = ?").run(photoPath);
+}

@@ -8,7 +8,13 @@ import {
   ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
 import { UPLOAD_DIR, getDb } from "./db/connection.ts";
-import { countItemsByPhotoPath } from "./db/items.ts";
+import {
+  deletePhotoTrash,
+  hasPhotoTrash,
+  insertPhotoTrash,
+  isPhotoReferenced,
+  listExpiredPhotoTrash,
+} from "./db/items.ts";
 
 // Cloudflare R2 / S3 Configuration from environment
 const S3_ENDPOINT = process.env.R2_ENDPOINT || process.env.S3_ENDPOINT;
@@ -45,6 +51,19 @@ function getS3Client(): S3Client {
     });
   }
   return s3Client;
+}
+
+/** Tests only: swap in an in-memory client. */
+export function setS3ClientForTesting(client: Pick<S3Client, "send"> | null): void {
+  s3Client = client as S3Client | null;
+}
+
+/** Storage could not be read, so whether the object exists is unknown. */
+export class StorageUnavailableError extends Error {
+  constructor(key: string, cause: unknown) {
+    super(`Storage is unavailable; could not read ${key}`, { cause });
+    this.name = "StorageUnavailableError";
+  }
 }
 
 function normalizeKey(filename: string): string {
@@ -91,7 +110,9 @@ export async function saveFile({ filename, buffer, contentType }: PutFileOptions
 }
 
 /**
- * Retrieves a file's binary data and content type from object storage or local filesystem.
+ * Retrieves a file's binary data and content type from object storage or local
+ * filesystem. null means the object does not exist; an R2 failure with no local
+ * copy throws StorageUnavailableError.
  */
 export async function getFile(filename: string): Promise<{ buffer: Buffer; contentType?: string } | null> {
   const key = normalizeKey(filename);
@@ -105,7 +126,7 @@ export async function getFile(filename: string): Promise<{ buffer: Buffer; conte
           Key: key,
         })
       );
-      if (!res.Body) return null;
+      if (!res.Body) throw new Error("Response had no body");
       const byteArray = await res.Body.transformToByteArray();
       return {
         buffer: Buffer.from(byteArray),
@@ -120,7 +141,7 @@ export async function getFile(filename: string): Promise<{ buffer: Buffer; conte
       if (fs.existsSync(localPath)) {
         return { buffer: fs.readFileSync(localPath) };
       }
-      return null;
+      throw new StorageUnavailableError(key, err);
     }
   }
 
@@ -133,10 +154,12 @@ export async function getFile(filename: string): Promise<{ buffer: Buffer; conte
 }
 
 /**
- * Deletes a file from storage. Non-fatal if missing.
+ * Deletes a file from storage. Never throws: returns true when the file is gone
+ * or was already missing, false when the R2 or local deletion failed.
  */
-export async function deleteFile(filename: string): Promise<void> {
+export async function deleteFile(filename: string): Promise<boolean> {
   const key = normalizeKey(filename);
+  let ok = true;
 
   if (isS3Configured) {
     try {
@@ -147,30 +170,62 @@ export async function deleteFile(filename: string): Promise<void> {
           Key: key,
         })
       );
-    } catch {
-      // non-fatal
+    } catch (err) {
+      console.warn(`[storage] Failed to delete ${key} from the bucket:`, err);
+      ok = false;
     }
   }
 
   // Check and delete local file as well if present
   const localPath = resolveLocalPath(filename);
-  if (fs.existsSync(localPath)) {
-    try {
-      fs.unlinkSync(localPath);
-    } catch {
-      // non-fatal
+  try {
+    fs.unlinkSync(localPath);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+      console.warn(`[storage] Failed to delete local file ${localPath}:`, err);
+      ok = false;
     }
+  }
+  return ok;
+}
+
+/** Deleted photos are kept this long, so an older database still finds them. */
+export const PHOTO_TRASH_DAYS = 30;
+
+/**
+ * Mark a photo for deletion once nothing references it. Call AFTER the DB row
+ * has been deleted/updated so the reference check is current.
+ */
+export async function trashPhoto(photoPath: string | null | undefined, ownerId: number): Promise<void> {
+  if (!photoPath) return;
+  if (isPhotoReferenced(photoPath)) return;
+  insertPhotoTrash(photoPath, ownerId, Date.now());
+  try {
+    await purgeExpiredPhotos({ limit: 10 });
+  } catch (err) {
+    console.warn("[storage] Failed to purge expired photos:", err);
   }
 }
 
-/**
- * Delete a photo file only when no item references it any more. Call AFTER
- * the DB row has been deleted/updated so the reference count is current.
- */
-export async function safeDeleteItemPhoto(photoPath: string | null | undefined): Promise<void> {
-  if (!photoPath) return;
-  if (countItemsByPhotoPath(photoPath) > 0) return;
-  await deleteFile(photoPath);
+/** Delete trashed photos older than PHOTO_TRASH_DAYS, oldest first. */
+export async function purgeExpiredPhotos({
+  now = Date.now(),
+  limit,
+}: { now?: number; limit?: number } = {}): Promise<{ deleted: number; errors: number }> {
+  const cutoff = now - PHOTO_TRASH_DAYS * 24 * 60 * 60 * 1000;
+  let deleted = 0;
+  let errors = 0;
+  for (const photoPath of listExpiredPhotoTrash(cutoff, limit)) {
+    if (isPhotoReferenced(photoPath)) {
+      deletePhotoTrash(photoPath);
+    } else if (await deleteFile(photoPath)) {
+      deletePhotoTrash(photoPath);
+      deleted++;
+    } else {
+      errors++;
+    }
+  }
+  return { deleted, errors };
 }
 
 /**
@@ -207,58 +262,58 @@ export function getPublicUrl(filename: string): string | null {
 
 export interface CleanupResult {
   scanned: number;
+  trashed: number;
   deleted: number;
-  freedBytes: number;
   errors: number;
 }
 
+/** The only bucket keys cleanup may touch: uploaded item photos and avatars. */
+const PHOTO_KEY = /^u\d+-(item|avatar)-[^/]+$/;
+
 /**
- * Scans storage for orphaned photos that are no longer referenced by any
- * item or user avatar in the database, and deletes them to reclaim disk space.
+ * Scans local disk and the bucket for photos that no item or user avatar
+ * references, and moves them to the trash. Then purges expired trash. Trashing
+ * first also protects an upload whose database row is not written yet.
  */
 export async function cleanupOrphanedPhotos(): Promise<CleanupResult> {
   const d = getDb();
-  const itemPhotos = d
-    .prepare("SELECT photo_path FROM items WHERE photo_path IS NOT NULL")
-    .all() as { photo_path: string }[];
-  const userAvatars = d
-    .prepare("SELECT avatar_path FROM users WHERE avatar_path IS NOT NULL")
-    .all() as { avatar_path: string }[];
+  const referenced = d
+    .prepare(
+      `SELECT photo_path AS p FROM items WHERE photo_path IS NOT NULL
+       UNION SELECT avatar_path FROM users WHERE avatar_path IS NOT NULL`
+    )
+    .all() as { p: string }[];
+  const activeBasenames = new Set(referenced.map((row) => path.basename(row.p)));
 
-  const activeBasenames = new Set<string>();
-  for (const row of itemPhotos) {
-    if (row.photo_path) activeBasenames.add(path.basename(row.photo_path));
-  }
-  for (const row of userAvatars) {
-    if (row.avatar_path) activeBasenames.add(path.basename(row.avatar_path));
-  }
-
-  let scanned = 0;
-  let deleted = 0;
-  let freedBytes = 0;
+  const found = new Set<string>();
   let errors = 0;
 
   if (fs.existsSync(UPLOAD_DIR)) {
-    const files = fs.readdirSync(UPLOAD_DIR);
-    for (const f of files) {
+    for (const f of fs.readdirSync(UPLOAD_DIR)) {
       if (f.startsWith(".")) continue;
-      scanned++;
-      if (!activeBasenames.has(f)) {
-        try {
-          const filePath = path.join(UPLOAD_DIR, f);
-          const stat = fs.statSync(filePath);
-          if (stat.isFile()) {
-            freedBytes += stat.size;
-            fs.unlinkSync(filePath);
-            deleted++;
-          }
-        } catch {
-          errors++;
-        }
+      try {
+        if (fs.statSync(path.join(UPLOAD_DIR, f)).isFile()) found.add(f);
+      } catch {
+        errors++;
       }
     }
   }
 
-  return { scanned, deleted, freedBytes, errors };
-}
+  if (isS3Configured) {
+    for (const { key } of await listFiles("u")) {
+      if (PHOTO_KEY.test(key)) found.add(key);
+    }
+  }
 
+  let trashed = 0;
+  const now = Date.now();
+  for (const name of found) {
+    if (activeBasenames.has(name) || hasPhotoTrash(name)) continue;
+    const owner = /^u(\d+)-/.exec(name);
+    insertPhotoTrash(name, owner ? Number(owner[1]) : 0, now);
+    trashed++;
+  }
+
+  const purged = await purgeExpiredPhotos();
+  return { scanned: found.size, trashed, deleted: purged.deleted, errors: errors + purged.errors };
+}

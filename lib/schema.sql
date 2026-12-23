@@ -178,3 +178,12 @@ CREATE TABLE IF NOT EXISTS analytics_events (
 
 CREATE INDEX IF NOT EXISTS idx_analytics_event_date ON analytics_events(event, created_at);
 CREATE INDEX IF NOT EXISTS idx_analytics_user ON analytics_events(user_id, created_at);
+
+-- Photos waiting out the deletion delay. No foreign key on owner_id: a row may
+-- outlive its user while a failed deletion is retried.
+CREATE TABLE IF NOT EXISTS photo_trash (
+  path       TEXT PRIMARY KEY,
+  owner_id   INTEGER NOT NULL,
+  trashed_at INTEGER NOT NULL  -- Unix milliseconds
+);
+CREATE INDEX IF NOT EXISTS idx_photo_trash_time ON photo_trash(trashed_at);

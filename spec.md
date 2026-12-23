@@ -1,6 +1,206 @@
-# smpl. — Open Ticket Spec (`spec.md`)
+# smpl. — Spec (`spec.md`)
 
-Implements every open ticket in the Plane project **GOSMPL** as of 2026-12-22: GOSMPL-5, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19.
+**Implement Task 11 only.** Tasks 1–10 below are finished and kept for reference. Do not redo them.
+
+If anything in Tasks 1–10 or in `specs.md` (an older, finished spec) conflicts with Task 11, **Task 11 wins**.
+
+- **Repository:** `/home/tom/Repositories/smpl`. Task 11 is written against commit `4a876c9`.
+- **Stack:** Next.js 15 App Router, React 19, TypeScript 5, Node 22 `node:sqlite`, Tailwind 3, Cloudflare R2 through `@aws-sdk/client-s3`.
+- Line numbers drift as you edit. Find code by function name or quoted text.
+
+---
+
+## Task 11 — Backup and photo storage safety (current work)
+
+### Goal
+
+Photos live in the R2 bucket root, one object each. Database snapshots live under `backups/`. That layout is fine and stays. Fix these four problems:
+
+| # | Problem | Fix |
+|---|---|---|
+| 1 | Only the newest 14 snapshots are kept, at most one per 5 minutes, so about 70 minutes of editing can erase all older history. | Also keep one snapshot per day for 30 days. |
+| 2 | `getFile` returns `null` on any R2 error, so an outage at first startup looks like "no backup". The app starts empty, and its next backup overwrites `smpl-latest`. | Report errors as errors, and refuse to start. |
+| 3 | Deleting a photo removes it at once, so restoring an older database leaves broken images. | Delay photo deletion by 30 days. |
+| 4 | Orphan cleanup scans only the local disk, never R2. | Scan R2 as well. |
+
+### Rules
+
+1. Never modify anything in `data/` or `.env.local`. Never contact the real R2 bucket, including from tests.
+2. Migrations must not lose data. Add a new version; do not edit versions 1–4.
+3. Add no npm dependencies.
+4. Keep `lib/db.ts` as the barrel for `lib/db/*`.
+5. `scripts/run-tests.mjs` lists every compiled file and suite, and `Dockerfile` copies `lib/*.ts` files one by one. Update them if you add files. This task needs no new `lib/` files.
+6. Relative imports in `lib/` keep their `.ts` extension.
+7. Work on a new branch: `git switch -c backup-photo-safety`. Do not push, deploy, or change anything in Plane.
+8. Snapshot stamps are UTC by design. The local-date rule for user-facing dates does not apply to them.
+
+#### Out of scope
+
+- Moving photos to a new prefix, or bundling them.
+- Compressing snapshots or reducing the number of uploads per backup.
+- Copying photos to a second bucket.
+- Changing the 5-minute backup interval.
+- Changing UI text.
+
+
+### 11.1 Snapshot retention (`lib/backup.ts`)
+
+Keep `BACKUP_RETENTION = 14`. Add `DAILY_BACKUP_RETENTION_DAYS = 30` and an exported pure function:
+
+```ts
+export function selectStaleBackupStamps(stamps: string[], now: Date): string[]
+```
+
+Stamps look like `2026-12-23T03-00-00-000Z`, so they sort chronologically and the first 10 characters are the UTC date. A stamp is kept if either is true:
+
+- It is one of the 14 newest.
+- It is the newest stamp of its UTC date, and that date is one of the 30 UTC dates ending today (today included).
+
+Everything else is stale. Input may be unsorted or contain duplicates.
+
+`pruneTimestampedBackups` uses this function and deletes both the `.sqlite` and `.json` object of each stale stamp. It must never touch the `*-latest.*` keys. A pruning failure stays a warning and does not fail the backup.
+
+### 11.2 Fail safely when R2 is unavailable
+
+#### 11.2.1 `getFile` (`lib/storage.ts`)
+
+- Object missing (`NoSuchKey`): return `null`, as now.
+- Any other R2 error: keep the existing local-file fallback. If there is no local file, **throw** `StorageUnavailableError`, a new exported `Error` subclass with the original error as `cause`.
+
+Update the callers:
+
+- `app/api/photos/[name]/route.ts`: catch `StorageUnavailableError` and return 503 with `Cache-Control: no-store`.
+- `app/api/items/[id]/duplicate/route.ts`: its existing `try/catch` already handles this. No change.
+
+#### 11.2.2 Startup restore (`lib/backup.ts`, `instrumentation.ts`)
+
+`tryRestoreDatabaseFromStorage` returns early, as now, if a local database exists or R2 is not configured. Otherwise, for each candidate key in the existing order:
+
+- `null`: the object does not exist. Try the next key.
+- Non-empty file: restore it and return `true`.
+- Empty file, or any error reading or writing: throw. Do not try the next key, because an older candidate must not silently replace a newer one.
+
+Return `false` and start empty only when every candidate is confirmed missing.
+
+In `instrumentation.ts`, if the restore throws, log an error saying that startup was stopped to protect existing backups, then call `process.exit(1)`. Do not swallow the error. The container restart policy handles retries.
+
+#### 11.2.3 Manual restore (`scripts/restore-db.mjs`)
+
+Apply the same rule: on an error or an empty file, print it, set `process.exitCode = 1` and stop without trying the next key. Leave the current local database in place when the download fails.
+
+### 11.3 Delayed photo deletion
+
+#### 11.3.1 Schema version 5
+
+Add `migrateV5` in `lib/db/migrations.ts`, following the pattern of `migrateV4`, and add the same table to `lib/schema.sql`:
+
+```sql
+CREATE TABLE IF NOT EXISTS photo_trash (
+  path       TEXT PRIMARY KEY,
+  owner_id   INTEGER NOT NULL,
+  trashed_at INTEGER NOT NULL  -- Unix milliseconds
+);
+CREATE INDEX IF NOT EXISTS idx_photo_trash_time ON photo_trash(trashed_at);
+```
+
+`owner_id` deliberately has no foreign key: a row may outlive its user while a failed deletion is retried. Use `0` when the owner is unknown.
+
+Put the small query helpers for this table in `lib/db/items.ts`. Include a reference check that covers both `items.photo_path` and `users.avatar_path`.
+
+#### 11.3.2 Storage functions (`lib/storage.ts`)
+
+- **`deleteFile`** returns `Promise<boolean>`: `true` when the file is gone or was already missing, and `false` when the R2 or local deletion failed. Log failures. It still never throws.
+- **`PHOTO_TRASH_DAYS = 30`**, exported.
+- **`trashPhoto(path, ownerId)`** replaces `safeDeleteItemPhoto`. It does nothing for an empty path or a photo that is still referenced. Otherwise it inserts a `photo_trash` row with the current time. If a row already exists, keep its original time. Then it runs `purgeExpiredPhotos` with a limit of 10, so expired files are removed without a cron job. A purge failure must not fail the request.
+- **`purgeExpiredPhotos({ now?, limit? })`** processes rows older than 30 days, oldest first:
+  - Referenced again: remove the row and keep the file.
+  - Otherwise: call `deleteFile`. Remove the row only if it returned `true`, so failures are retried.
+  - Return `{ deleted, errors }`.
+
+#### 11.3.3 Callers
+
+Always call `trashPhoto` **after** the database change.
+
+| File | Change |
+|---|---|
+| `app/api/items/[id]/route.ts` (PATCH and DELETE) | `safeDeleteItemPhoto` → `trashPhoto` |
+| `app/api/items/[id]/photo/route.ts` | same |
+| `app/api/items/bulk/route.ts` | same |
+| `app/api/items/[id]/auto-photo/route.ts` | same for `previousPath`. Keep the immediate `deleteFile(filename)` for the new file that was never attached. |
+| `app/api/user/avatar/route.ts` (POST) | Save the new file, update the user, then trash the old avatar. It currently deletes the old one first. |
+| `app/api/user/avatar/route.ts` (DELETE) | Update the user, then trash the old avatar. |
+
+Remove `safeDeleteItemPhoto` once nothing uses it.
+
+#### 11.3.4 Account deletion stays immediate
+
+Someone who deletes their account must not have photos kept for another 30 days.
+
+- `deleteUserAccount` (`lib/db/users.ts`) also adds the paths of that owner's `photo_trash` rows to `photoPaths`, and deletes those rows, in the same transaction.
+- `app/api/user/account/route.ts` keeps deleting files immediately. If `deleteFile` returns `false`, insert a `photo_trash` row with `trashed_at = 0` so the next purge retries it.
+
+### 11.4 Orphan cleanup covers R2 (`cleanupOrphanedPhotos`)
+
+An orphan is a stored photo with no referencing item or avatar and no `photo_trash` row. Cleanup **moves orphans to the trash** instead of deleting them. This also protects an upload whose database row has not been written yet.
+
+1. Scan local files in `UPLOAD_DIR`, as now (skip dotfiles and directories).
+2. If R2 is configured, also scan it with `listFiles("u")`. Consider only keys matching `/^u\d+-(item|avatar)-[^/]+$/`. Never touch any other key, especially `backups/`.
+3. Insert a `photo_trash` row for each orphan. Take the owner from the `u<id>-` prefix, or use `0`. Count a photo found in both places once.
+4. Run `purgeExpiredPhotos` without a limit.
+
+If listing R2 fails, let the error propagate so the endpoint returns its existing 500.
+
+`CleanupResult` becomes `{ scanned, trashed, deleted, errors }`. `freedBytes` is removed; only the operator endpoint returns it.
+
+
+### 11.5 Tests
+
+**Update existing tests:**
+
+- `tests/features.test.ts` and `tests/permissions.test.ts` expect cleanup to delete orphans at once. They should now expect: the first cleanup trashes orphans and leaves the files, and a purge with `now` 31 days later deletes them. Active photos survive both.
+- `tests/lifecycle.test.ts` expects schema version 4. Change it to 5.
+
+**Add to `tests/backup.test.ts`** for `selectStaleBackupStamps`:
+
+- 20 snapshots in one day keep the 14 newest.
+- A burst of 14 snapshots today does not remove the daily snapshot from each earlier day.
+- Within an older day, only the newest snapshot is kept.
+- Day 30 is kept and day 31 is stale, given 14 newer snapshots.
+- The 14 newest are kept even if all are older than 30 days.
+- Unsorted and duplicate input works.
+
+**Add `tests/storage-r2.test.ts`** and register it in `scripts/run-tests.mjs`. Use an in-memory fake client, with no network:
+
+- Export `setS3ClientForTesting(client)` from `lib/storage.ts`.
+- `isS3Configured` is computed at import, so set dummy `R2_*` variables first, then load the modules with `await import(...)`.
+
+Cover:
+
+- `getFile`: missing object returns `null`; other errors throw `StorageUnavailableError`.
+- Startup restore: all keys missing returns `false`; an error or empty file throws, creates no database file and does not try the next key; a valid snapshot is restored.
+- `trashPhoto`: the file remains, a referenced photo is not trashed, and trashing twice keeps the first time.
+- `purgeExpiredPhotos`: keeps a file at 29 days, deletes at 31, spares a photo that is referenced again, and keeps the row when deletion fails.
+- Cleanup: trashes an R2 orphan, and ignores `backups/` and unrecognised keys.
+- Pruning: deletes both files of a stale pair and never a `-latest` key.
+
+**Add to `tests/account.test.ts`:** account deletion returns the user's trashed photo paths, removes those rows, and leaves other users' rows alone.
+
+### 11.6 Documentation
+
+In `README.md`, add a short backup section covering: what is kept (the 14 newest, plus one per day for 30 days), the 30-day photo delay, startup stopping when R2 cannot be read, and that photos have no copy outside the main bucket.
+
+### 11.7 Done when
+
+- `npm run check`, `npm run lint` and `npm run smoke` all pass (`smoke` includes the production build).
+- `git grep safeDeleteItemPhoto -- app lib` finds nothing.
+- `git status` shows no changes under `data/`.
+- Your final report lists anything skipped or changed from this spec.
+
+---
+
+# Finished work: Tasks 1–10 (reference only)
+
+These tasks covered every open ticket in the Plane project **GOSMPL** as of 2026-12-22: GOSMPL-5, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19.
 
 - **Repository:** `/home/tom/Repositories/smpl`, written against commit `ff738ed`.
 - **Stack:** Next.js 15 App Router, React 19, TypeScript 5, Node 22 `node:sqlite`, Tailwind 3.
@@ -10,7 +210,7 @@ Line numbers are from `ff738ed` and drift as you edit. Find code by the quoted t
 
 ---
 
-## 0. Rules
+## 0. Rules for Tasks 1–10
 
 1. Work on a new branch: `git switch -c gosmpl-open-tickets`. Commit once per numbered task, with the ticket id in the message. **Do not push, deploy, or change anything in Plane.**
 2. Do the tasks **in order**. Task 1 is the safety net for the refactor in Tasks 6 and 7.
@@ -1034,7 +1234,7 @@ export async function downloadPhoto(
 6. `downloadPhoto(photo.id)`. Null → `{ status: "unavailable" }`
 7. `saveFile` as `` `u${user.id}-item-${item.id}-${Date.now()}.${ext}` ``. The `u<id>-` prefix is required by the photo-serving route.
 8. `saveAutoPhoto(...)`. If null, delete the file just saved with `deleteFile` and return `{ status: "kept" }`.
-9. If `previousPath` differs, call `safeDeleteItemPhoto(previousPath)`. Return `{ status: "added", item }`.
+9. If `previousPath` differs, call `trashPhoto(previousPath, user.id)` (Task 11; originally `safeDeleteItemPhoto`). Return `{ status: "added", item }`.
 
 All of these are HTTP 200. Finding nothing is normal and must never show the user an error.
 
@@ -1170,7 +1370,7 @@ In `tests/lifecycle.test.ts`, add database checks:
 - it returns null when the item was renamed during the search, and for another user's item
 - after `updateItem(..., { photoPath: null })`, `getAutoPhotoKey` still holds the old key
 - a duplicate of an item with an automatic photo keeps its source and credit
-- `getSchemaVersion(getDb())` is 4
+- `getSchemaVersion(getDb())` is 5 (Task 11; originally 4)
 
 **Tests must never call Openverse.** The smoke test already blanks the credentials.
 
@@ -1179,6 +1379,8 @@ In `tests/lifecycle.test.ts`, add database checks:
 ---
 
 ## Task 10 — GOSMPL-10: cooldown reminders on the hosted app
+
+> **Superseded.** Commit `6e8a84b` removed cooldown emails. Do not rebuild them or follow the setup steps below.
 
 ### 10.1 Code: the scheduled call cannot currently reach the server
 
@@ -1222,7 +1424,7 @@ For Task 9 in production, also register an application at `https://api.openverse
 
 ---
 
-## Final verification
+## Final verification for Tasks 1–10
 
 ```bash
 npx tsc --noEmit

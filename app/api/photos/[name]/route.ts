@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import path from "node:path";
 import { getItemByPhotoPath } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
-import { getFile } from "@/lib/storage";
+import { getFile, StorageUnavailableError } from "@/lib/storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +38,17 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!isAvatar && !item) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const ext = safe.split(".").pop()?.toLowerCase() ?? "";
   
-  const fileData = await getFile(safe);
+  let fileData: Awaited<ReturnType<typeof getFile>>;
+  try {
+    fileData = await getFile(safe);
+  } catch (err) {
+    if (!(err instanceof StorageUnavailableError)) throw err;
+    console.warn(`[photos] ${err.message}:`, err.cause);
+    return NextResponse.json(
+      { error: "Storage unavailable" },
+      { status: 503, headers: { "Cache-Control": "no-store" } }
+    );
+  }
   if (!fileData) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }

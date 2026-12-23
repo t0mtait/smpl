@@ -25,20 +25,25 @@ async function main() {
     console.log(`Checking ${key} in bucket ${config.bucket}...`);
     try {
       const file = await getFile(key);
-      if (file && file.buffer && file.buffer.length > 0) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
-        // Back up existing local database if present
-        if (fs.existsSync(targetPath)) {
-          const backupExisting = `${targetPath}.pre-restore-${Date.now()}`;
-          console.log(`Moving current local database to ${backupExisting}...`);
-          fs.renameSync(targetPath, backupExisting);
-        }
-        fs.writeFileSync(targetPath, file.buffer);
-        console.log(`Successfully restored database from ${key} (${file.buffer.length} bytes) to ${targetPath}`);
-        return;
+      if (!file) continue;
+      if (file.buffer.length === 0) throw new Error(`Backup ${key} is empty`);
+
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      const partPath = `${targetPath}.restoring`;
+      fs.writeFileSync(partPath, file.buffer);
+      // Back up existing local database if present
+      if (fs.existsSync(targetPath)) {
+        const backupExisting = `${targetPath}.pre-restore-${Date.now()}`;
+        console.log(`Moving current local database to ${backupExisting}...`);
+        fs.renameSync(targetPath, backupExisting);
       }
+      fs.renameSync(partPath, targetPath);
+      console.log(`Successfully restored database from ${key} (${file.buffer.length} bytes) to ${targetPath}`);
+      return;
     } catch (err) {
-      console.warn(`Error reading ${key}:`, err);
+      console.error(`Error restoring ${key}:`, err);
+      process.exitCode = 1;
+      return;
     }
   }
 

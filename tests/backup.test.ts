@@ -1,7 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, createUser, createItem } from "../lib/db.ts";
-import { performDatabaseBackup, getBackupStatus, scheduleAutoBackup } from "../lib/backup.ts";
+import {
+  performDatabaseBackup,
+  getBackupStatus,
+  scheduleAutoBackup,
+  selectStaleBackupStamps,
+} from "../lib/backup.ts";
 
 let passed = 0;
 let failed = 0;
@@ -86,6 +91,31 @@ async function run() {
   // Test 5: scheduleAutoBackup does not crash
   scheduleAutoBackup(100);
   check("scheduleAutoBackup completed without throwing", true);
+
+  // Test 6: snapshot retention
+  const now = new Date("2026-12-23T12:00:00.000Z");
+  const daysAgo = (days: number, minute = 0) => {
+    const at = new Date(now.getTime() - days * 86400000);
+    at.setUTCHours(3, minute, 0, 0);
+    return at.toISOString().replace(/[:.]/g, "-");
+  };
+  const today = (n: number) => Array.from({ length: n }, (_, i) => daysAgo(0, i));
+  const stale = (stamps: string[]) => selectStaleBackupStamps(stamps, now).sort().join();
+
+  eq("20 in one day keeps the 14 newest", stale(today(20)), today(6).join());
+  const earlier = [daysAgo(3), daysAgo(2), daysAgo(1)];
+  eq("a burst today keeps each earlier daily", stale([...earlier, ...today(14)]), "");
+  eq(
+    "an older day keeps only its newest",
+    stale([daysAgo(5, 1), daysAgo(5, 3), daysAgo(5, 2), ...today(14)]),
+    [daysAgo(5, 1), daysAgo(5, 2)].join()
+  );
+  // "Day 30" counts today as day 1, so it is 29 days ago.
+  eq("day 30 is kept, day 31 is stale", stale([daysAgo(30), daysAgo(29), ...today(14)]), daysAgo(30));
+  const old = Array.from({ length: 14 }, (_, i) => daysAgo(40 + i));
+  eq("the 14 newest are kept however old", stale(old), "");
+  const mixed = [...today(15), ...today(15)].reverse();
+  eq("unsorted and duplicate input", stale(mixed), daysAgo(0, 0));
 
   console.log(`Backup tests completed: ${passed} passed, ${failed} failed.`);
   if (failed > 0) {

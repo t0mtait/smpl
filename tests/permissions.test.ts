@@ -40,7 +40,7 @@ import * as db from "../lib/db.ts";
 import { hashPassword, verifyPassword } from "../lib/password.ts";
 import { formatMoney, isUnknownMoney, getCurrencySymbol, SUPPORTED_CURRENCIES } from "../lib/format.ts";
 import { createZip } from "../lib/zip.ts";
-import { cleanupOrphanedPhotos } from "../lib/storage.ts";
+import { cleanupOrphanedPhotos, purgeExpiredPhotos } from "../lib/storage.ts";
 import { computeStats } from "../lib/stats.ts";
 import { canDownloadExport } from "../lib/account-privacy.ts";
 import {
@@ -479,13 +479,18 @@ async function run(): Promise<void> {
   });
 
   const cleanupResult = await cleanupOrphanedPhotos();
-  check("Cleanup completed with result", cleanupResult.deleted >= 1);
+  check("Cleanup trashes the orphan", cleanupResult.trashed >= 1);
+  check(
+    "SHOULD NOT delete an orphan at once",
+    fs.existsSync(path.join(db.UPLOAD_DIR, orphanPhotoFile))
+  );
+  await purgeExpiredPhotos({ now: Date.now() + 31 * 86400000 });
   check(
     "SHOULD NOT delete active item photo",
     fs.existsSync(path.join(db.UPLOAD_DIR, activePhotoFile))
   );
   check(
-    "SHOULD delete unreferenced orphan photo",
+    "SHOULD delete unreferenced orphan photo after the delay",
     !fs.existsSync(path.join(db.UPLOAD_DIR, orphanPhotoFile))
   );
 
