@@ -198,7 +198,8 @@ function names(items: Item[]): string[] {
 
   // An item with no usage record but a purchase date still has an age.
   const bought = item({ name: "Bought", id: 5, lastUsedAt: null, purchaseDate: daysFromNow(-30) });
-  eq("idleDays falls back to the purchase date", idleDays(bought), 30);
+  // daysFromNow counts from the local date, so ask in the local zone.
+  eq("idleDays falls back to the purchase date", idleDays(bought, Intl.DateTimeFormat().resolvedOptions().timeZone), 30);
   eq("idleDays is null when there is no date at all", idleDays(item({ id: 6 })), null);
 }
 

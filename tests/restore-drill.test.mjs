@@ -48,6 +48,10 @@ const ok = await drill(store(new Map([[older, Buffer.from("junk")], [newest, goo
 check("a good snapshot passes", ok.problems.length === 0, ok.problems.join("; "));
 check("the newest snapshot is used", ok.key === newest, ok.key);
 check("its age is reported", ok.ageHours === 5, ok.ageHours);
+const dated = store(new Map([[newest, good], ...photos()]));
+dated.list = async (prefix) =>
+  [...dated.objects.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key, lastModified: new Date("2026-01-02T04:00:00Z") }));
+check("the upload time gives the age when known", (await drill(dated, "main", now)).ageHours === 1);
 check("rows are counted", ok.counts.items === 1 && ok.counts.users === 1);
 
 const corrupt = await drill(store(new Map([[newest, Buffer.from("not a database".repeat(100))], ...photos()])), "main", now);

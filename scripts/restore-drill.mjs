@@ -59,7 +59,7 @@ export function checkSnapshot(file) {
 /** Run the drill against `store` ({ list, get }). `from` is "main" or "backup". */
 export async function drill(store, from, now = new Date()) {
   const snapshots = (await store.list("backups/"))
-    .map((o) => ({ key: o.key, stamp: SNAPSHOT[from].exec(o.key)?.[1] }))
+    .map((o) => ({ key: o.key, stamp: SNAPSHOT[from].exec(o.key)?.[1], lastModified: o.lastModified }))
     .filter((o) => o.stamp)
     .sort((a, b) => a.stamp.localeCompare(b.stamp));
   const newest = snapshots.at(-1);
@@ -73,7 +73,7 @@ export async function drill(store, from, now = new Date()) {
     const stored = new Set((await store.list("u")).map((o) => o.key));
     const missing = report.photos.filter((name) => !stored.has(name));
     if (missing.length > 0) report.problems.push(`${missing.length} referenced photos are missing`);
-    const ageHours = Math.round((now.getTime() - takenAt(newest.stamp).getTime()) / 3_600_000);
+    const ageHours = Math.round((now.getTime() - (newest.lastModified ?? takenAt(newest.stamp)).getTime()) / 3_600_000);
     return { key: newest.key, ageHours, counts: report.counts, missing, problems: report.problems };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

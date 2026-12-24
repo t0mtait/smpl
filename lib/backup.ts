@@ -365,6 +365,17 @@ async function pruneTimestampedBackups(): Promise<void> {
   }
 }
 
+/**
+ * Snapshots saved by hand before a risky deploy (backups/predeploy-*). They hold
+ * account data, so they expire like any other backup.
+ */
+export async function pruneManualSnapshots(now: Date = new Date()): Promise<void> {
+  const oldest = now.getTime() - DAILY_BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  for (const { key, lastModified } of await listFiles("backups/predeploy-")) {
+    if (lastModified && lastModified.getTime() < oldest) await deleteFile(key);
+  }
+}
+
 /* ---------------------------------------------------------- serialization */
 
 let inFlightBackup: Promise<BackupResult> | null = null;

@@ -27,6 +27,7 @@ function check(label: string, cond: boolean): void {
 
 const objects = new Map<string, Buffer>();
 const reads: string[] = [];
+const modified = new Map<string, Date>();
 let getError: Error | null = null;
 let deleteError: Error | null = null;
 
@@ -47,7 +48,11 @@ const fake = {
       objects.delete(key);
     } else if (kind === "ListObjectsV2Command") {
       const prefix = String(command.input.Prefix);
-      return { Contents: [...objects.keys()].filter((k) => k.startsWith(prefix)).map((Key) => ({ Key })) };
+      return {
+        Contents: [...objects.keys()]
+          .filter((k) => k.startsWith(prefix))
+          .map((Key) => ({ Key, LastModified: modified.get(Key) })),
+      };
     }
     return {};
   },
@@ -261,6 +266,20 @@ async function run() {
   await backup.runPhotoSync();
   check("the sync result is in the backup status", !!backup.getBackupStatus().lastPhotoSync);
   check("and the daily date survives it", !!backup.getBackupStatus().dailyCopyDate);
+
+  /* hand-made pre-deploy snapshots expire */
+  objects.clear();
+  for (const [key, days] of [["backups/predeploy-old.sqlite", 31], ["backups/predeploy-new.sqlite", 29], ["backups/smpl-latest.sqlite", 90]] as const) {
+    objects.set(key, Buffer.from("x"));
+    modified.set(key, new Date(Date.now() - days * DAY));
+  }
+  objects.set("backups/predeploy-undated.sqlite", Buffer.from("x"));
+  await backup.pruneManualSnapshots();
+  check("an old manual snapshot is deleted", !objects.has("backups/predeploy-old.sqlite"));
+  check(
+    "newer, undated and other backups stay",
+    objects.has("backups/predeploy-new.sqlite") && objects.has("backups/predeploy-undated.sqlite") && objects.has("backups/smpl-latest.sqlite")
+  );
 
   console.log(`\nStorage R2 tests: ${passed} passed, ${failed} failed.`);
   process.exit(failed > 0 ? 1 : 0);

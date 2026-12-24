@@ -1,7 +1,7 @@
 /** Daily housekeeping, started from instrumentation.ts. */
 import { getDb, purgeDeletedItems, purgeExpiredSessions } from "./db.ts";
 import { purgeExpiredPhotos } from "./storage.ts";
-import { runPhotoSync } from "./backup.ts";
+import { pruneManualSnapshots, runPhotoSync } from "./backup.ts";
 
 export const ANALYTICS_RETENTION_DAYS = 180;
 
@@ -28,6 +28,7 @@ const STEPS: Step[] = [
   ],
   ["deleted items", () => purgeDeletedItems()],
   ["trashed photos", () => purgeExpiredPhotos()],
+  ["old manual snapshots", () => pruneManualSnapshots()],
   ["photo backup", () => runPhotoSync()],
 ];
 
