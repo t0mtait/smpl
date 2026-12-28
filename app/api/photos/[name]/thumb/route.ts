@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import path from "node:path";
-import { getItemByPhotoPath } from "@/lib/db";
+import { ownsPhoto } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { getFile, StorageUnavailableError } from "@/lib/storage";
 import { thumbName } from "@/lib/photo-names";
@@ -26,7 +26,7 @@ const image = (buffer: Buffer, contentType: string, cacheControl: string) =>
     headers: { "Content-Type": contentType, "Cache-Control": cacheControl },
   });
 
-/** Serve the small copy of an item photo, or the photo itself if the copy is lost. */
+/** Serve the small copy of an item or wish photo, or the photo itself if the copy is lost. */
 export async function GET(_req: Request, { params }: Ctx) {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
@@ -34,9 +34,12 @@ export async function GET(_req: Request, { params }: Ctx) {
   const prefixed = /^u(\d+)-/.exec(safe);
   if (prefixed && Number(prefixed[1]) !== user.id) return notFound();
   const thumb = thumbName(safe);
-  if (!thumb || !getItemByPhotoPath(user.id, safe)) return notFound();
+  if (!thumb || !ownsPhoto(user.id, safe)) return notFound();
 
-  const small = await getFile(thumb).catch(() => null);
+  const small = await getFile(thumb).catch((err) => {
+    console.warn("[photos] Could not read a small copy:", err);
+    return null;
+  });
   if (small) return image(small.buffer, "image/jpeg", "private, max-age=31536000, immutable");
 
   let original: Awaited<ReturnType<typeof getFile>>;

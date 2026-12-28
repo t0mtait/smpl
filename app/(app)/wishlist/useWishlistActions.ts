@@ -95,6 +95,8 @@ export function useWishlistActions(
     setAvoided,
     report: onError,
     add: (item: WishlistItem) => commit({ kind: "insert", items: [item] }),
+    /** Show the server's copy after a change it has already made. */
+    merge: (item: WishlistItem) => commit({ kind: "patch", ids: [item.id], patch: item }),
 
     save: (id: number, patch: Partial<WishlistItem>, failed?: (error: string) => void) =>
       void write({
@@ -114,7 +116,8 @@ export function useWishlistActions(
             undefined,
             "Failed to remove item."
           ),
-        (data) => [{ item, avoidedId: data.avoidedId ?? null }]
+        // The server's copy: the row on the page may be older than its photo.
+        (data) => [{ item: data.deletedItem ?? item, avoidedId: data.avoidedId ?? null }]
       ),
 
     /** Resolves to the new inventory item, or null if it failed. */

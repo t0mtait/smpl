@@ -11,9 +11,8 @@ import { shouldAutoSelectInput } from "@/lib/device";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EditorSheet } from "@/components/EditorSheet";
-import { ItemPhoto } from "@/components/ui";
 import { PhotoCredit } from "@/components/PhotoCredit";
-import { PasteImageButton } from "@/components/PasteImageButton";
+import { PhotoField } from "@/components/PhotoField";
 import { useImagePaste } from "@/components/useImagePaste";
 import type { ItemActions } from "@/components/useItemActions";
 import { IconArrowRight, IconCheck, IconCopy, IconFlame, IconTrash, IconUndo } from "@/components/icons";
@@ -63,7 +62,6 @@ export function ItemEditorDrawer({
   const currencySymbol = getCurrencySymbol();
   const { userCategories, subOptions } = useUserCategories(initialCategories);
   const nameRef = useRef<HTMLInputElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
@@ -349,45 +347,14 @@ export function ItemEditorDrawer({
         />
       }
     >
-      {/* Photo */}
-      <div className="flex items-center gap-3">
-        <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-line bg-wash">
-          <ItemPhoto src={photoPath ? `/api/photos/${photoPath}` : null} alt={item.name} size={80} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (f) void uploadPhoto(f);
-            }}
-          />
-          <button
-            type="button"
-            className="btn-secondary text-xs py-1.5 px-3"
-            onClick={() => fileRef.current?.click()}
-            disabled={photoBusy}
-          >
-            {photoBusy ? "Working…" : photoPath ? "Replace photo" : "Add photo"}
-          </button>
-          <PasteImageButton onImage={(file) => void uploadPhoto(file)} onError={setError} disabled={photoBusy} />
-          {photoPath ? (
-            <button
-              type="button"
-              className="text-xs text-muted underline hover:text-danger"
-              onClick={removePhoto}
-              disabled={photoBusy}
-            >
-              Remove
-            </button>
-          ) : null}
-          <span className="text-[11px] text-muted">or paste an image</span>
-        </div>
-      </div>
+      <PhotoField
+        src={photoPath ? `/api/photos/${photoPath}` : null}
+        alt={item.name}
+        busy={photoBusy}
+        onFile={(file) => void uploadPhoto(file)}
+        onRemove={removePhoto}
+        onError={setError}
+      />
 
       {photoPath && photoCredit.text ? <PhotoCredit credit={photoCredit.text} url={photoCredit.url} /> : null}
 

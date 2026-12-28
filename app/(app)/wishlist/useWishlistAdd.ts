@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import type { WishlistItem } from "@/lib/db";
 import { sanitizeExternalUrl } from "@/lib/domain";
 import { shouldAutoSelectInput } from "@/lib/device";
-import type { WishlistQuickAddDetails } from "./WishlistQuickAdd";
+import type { WishlistAddDetails } from "./WishlistAddForm";
+import { uploadWishPhoto } from "./wish-photo";
 import { DEFAULT_COOLDOWN_DAYS } from "./wishlist-list";
 
-const EMPTY_DETAILS: WishlistQuickAddDetails = {
+const EMPTY_DETAILS: WishlistAddDetails = {
   category: "misc",
   subcategory: "",
   url: "",
@@ -16,12 +17,13 @@ const EMPTY_DETAILS: WishlistQuickAddDetails = {
   cooldownDays: "30",
 };
 
-/** Quick add: the one-line bar plus the collapsible "More details" panel. */
-export function useWishlistQuickAdd(onAdded: (item: WishlistItem) => void) {
+/** The form for a new wish. What is typed stays when the form is closed. */
+export function useWishlistAdd(onAdded: (item: WishlistItem) => void, onError: (message: string) => void) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [addName, setAddName] = useState("");
   const [addPrice, setAddPrice] = useState("");
-  const [addDetails, setAddDetails] = useState<WishlistQuickAddDetails>(EMPTY_DETAILS);
+  const [addDetails, setAddDetails] = useState<WishlistAddDetails>(EMPTY_DETAILS);
+  const [photo, setPhoto] = useState<{ file: File; preview: string } | null>(null);
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const addNameRef = useRef<HTMLInputElement>(null);
@@ -44,7 +46,18 @@ export function useWishlistQuickAdd(onAdded: (item: WishlistItem) => void) {
     }
   }, []);
 
-  // Focus the name field when the "More details" panel opens, but only on
+  const choosePhoto = (file: File | null) => {
+    setPhoto(file ? { file, preview: URL.createObjectURL(file) } : null);
+    setAddError(null);
+  };
+
+  // Release a preview when it is replaced, and on unmount.
+  useEffect(() => {
+    if (!photo) return;
+    return () => URL.revokeObjectURL(photo.preview);
+  }, [photo]);
+
+  // Focus the name field when the form opens, but only on
   // devices where that does not pop up an on-screen keyboard.
   useEffect(() => {
     if (!showAddForm) return;
@@ -54,7 +67,6 @@ export function useWishlistQuickAdd(onAdded: (item: WishlistItem) => void) {
     }
   }, [showAddForm]);
 
-  // Submit the one-line quick add, or the full form when "More details" is open.
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = addName.trim();
@@ -62,47 +74,48 @@ export function useWishlistQuickAdd(onAdded: (item: WishlistItem) => void) {
     setAddBusy(true);
     setAddError(null);
 
+    let item: WishlistItem;
     try {
-      const price = addPrice.trim() === "" ? null : Number(addPrice);
-      const body = showAddForm
-        ? {
-            name,
-            category: addDetails.category.trim() || "misc",
-            subcategory: addDetails.subcategory.trim(),
-            price,
-            url: addDetails.url.trim(),
-            notes: addDetails.notes.trim(),
-            priority: addDetails.priority,
-            cooldownDays: Number(addDetails.cooldownDays) || DEFAULT_COOLDOWN_DAYS,
-          }
-        : { name, price };
-
       const res = await fetch("/api/wishlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          name,
+          category: addDetails.category.trim() || "misc",
+          subcategory: addDetails.subcategory.trim(),
+          price: addPrice.trim() === "" ? null : Number(addPrice),
+          url: addDetails.url.trim(),
+          notes: addDetails.notes.trim(),
+          priority: addDetails.priority,
+          cooldownDays: Number(addDetails.cooldownDays) || DEFAULT_COOLDOWN_DAYS,
+        }),
       });
-
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setAddError(data.error ?? "Failed to save item.");
         setAddBusy(false);
         return;
       }
-
-      const data = await res.json();
-      setAddName("");
-      setAddPrice("");
-      if (showAddForm) {
-        setAddDetails(EMPTY_DETAILS);
-        setShowAddForm(false);
-      }
-      setAddBusy(false);
-      onAdded(data.item as WishlistItem);
+      item = (await res.json()).item as WishlistItem;
     } catch {
       setAddError("Network error. Try again.");
       setAddBusy(false);
+      return;
     }
+
+    // The wish is saved from here on, with or without its photo.
+    if (photo) {
+      const uploaded = await uploadWishPhoto(item.id, photo.file);
+      if ("error" in uploaded) onError(`“${item.name}” was added without its photo: ${uploaded.error}`);
+      else item = uploaded.item;
+    }
+    onAdded(item);
+    setAddName("");
+    setAddPrice("");
+    setAddDetails(EMPTY_DETAILS);
+    setPhoto(null);
+    setShowAddForm(false);
+    setAddBusy(false);
   };
 
   return {
@@ -114,8 +127,11 @@ export function useWishlistQuickAdd(onAdded: (item: WishlistItem) => void) {
     setAddPrice,
     addDetails,
     setAddDetails,
+    photoPreview: photo?.preview ?? null,
+    choosePhoto,
     addBusy,
     addError,
+    setAddError,
     addNameRef,
     handleAddSubmit,
   };

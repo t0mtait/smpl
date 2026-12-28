@@ -4,7 +4,8 @@ import { useTimezone } from "@/components/TimezoneProvider";
 import type { WishlistItem } from "@/lib/db";
 import { sanitizeExternalUrl, wishlistDaysWaiting } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
-import { CategoryTag } from "@/components/ui";
+import { CategoryTag, ItemPhoto } from "@/components/ui";
+import { listPhotoSrc } from "@/lib/photo-names";
 import { DEFAULT_COOLDOWN_DAYS } from "./wishlist-list";
 import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { IconCheck, IconExternalLink, IconPencil } from "@/components/icons";
@@ -59,59 +60,64 @@ export default function WishlistMobileList({
               className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-line text-brand focus:ring-accent"
             />
 
-            <div className="min-w-0 flex-1 cursor-pointer" onClick={() => onEdit(item)}>
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onEdit(item);
-                  }}
-                  className="text-left font-medium text-ink transition-colors hover:text-accent"
-                  title="Click to edit item"
-                >
-                  {item.name}
-                </button>
-                {item.url &&
-                  (href ? (
-                    <a
-                      href={href}
-                      onClick={(e) => e.stopPropagation()}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent"
-                      title={`Visit ${item.url}`}
-                    >
-                      <IconExternalLink width={11} height={11} />
-                      <span className="max-w-[120px] truncate">{getDomain(item.url)}</span>
-                    </a>
-                  ) : (
-                    <span className="max-w-[140px] truncate text-[11px] text-muted" title={item.url}>
-                      {item.url}
-                    </span>
-                  ))}
-              </div>
+            <div className="flex min-w-0 flex-1 cursor-pointer gap-3" onClick={() => onEdit(item)}>
+              <span className="h-9 w-9 shrink-0 overflow-hidden rounded-md border border-line-soft bg-wash [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-4 [&_svg]:w-4">
+                <ItemPhoto src={listPhotoSrc(item.photoPath)} alt="" size={36} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit(item);
+                    }}
+                    className="text-left font-medium text-ink transition-colors hover:text-accent"
+                    title="Click to edit item"
+                  >
+                    {item.name}
+                  </button>
+                  {item.url &&
+                    (href ? (
+                      <a
+                        href={href}
+                        onClick={(e) => e.stopPropagation()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent"
+                        title={`Visit ${item.url}`}
+                      >
+                        <IconExternalLink width={11} height={11} />
+                        <span className="max-w-[120px] truncate">{getDomain(item.url)}</span>
+                      </a>
+                    ) : (
+                      <span className="max-w-[140px] truncate text-[11px] text-muted" title={item.url}>
+                        {item.url}
+                      </span>
+                    ))}
+                </div>
 
-              {item.notes && (
-                <p className="mt-0.5 line-clamp-2 text-[11px] text-muted" title={item.notes}>
-                  {item.notes}
-                </p>
-              )}
-
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <span className="tabular text-[13px] font-medium text-ink">
-                  {item.price !== null ? formatMoney(item.price) : <span className="text-muted">—</span>}
-                </span>
-                <CategoryTag category={item.category} subcategory={item.subcategory} showSubcategory />
-                {remaining === 0 ? (
-                  <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
-                    Cooldown done
-                  </span>
-                ) : (
-                  <span className="rounded bg-wash px-1.5 py-0.5 text-[11px] text-muted">
-                    {remaining}d left
-                  </span>
+                {item.notes && (
+                  <p className="mt-0.5 line-clamp-2 text-[11px] text-muted" title={item.notes}>
+                    {item.notes}
+                  </p>
                 )}
+
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <span className="tabular text-[13px] font-medium text-ink">
+                    {item.price !== null ? formatMoney(item.price) : <span className="text-muted">—</span>}
+                  </span>
+                  <CategoryTag category={item.category} subcategory={item.subcategory} showSubcategory />
+                  {remaining === 0 ? (
+                    <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                      Cooldown done
+                    </span>
+                  ) : (
+                    <span className="rounded bg-wash px-1.5 py-0.5 text-[11px] text-muted">
+                      {remaining}d left
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 

@@ -5,12 +5,15 @@
 export const THUMB_SIZE = 96;
 export const THUMB_MAX_BYTES = 20 * 1024;
 
-const WITH_THUMB = /^u\d+-item-\d+-\d+-t\.[a-z0-9]+$/;
+/** An item's id, or a wish's id with a "w" in front. */
+export type PhotoSubject = number | `w${number}`;
+
+const WITH_THUMB = /^u\d+-item-w?\d+-\d+-t\.[a-z0-9]+$/;
 const THUMB_SUFFIX = ".thumb.jpg";
 
 /** The name for a new photo. The owner's id comes first, so accounts never collide. */
-export function itemPhotoName(ownerId: number, itemId: number, ext: string, hasThumb: boolean, now = Date.now()): string {
-  return `u${ownerId}-item-${itemId}-${now}${hasThumb ? "-t" : ""}.${ext}`;
+export function itemPhotoName(ownerId: number, subject: PhotoSubject, ext: string, hasThumb: boolean, now = Date.now()): string {
+  return `u${ownerId}-item-${subject}-${now}${hasThumb ? "-t" : ""}.${ext}`;
 }
 
 /** The name of a photo's small copy, or null when it has none. */

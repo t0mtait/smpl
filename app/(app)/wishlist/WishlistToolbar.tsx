@@ -83,7 +83,7 @@ export function WishlistToolbar({
               </button>
             )}
           </div>
-          <button type="button" onClick={onToggleAdd} className="btn-primary">
+          <button type="button" onClick={onToggleAdd} aria-expanded={showAddForm} className="btn-primary">
             <IconPlus width={16} height={16} />
             {showAddForm ? "Close form" : "Add to wishlist"}
           </button>

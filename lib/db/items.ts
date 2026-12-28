@@ -128,21 +128,26 @@ export function getItem(ownerId: number, id: number): Item | null {
   return row ? toItem(row) : null;
 }
 
-/** How many items currently reference a photo file (any owner). */
-export function countItemsByPhotoPath(photoPath: string): number {
-  if (!photoPath) return 0;
-  const row = getDb()
-    .prepare("SELECT COUNT(*) c FROM items WHERE photo_path = ?")
-    .get(photoPath) as { c: number };
-  return Number(row.c) || 0;
+/** Whether this account has an item or a wish with this photo. */
+export function ownsPhoto(ownerId: number, photoPath: string): boolean {
+  return !!getDb()
+    .prepare(
+      `SELECT 1 FROM items WHERE photo_path = ? AND owner_id = ?
+       UNION ALL SELECT 1 FROM wishlist_items WHERE photo_path = ? AND owner_id = ? LIMIT 1`
+    )
+    .get(photoPath, ownerId, photoPath, ownerId);
 }
 
-/** Find the item that owns a photo file, for serving it without leaking. */
-export function getItemByPhotoPath(ownerId: number, photoPath: string): Item | null {
-  const row = getDb()
-    .prepare("SELECT * FROM items WHERE photo_path = ? AND owner_id = ? LIMIT 1")
-    .get(photoPath, ownerId) as Record<string, unknown> | undefined;
-  return row ? toItem(row) : null;
+/** Every photo in use, of all accounts: items, wishes and avatars. For storage upkeep only. */
+export function listReferencedPhotos(): string[] {
+  const rows = getDb()
+    .prepare(
+      `SELECT photo_path AS p FROM items WHERE photo_path IS NOT NULL
+       UNION SELECT photo_path FROM wishlist_items WHERE photo_path IS NOT NULL
+       UNION SELECT avatar_path FROM users WHERE avatar_path IS NOT NULL`
+    )
+    .all() as { p: string }[];
+  return rows.map((row) => String(row.p));
 }
 
 export function createItem(ownerId: number, input: ItemInput): Item {
@@ -481,14 +486,15 @@ export function listDisposals(ownerId: number): Disposal[] {
 
 /* ---------------------------------------------------------- photo trash */
 
-/** Whether any item or avatar still points at this photo. */
+/** Whether any item, wish or avatar still points at this photo. */
 export function isPhotoReferenced(photoPath: string): boolean {
   return !!getDb()
     .prepare(
       `SELECT 1 FROM items WHERE photo_path = ?
+       UNION ALL SELECT 1 FROM wishlist_items WHERE photo_path = ?
        UNION ALL SELECT 1 FROM users WHERE avatar_path = ? LIMIT 1`
     )
-    .get(photoPath, photoPath);
+    .get(photoPath, photoPath, photoPath);
 }
 
 /** An existing row keeps its original time. */

@@ -469,9 +469,10 @@ export function deleteUserAccount(userId: number): DeletedAccount | null {
   const photoPaths = withTransaction((d) => {
     const itemPhotos = d
       .prepare(
-        "SELECT photo_path FROM items WHERE owner_id = ? AND photo_path IS NOT NULL AND photo_path != ''"
+        `SELECT photo_path FROM items WHERE owner_id = ? AND photo_path IS NOT NULL AND photo_path != ''
+         UNION SELECT photo_path FROM wishlist_items WHERE owner_id = ? AND photo_path IS NOT NULL AND photo_path != ''`
       )
-      .all(userId) as { photo_path: string }[];
+      .all(userId, userId) as { photo_path: string }[];
     const avatar = d.prepare("SELECT avatar_path FROM users WHERE id = ?").get(userId) as
       | { avatar_path: string | null }
       | undefined;

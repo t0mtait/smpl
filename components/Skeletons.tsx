@@ -52,7 +52,7 @@ function RowsBone() {
       <div className="hidden sm:block">
         <div className="h-11 border-b border-line" />
         {times(PAGE_SIZE, (i) => (
-          <div key={i} className="flex h-12 items-center gap-6 border-b border-line-soft px-3">
+          <div key={i} className="flex h-12 items-center gap-6 border-b border-line-soft px-3 xl:h-[51px]">
             <Bone className="h-4 w-4 shrink-0" round="rounded" />
             <Bone className={`h-4 ${i % 3 === 0 ? "w-1/4" : "w-1/3"}`} />
             <Bone className="ml-auto h-4 w-1/6" />
@@ -122,12 +122,6 @@ export function WishlistSkeleton() {
           <Bone className="h-10 sm:w-36" />
         </div>
         <Bone className="h-9 w-60 sm:ml-auto" />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Bone className="h-9 min-w-[160px] flex-1" />
-        <Bone className="h-9 w-28" />
-        <Bone className="h-9 w-24" />
-        <Bone className="h-9 w-14" />
       </div>
       <RowsBone />
     </Skeleton>

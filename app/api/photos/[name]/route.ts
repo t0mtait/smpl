@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import path from "node:path";
-import { getItemByPhotoPath } from "@/lib/db";
+import { ownsPhoto } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { getFile, StorageUnavailableError } from "@/lib/storage";
 
@@ -18,7 +18,7 @@ const MIME: Record<string, string> = {
   heic: "image/heic",
 };
 
-/** Serve an uploaded item photo — only to the account that owns the item. */
+/** Serve an uploaded photo — only to the account that owns the item or wish. */
 export async function GET(_req: Request, { params }: Ctx) {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
@@ -32,10 +32,9 @@ export async function GET(_req: Request, { params }: Ctx) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   // The filename alone is not authorization — confirm the signed-in account
-  // owns the item this photo belongs to, or is the user's avatar.
+  // owns the item or wish this photo belongs to, or is the user's avatar.
   const isAvatar = user.avatarPath === safe || safe.startsWith(`u${user.id}-avatar-`);
-  const item = isAvatar ? null : getItemByPhotoPath(user.id, safe);
-  if (!isAvatar && !item) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!isAvatar && !ownsPhoto(user.id, safe)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const ext = safe.split(".").pop()?.toLowerCase() ?? "";
   
   let fileData: Awaited<ReturnType<typeof getFile>>;

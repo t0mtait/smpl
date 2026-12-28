@@ -8,10 +8,10 @@ import {
   settleBillingBeforeDelete,
 } from "@/lib/account-privacy";
 import {
-  countItemsByPhotoPath,
   deleteUserAccount,
   getUserById,
   insertPhotoTrash,
+  isPhotoReferenced,
 } from "@/lib/db";
 import { deleteFile } from "@/lib/storage";
 import { isStripeConfigured, stripe } from "@/lib/stripe";
@@ -80,7 +80,7 @@ export async function DELETE(req: Request) {
   if (!deleted) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   for (const photoPath of deleted.photoPaths) {
-    if (countItemsByPhotoPath(photoPath) > 0) continue;
+    if (isPhotoReferenced(photoPath)) continue;
     // The account is already gone. trashed_at 0 makes the next purge retry.
     if (!(await deleteFile(photoPath))) insertPhotoTrash(photoPath, user.id, 0);
   }

@@ -131,6 +131,7 @@ export interface WishlistItem {
   notes: string;
   priority: number;
   cooldownDays: number;
+  photoPath: string | null;
   createdAt: string;
   updatedAt: string;
 }

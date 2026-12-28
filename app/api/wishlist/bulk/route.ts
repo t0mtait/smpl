@@ -11,6 +11,7 @@ import {
 } from "@/lib/db";
 import { scheduleAutoBackup } from "@/lib/backup";
 import { normalizeCategory } from "@/lib/format";
+import { trashPhoto } from "@/lib/storage";
 import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -48,6 +49,7 @@ export async function POST(req: Request) {
     const removed = withTransaction(() =>
       targetIds.flatMap((id) => removeWishlistItem(user.id, id, { avoided }) ?? [])
     );
+    for (const { item } of removed) await trashPhoto(item.photoPath, user.id);
     if (avoided) trackEvent("wishlist_skip", { userId: user.id, meta: { count: removed.length } });
     scheduleAutoBackup();
     return NextResponse.json({ ok: true, count: removed.length, removed, avoided: getAvoidedTotals(user.id) });

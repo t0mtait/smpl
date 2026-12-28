@@ -530,6 +530,24 @@ function migrateV10(d: DatabaseSync): void {
   }
 }
 
+/** Photos on wishlist items. */
+function migrateV11(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    ensureColumn(d, "wishlist_items", "photo_path", "photo_path TEXT");
+    d.exec("CREATE INDEX IF NOT EXISTS idx_wishlist_photo ON wishlist_items(photo_path) WHERE photo_path IS NOT NULL;");
+    d.exec("PRAGMA user_version = 11;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
@@ -541,6 +559,7 @@ const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 8, run: migrateV8 },
   { version: 9, run: migrateV9 },
   { version: 10, run: migrateV10 },
+  { version: 11, run: migrateV11 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

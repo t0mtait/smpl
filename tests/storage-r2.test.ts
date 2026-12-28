@@ -198,7 +198,7 @@ async function run() {
   const save = (itemId: number) =>
     storage.saveItemPhoto({
       ownerId: user.id,
-      itemId,
+      subject: itemId,
       ext: "jpg",
       buffer: Buffer.from("full"),
       contentType: "image/jpeg",
@@ -273,6 +273,33 @@ async function run() {
   copies.set(thumbName(used)!, jpeg);
   objects.delete(thumbName(used)!);
   check("a lost small copy is read from the backup", !!(await storage.getFile(thumbName(used)!))?.buffer.equals(jpeg));
+  objects.clear();
+  copies.clear();
+
+  /* wish photos */
+  const wisher = db.createUser("wish-r2@example.com", "Wish", "hash");
+  const wished = db.createWishlistItem(wisher.id, { name: "Kettle" });
+  const wishPhoto = await storage.saveItemPhoto({
+    ownerId: wisher.id,
+    subject: `w${wished.id}`,
+    ext: "jpg",
+    buffer: Buffer.from("full"),
+    contentType: "image/jpeg",
+    thumb: jpeg,
+  });
+  await settle();
+  db.updateWishlistItem(wisher.id, wished.id, { photoPath: wishPhoto });
+  const swept = await storage.cleanupOrphanedPhotos();
+  copies.clear();
+  const wishSync = await storage.syncPhotoBackup();
+  const inBoth = both(objects, wishPhoto) && both(copies, wishPhoto);
+  objects.delete(wishPhoto);
+  copies.delete(wishPhoto);
+  check(
+    "cleanup and sync keep a wish's photo",
+    swept.trashed === 0 && wishSync.missing === 0 && inBoth && (await storage.syncPhotoBackup()).missing === 1
+  );
+  db.updateWishlistItem(wisher.id, wished.id, { photoPath: null });
   objects.clear();
   copies.clear();
 
