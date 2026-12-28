@@ -57,7 +57,7 @@ function normalizeUsage(val: string | null | undefined): string {
 
 interface Props {
   item?: Item | null;
-  initialCategories?: { category: string; subcategories: string[] }[];
+  initialCategories: { category: string; subcategories: string[] }[];
 }
 
 export default function ItemForm({ item, initialCategories }: Props) {
@@ -71,9 +71,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const [userCategories, setUserCategories] = useState<{ category: string; subcategories: string[] }[]>(
-    initialCategories || []
-  );
+  const userCategories = initialCategories;
 
   // Window-level shortcut listener for Command+Enter or Ctrl+Enter
   useEffect(() => {
@@ -178,28 +176,9 @@ export default function ItemForm({ item, initialCategories }: Props) {
     }
   };
 
-  useEffect(() => {
-    fetch("/api/user/categories")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.categories) {
-          setUserCategories(data.categories);
-          if (!item) {
-            setForm((f) => {
-              if (!f.category || f.category === "uncategorized") {
-                return { ...f, category: data.categories[0]?.category || CATEGORIES[0] || "clothing" };
-              }
-              return f;
-            });
-          }
-        }
-      })
-      .catch(() => {});
-  }, [item]);
-
   const defaultCategory =
     item?.category ||
-    initialCategories?.[0]?.category ||
+    initialCategories[0]?.category ||
     CATEGORIES[0] ||
     "clothing";
 

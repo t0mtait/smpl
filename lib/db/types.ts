@@ -49,6 +49,16 @@ export interface Item {
   updatedAt: string;
 }
 
+/** What the command palette needs to find an owned item. */
+export interface SearchItem {
+  id: number;
+  name: string;
+  brand: string;
+  category: string;
+  currentValue: number | null;
+  location: string;
+}
+
 export interface Disposal {
   id: number;
   itemId: number;

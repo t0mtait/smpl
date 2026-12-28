@@ -21,6 +21,7 @@ import {
   TERMINAL_STATUSES,
 } from "../lib/format.ts";
 import { computeStats } from "../lib/stats.ts";
+import * as db from "../lib/db.ts";
 import type { Item, Disposal } from "../lib/db.ts";
 
 function makeItem(overrides: Partial<Item> = {}): Item {
@@ -140,6 +141,17 @@ check("a real amount is known", !isUnknownMoney(5));
   eq("only known values are summed", stats.totalValueOwned, 100);
   eq("only known sale proceeds are summed", stats.lifetimeSalesEarnings, 40);
 
+}
+
+/* ------------------------------------------------------------------ search */
+
+{
+  const user = db.createUser("search.money@example.com", "Search", "unused-hash");
+  for (const [name, currentValue] of [["Unknown value", null], ["Free", 0]] as const) {
+    db.createItem(user.id, { ...makeItem(), name, currentValue });
+  }
+  const values = new Map(db.listSearchItems(user.id).map((i) => [i.name, i.currentValue]));
+  eq("search keeps an unknown value null and a free one 0", JSON.stringify([values.get("Unknown value"), values.get("Free")]), "[null,0]");
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

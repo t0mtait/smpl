@@ -16,7 +16,7 @@ import { PhotoCredit } from "@/components/PhotoCredit";
 import { PasteImageButton } from "@/components/PasteImageButton";
 import { useImagePaste } from "@/components/useImagePaste";
 import type { ItemActions } from "@/components/useItemActions";
-import { IconArrowRight, IconCopy, IconFlame, IconTrash, IconUndo } from "@/components/icons";
+import { IconArrowRight, IconCheck, IconCopy, IconFlame, IconTrash, IconUndo } from "@/components/icons";
 
 type Usage = "daily" | "monthly" | "rare" | "seasonal";
 
@@ -40,7 +40,9 @@ export interface ItemEditorDrawerProps {
   onReopen: (item: Item) => void;
   /** The list page's actions. Closing does not wait for them. */
   actions: ItemActions;
-  initialCategories?: UserCategoryGroup[];
+  initialCategories: UserCategoryGroup[];
+  /** Ask how the item left. Shown for items in Purgatory. */
+  onOffload?: (item: Item) => void;
 }
 
 /**
@@ -54,6 +56,7 @@ export function ItemEditorDrawer({
   onReopen,
   actions,
   initialCategories,
+  onOffload,
 }: ItemEditorDrawerProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -310,6 +313,17 @@ export function ItemEditorDrawer({
               Restore
             </button>
           )}
+          {isPurgatory && onOffload ? (
+            <button
+              type="button"
+              onClick={closeThen(onOffload)}
+              disabled={actionBusy}
+              className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-clay hover:bg-clay-soft"
+            >
+              <IconCheck width={14} height={14} />
+              Offload
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}

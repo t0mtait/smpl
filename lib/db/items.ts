@@ -12,6 +12,7 @@ import type {
   ItemInput,
   ItemStatus,
   Priority,
+  SearchItem,
   UseFrequency,
 } from "./types.ts";
 
@@ -84,6 +85,30 @@ export function listItems(ownerId: number): Item[] {
     `)
     .all(ownerId) as Record<string, unknown>[];
   return rows.map(toItem);
+}
+
+/** Owned items, newest first, mapped as `toItem` maps them but without the rest. */
+export function listSearchItems(ownerId: number): SearchItem[] {
+  const rows = getDb()
+    .prepare(`
+      SELECT id, name, brand, category, current_value, location,
+             CASE WHEN TRIM(COALESCE(brand, '')) = '' THEN description ELSE '' END AS description
+      FROM items
+      WHERE owner_id = ? AND status = 'owned'
+      ORDER BY created_at DESC, id DESC
+    `)
+    .all(ownerId) as Record<string, unknown>[];
+  return rows.map((row) => ({
+    id: Number(row.id),
+    name: String(row.name),
+    brand:
+      row.brand != null && String(row.brand).trim()
+        ? String(row.brand).trim()
+        : extractTag(String(row.description ?? ""), "Brand"),
+    category: normalizeCategory(String(row.category)),
+    currentValue: row.current_value == null ? null : Number(row.current_value),
+    location: String(row.location ?? ""),
+  }));
 }
 
 /** A single item, but only if the account owns it. */

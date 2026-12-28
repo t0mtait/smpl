@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { IconSparkles } from "@/components/icons";
-import { ShareWinModal, type ShareWinStats } from "@/components/ShareWinModal";
+import { ShareWinModal } from "@/components/dialogs";
+import type { ShareWinStats } from "@/components/ShareWinModal";
 
 export default function ShareSection({ stats }: { stats: ShareWinStats }) {
   const [open, setOpen] = useState(false);

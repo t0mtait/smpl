@@ -95,6 +95,21 @@ async function main() {
     eq("a page change just after a write replaces the waiting refresh", refreshes, 3);
   }
 
+  {
+    const queue = new WriteQueue(() => {}, 10);
+    const saving = deferred();
+    const before = queue.dataVersion;
+    void queue.add(["item:1"], () => saving.promise);
+    const started = queue.dataVersion;
+    saving.resolve();
+    await wait(40);
+    eq(
+      "a write changes the data version when it starts and when it ends",
+      [started !== before, queue.dataVersion !== started],
+      [true, true]
+    );
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 }

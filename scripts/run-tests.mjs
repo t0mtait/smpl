@@ -39,6 +39,7 @@ const tsc = spawnSync(
     "tests/dates.test.ts",
     "tests/sort.test.ts",
     "tests/optimistic.test.ts",
+    "tests/kept-data.test.ts",
     "tests/stats.test.ts",
     "tests/backup.test.ts",
     "tests/lifecycle.test.ts",
@@ -73,6 +74,7 @@ const tsc = spawnSync(
     "lib/dates.ts",
     "lib/sort.ts",
     "lib/optimistic.ts",
+    "lib/kept-data.ts",
     "lib/backup.ts",
     "lib/storage.ts",
     "lib/bucket-config.ts",
@@ -146,6 +148,7 @@ for (const TZ of ["UTC", "America/Los_Angeles"]) {
 }
 runSuite("sort", [path.join(OUT, "tests", "sort.test.js")]);
 runSuite("optimistic", [path.join(OUT, "tests", "optimistic.test.js")]);
+runSuite("kept-data", [path.join(OUT, "tests", "kept-data.test.js")]);
 runSuite("stats", [path.join(OUT, "tests", "stats.test.js")]);
 runSuite("backup", [path.join(OUT, "tests", "backup.test.js")]);
 runSuite("lifecycle", [path.join(OUT, "tests", "lifecycle.test.js")]);

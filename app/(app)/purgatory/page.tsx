@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { getCachedItems } from "@/lib/queries";
+import { listUserCategories } from "@/lib/db";
 import { isPurgatoryItem } from "@/lib/domain";
 import { requireUser } from "@/lib/auth";
 import PurgatoryClient from "./PurgatoryClient";
@@ -13,7 +14,7 @@ export default async function PurgatoryPage() {
 
   return (
     <Suspense fallback={null}>
-      <PurgatoryClient initialItems={purgatoryItems} />
+      <PurgatoryClient initialItems={purgatoryItems} initialCategories={listUserCategories(user.id)} />
     </Suspense>
   );
 }

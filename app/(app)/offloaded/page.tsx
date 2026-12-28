@@ -1,4 +1,5 @@
 import { getCachedDisposals, getCachedItems } from "@/lib/queries";
+import { listUserCategories } from "@/lib/db";
 import { isOffloadedItem } from "@/lib/domain";
 import { requireUser } from "@/lib/auth";
 import { currentQuarterIn } from "@/lib/dates";
@@ -34,6 +35,7 @@ export default async function OffloadedPage({
   return (
     <OffloadedClient
       initialItems={offloadedItems}
+      initialCategories={listUserCategories(user.id)}
       saleAmounts={saleAmounts}
       disposalDates={disposalDates}
       currentQuarterLabel={currentQuarterIn(user.timezone)}

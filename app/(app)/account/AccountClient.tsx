@@ -72,9 +72,7 @@ export default function AccountClient({ initialUser, initialCategories = [], str
 
   // Keep categories in sync with server revalidations
   useEffect(() => {
-    if (initialCategories && initialCategories.length > 0) {
-      setCategories(initialCategories);
-    }
+    setCategories(initialCategories);
   }, [initialCategories]);
 
   const isPro = user.plan === "premium";

@@ -16,6 +16,7 @@ Left out: category fetching (GOSMPL-25), thumbnails (26), command palette data (
 ## Pages are reused for 30 seconds
 
 - `experimental.staleTimes.dynamic = 30` in `next.config.ts`.
+- The command palette keeps its item list under the same rule: it is loaded again after a server render (`renderedAt`) and never shown once a write has changed `dataVersion`.
 - `router.refresh()` drops every reused page, so `WriteQueue` calls it once, shortly after the last write finishes. **A client-side write that bypasses the queue must call `router.refresh()` or `useWrites().invalidate()`**, or other pages can show old data for up to 30 seconds.
 - Before going to a new page after a write, call `router.refresh()` first and `router.push()` second. The other order can show the old page.
 - Server data that arrives while a write is unfinished is ignored, because another refresh always follows.
