@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { isOffloadedItem } from "@/lib/domain";
-import { itemPhotoForm } from "@/lib/image-compression";
+import { sendJson } from "@/lib/save-client";
 import { shouldAutoSelectInput } from "@/lib/device";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -14,6 +14,8 @@ import { EditorSheet } from "@/components/EditorSheet";
 import { PhotoCredit } from "@/components/PhotoCredit";
 import { PhotoField } from "@/components/PhotoField";
 import { useImagePaste } from "@/components/useImagePaste";
+import { useBusyIds } from "@/components/useBusyIds";
+import { useEditorPhoto } from "@/components/useEditorPhoto";
 import type { ItemActions } from "@/components/useItemActions";
 import { IconArrowRight, IconCheck, IconCopy, IconFlame, IconTrash, IconUndo } from "@/components/icons";
 
@@ -80,8 +82,6 @@ export function ItemEditorDrawer({
   // Credit for an automatic photo; empty once the user replaces or removes it.
   const [photoCredit, setPhotoCredit] = useState({ text: "", url: "" });
 
-  const [photoBusy, setPhotoBusy] = useState(false);
-  const [actionBusy, setActionBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -95,9 +95,15 @@ export function ItemEditorDrawer({
   const openId = useRef<number | null>(null);
   const failedSave = useRef<string | null>(null);
 
-  // Load the item's fields whenever a different item is opened.
   useEffect(() => {
     openId.current = itemId;
+    return () => {
+      openId.current = null;
+    };
+  }, [itemId]);
+
+  // Load the item's fields whenever a different item is opened.
+  useEffect(() => {
     if (!item) return;
     const failure = failedSave.current;
     failedSave.current = null;
@@ -137,20 +143,26 @@ export function ItemEditorDrawer({
     return () => clearTimeout(t);
   }, [itemId]);
 
-  // uploadPhoto needs a loaded item, so the paste hook reaches it through a ref.
-  const uploadRef = useRef<(file: File) => void>(() => {});
-  useImagePaste(Boolean(item) && !confirmDelete && !photoBusy, (file) => uploadRef.current(file));
+  const photo = useEditorPhoto<Item>({
+    path: "/api/items",
+    openId,
+    fieldsFor,
+    merge: actions.merge,
+    report: actions.report,
+    onPhoto: (saved) => {
+      setPhotoPath(saved.photoPath);
+      setPhotoCredit({ text: "", url: "" });
+    },
+    onError: setError,
+  });
+  const photoBusy = photo.isBusy(itemId);
+  const duplicating = useBusyIds();
+  const actionBusy = duplicating.isBusy(itemId);
+  useImagePaste(Boolean(item) && !confirmDelete && !photoBusy, (file) => {
+    if (item) void photo.upload(item, file);
+  });
 
   if (!item) return null;
-
-  const call = async (url: string, init: RequestInit): Promise<Response | null> => {
-    try {
-      return await fetch(url, init);
-    } catch {
-      setError("Network error. Try again.");
-      return null;
-    }
-  };
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,64 +200,20 @@ export function ItemEditorDrawer({
     onClose();
   };
 
-  const uploadPhoto = async (file: File) => {
-    setPhotoBusy(true);
-    setError(null);
-    try {
-      const fd = await itemPhotoForm(file);
-      const res = await call(`/api/items/${item.id}/photo`, { method: "POST", body: fd });
-      if (!res) return;
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error ?? "Photo upload failed.");
-        return;
-      }
-      const data = await res.json();
-      setPhotoPath(data.photoPath ?? null);
-      setPhotoCredit({ text: "", url: "" });
-      if (data.item) actions.merge(data.item as Item);
-    } catch {
-      setError("Could not process that image.");
-    } finally {
-      setPhotoBusy(false);
-    }
-  };
-
-  uploadRef.current = (file) => void uploadPhoto(file);
-
-  const removePhoto = async () => {
-    setPhotoBusy(true);
-    setError(null);
-    const res = await call(`/api/items/${item.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ photoPath: null }),
-    });
-    setPhotoBusy(false);
-    if (!res) return;
-    if (!res.ok) {
-      setError("Could not remove the photo.");
-      return;
-    }
-    setPhotoPath(null);
-    setPhotoCredit({ text: "", url: "" });
-    const data = await res.json();
-    if (data.item) actions.merge(data.item as Item);
-  };
-
   const duplicate = async () => {
-    setActionBusy(true);
+    const source = item;
     setError(null);
-    const res = await call(`/api/items/${item.id}/duplicate`, { method: "POST" });
-    setActionBusy(false);
-    if (!res) return;
-    if (!res.ok) {
-      setError("Failed to duplicate item.");
+    const result = await duplicating.whileBusy(source.id, () =>
+      sendJson("POST", `/api/items/${source.id}/duplicate`, undefined, "Failed to duplicate item.")
+    );
+    const stillOpen = openId.current === source.id;
+    if (!result.ok) {
+      if (stillOpen) setError(result.error);
+      else actions.report(`“${source.name}”: ${result.error}`);
       return;
     }
-    const data = await res.json();
-    if (data.item) actions.add(data.item as Item);
-    onClose();
+    if (result.data.item) actions.add(result.data.item as Item);
+    if (stillOpen) onClose();
   };
 
   // Close first, so the undo toast is not hidden behind the sheet.
@@ -351,8 +319,8 @@ export function ItemEditorDrawer({
         src={photoPath ? `/api/photos/${photoPath}` : null}
         alt={item.name}
         busy={photoBusy}
-        onFile={(file) => void uploadPhoto(file)}
-        onRemove={removePhoto}
+        onFile={(file) => void photo.upload(item, file)}
+        onRemove={() => void photo.remove(item)}
         onError={setError}
       />
 

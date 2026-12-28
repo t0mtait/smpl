@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import type { WishlistItem } from "@/lib/db";
 import { sanitizeExternalUrl } from "@/lib/domain";
 import { shouldAutoSelectInput } from "@/lib/device";
+import { uploadPhoto } from "@/lib/save-client";
+import { priceFieldText } from "@/lib/validation";
 import type { WishlistAddDetails } from "./WishlistAddForm";
-import { uploadWishPhoto } from "./wish-photo";
 import { DEFAULT_COOLDOWN_DAYS } from "./wishlist-list";
 
 const EMPTY_DETAILS: WishlistAddDetails = {
@@ -27,17 +28,26 @@ export function useWishlistAdd(onAdded: (item: WishlistItem) => void, onError: (
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const addNameRef = useRef<HTMLInputElement>(null);
+  /** False once the form is closed or the page is left. */
+  const formOpen = useRef(false);
+
+  useEffect(() => {
+    formOpen.current = showAddForm;
+    return () => {
+      formOpen.current = false;
+    };
+  }, [showAddForm]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
       const preName = (sp.get("name") || sp.get("title") || "").trim();
-      const prePrice = (sp.get("price") || "").trim();
+      const prePrice = priceFieldText(sp.get("price"));
       const preUrl = sanitizeExternalUrl((sp.get("url") || "").trim());
       const preNotes = (sp.get("notes") || sp.get("text") || "").trim();
       if (sp.get("add") === "1" || preName || preUrl) {
         if (preName) setAddName(preName.slice(0, 120));
-        if (prePrice && Number.isFinite(Number(prePrice))) setAddPrice(prePrice);
+        if (prePrice) setAddPrice(prePrice);
         if (preUrl) setAddDetails((prev) => ({ ...prev, url: preUrl }));
         if (preNotes && preNotes !== preUrl) setAddDetails((prev) => ({ ...prev, notes: preNotes.slice(0, 500) }));
         setShowAddForm(true);
@@ -74,6 +84,12 @@ export function useWishlistAdd(onAdded: (item: WishlistItem) => void, onError: (
     setAddBusy(true);
     setAddError(null);
 
+    const notAdded = (message: string) => {
+      if (formOpen.current) setAddError(message);
+      else onError(`“${name}” was not added: ${message}`);
+      setAddBusy(false);
+    };
+
     let item: WishlistItem;
     try {
       const res = await fetch("/api/wishlist", {
@@ -92,20 +108,18 @@ export function useWishlistAdd(onAdded: (item: WishlistItem) => void, onError: (
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setAddError(data.error ?? "Failed to save item.");
-        setAddBusy(false);
+        notAdded(data.error ?? "Failed to save item.");
         return;
       }
       item = (await res.json()).item as WishlistItem;
     } catch {
-      setAddError("Network error. Try again.");
-      setAddBusy(false);
+      notAdded("Network error. Try again.");
       return;
     }
 
     // The wish is saved from here on, with or without its photo.
     if (photo) {
-      const uploaded = await uploadWishPhoto(item.id, photo.file);
+      const uploaded = await uploadPhoto<WishlistItem>(`/api/wishlist/${item.id}/photo`, photo.file);
       if ("error" in uploaded) onError(`“${item.name}” was added without its photo: ${uploaded.error}`);
       else item = uploaded.item;
     }
