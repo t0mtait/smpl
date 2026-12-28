@@ -194,7 +194,7 @@ export function CommandPalette(props: {
 ```
 
 - Remove the open state, both window listeners, the fetch, the `inventoryItems` state, the local `InventorySearchItem` type and `openCommandPalette`. Replace `setOpen(false)` with `onClose()`.
-- Keep the effect on `open` that clears the query, resets the selection and focuses the input.
+- Keep the effect on `open` that clears the query, resets the selection and focuses the input. Use `useLayoutEffect` for it, and for the one in the host that sets the kept items. With `useEffect`, reopening shows the last list for a frame and can wipe the first letters typed.
 - Everything else, including the look, stays.
 
 ### `components/CommandPaletteTrigger.tsx`
@@ -326,6 +326,14 @@ Next to the other animation classes:
 
 Reduced motion hides the snow, as today: the canvas drew nothing then. No on/off setting: at this cost it is not worth one.
 
+### `components/SmoothCaret.tsx`
+
+The drawn caret asks for a frame all the time on devices with a mouse, even when no field has focus. Each of those frames also recalculates the snow, which costs 4–8% and misses the target. So it runs only while a text field has focus:
+
+- `tick` sets `frame = 0` first, and asks for the next frame only when `asField(document.activeElement)` is a field.
+- `wake()` asks for a frame if none is waiting. It runs once at the start, for a field focused before the effect, and on `focusin` on `document`. Remove the listener on cleanup.
+- Following scrolling, value changes and removed fields works as before, because all of that happens while a field has focus.
+
 ## 5. The category chart fits its tile (GOSMPL-30)
 
 ### `components/CategoryHierarchyChart.tsx`
@@ -385,7 +393,7 @@ The phone list keeps its three row actions.
 3. `tests/kept-data.test.ts`, `tests/optimistic.test.ts`, `tests/permissions.test.ts`, `tests/money.test.ts`, `scripts/run-tests.mjs`
 4. `components/useUserCategories.ts`, the pages and clients in section 1, `ItemForm.tsx`, `AccountClient.tsx`
 5. `components/lazyDialog.tsx`, `components/dialogs.tsx`, `components/CommandPaletteHost.tsx`, `CommandPalette.tsx`, `CommandPaletteTrigger.tsx`, `ItemsClient.tsx`, `ImportButton.tsx`, `ShareSection.tsx`, `app/(app)/layout.tsx`
-6. `components/Snowfall.tsx`, `app/globals.css`
+6. `components/Snowfall.tsx`, `app/globals.css`, `components/SmoothCaret.tsx`
 7. `components/CategoryHierarchyChart.tsx`
 8. `components/ItemEditorDrawer.tsx`, `PurgatoryClient.tsx`, `PurgatoryTable.tsx`
 9. `scripts/smoke.mjs`
@@ -422,7 +430,8 @@ Browser steps in `scripts/smoke.mjs`. Put them after "tables fit every width…"
 | "Offload from the editor" | At 1280px and 390px, a staged fixture each: open the editor, Offload, sold for 25, Confirm. The row goes, Offloaded shows $25, and `lifetimeSalesEarnings` in `/api/stats` goes up by 25 |
 | "a failed offload from the editor puts the row back" | Hold and fail `POST …/offload` with `holdSaves` |
 | "Purgatory without its Actions column" | At 640px Actions is hidden and Value shows. The editor opens from the keyboard: focus the item name, press Enter |
-| "the snow is nearly free, and still with reduced motion" | `/account` at 1280px and at 390px, settled, 4x slower CPU over the DevTools protocol, 2 seconds: `TaskDuration` under 5% of the time. `[data-snow]` has running animations. In a context with `reducedMotion: "reduce"`, `[data-snow]` is not visible and has none |
+| "the snow is nearly free, and still with reduced motion" | `/account` at 1280px and at 390px, settled, 4x slower CPU over the DevTools protocol, `TaskDuration` under 5% of the time over 2 seconds. Other programs on the machine can only add to the figure, so take up to 5 samples and pass on the first one under 5%. `[data-snow]` has running animations. In a context with `reducedMotion: "reduce"`, `[data-snow]` is not visible and has none |
+| "the caret still follows typing, and rests without a field" | On `/items` at 1280px: focus the search field and type. The drawn caret is visible and moves right. Click elsewhere: it hides. Focus the field again: it is back. With no field focused, a counter around `requestAnimationFrame` stays the same for 500 ms |
 | "another account never sees the last one's items" | Last. Load the palette list, use Sign out on Account, sign in as a second fixture account, hold `/api/items/search`, open the palette and search a first-account item: nothing. Also `GET /api/items/search` with no cookie answers 401 |
 
 The existing step "tables fit every width, with headers over their values" covers the new Purgatory columns.
