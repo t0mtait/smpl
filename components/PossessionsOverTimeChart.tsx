@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatMoney, getCurrencySymbol } from "@/lib/format";
+import { MetricToggle, type Metric } from "@/components/MetricToggle";
 
 function formatQuarterLabel(q: string): string {
   const m = /^Q([1-4])\s*(?:20)?(\d{2})$/i.exec(q.trim());
@@ -31,7 +32,6 @@ function formatCompactMoneyTick(val: number, currency: string): string {
 export function PossessionsOverTimeChart({
   data,
   currency,
-  metric = "count",
 }: {
   data: {
     quarter: string;
@@ -39,24 +39,34 @@ export function PossessionsOverTimeChart({
     totalValue: number;
   }[];
   currency: string;
-  metric?: "count" | "value";
 }) {
+  const [metric, setMetric] = useState<Metric>("count");
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const isValue = metric === "value";
   const getVal = (d: { itemsCount: number; totalValue: number }) =>
     isValue ? d.totalValue : d.itemsCount;
 
+  const header = (
+    <div className="mb-3 flex items-start justify-between gap-3">
+      <h2 className="display text-lg">Possessions by quarter</h2>
+      <MetricToggle value={metric} onChange={setMetric} label="Quarterly chart" />
+    </div>
+  );
+
   if (!data || data.length === 0 || data.every((d) => getVal(d) === 0)) {
     return (
-      <div className="flex flex-1 min-h-[120px] items-center justify-center text-sm text-muted">
-        {isValue ? "No valuation history yet." : "No possession history yet."}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {header}
+        <div className="flex flex-1 min-h-[120px] items-center justify-center text-sm text-muted">
+          {isValue ? "No valuation history yet." : "No possession history yet."}
+        </div>
       </div>
     );
   }
 
-  const w = 640;
-  const h = 132;
-  const pad = { top: 12, right: 18, bottom: 22, left: isValue ? 54 : 46 };
+  const w = 480;
+  const h = 320;
+  const pad = { top: 14, right: 24, bottom: 28, left: 60 };
   const innerW = w - pad.left - pad.right;
   const innerH = h - pad.top - pad.bottom;
 
@@ -76,163 +86,148 @@ export function PossessionsOverTimeChart({
 
   const ticks = [0, Math.round(yMax * 0.5), yMax];
 
+  /** The quarter nearest to a point on the screen. */
+  const nearest = (svg: SVGSVGElement, clientX: number, clientY: number): number => {
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return data.length - 1;
+    const svgX = new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse()).x;
+    const fraction = Math.min(1, Math.max(0, (svgX - pad.left) / innerW));
+    return Math.round(fraction * (data.length - 1));
+  };
+
   const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const mouseX = e.clientX - rect.left;
-    const svgX = (mouseX / rect.width) * w;
-    if (svgX < pad.left) {
-      setHoveredIdx(0);
-      return;
-    }
-    if (svgX > w - pad.right) {
-      setHoveredIdx(data.length - 1);
-      return;
-    }
-    const fraction = (svgX - pad.left) / innerW;
-    const idx = Math.min(data.length - 1, Math.max(0, Math.round(fraction * (data.length - 1))));
-    setHoveredIdx(idx);
+    setHoveredIdx(nearest(e.currentTarget, e.clientX, e.clientY));
   };
 
   const handleTouchMove = (e: React.TouchEvent<SVGSVGElement>) => {
-    if (!e.touches[0]) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const touchX = e.touches[0].clientX - rect.left;
-    const svgX = (touchX / rect.width) * w;
-    const fraction = Math.min(1, Math.max(0, (svgX - pad.left) / innerW));
-    const idx = Math.min(data.length - 1, Math.max(0, Math.round(fraction * (data.length - 1))));
-    setHoveredIdx(idx);
+    const touch = e.touches[0];
+    if (touch) setHoveredIdx(nearest(e.currentTarget, touch.clientX, touch.clientY));
   };
 
   const active = hoveredIdx !== null ? data[hoveredIdx] : null;
   const latest = data[data.length - 1];
   const gradientId = `possessionsOverTimeFill-${metric}`;
   const textTone = isValue ? "text-clay" : "text-accent";
-  const bgTone = isValue ? "bg-clay" : "bg-accent";
   const strokeTone = isValue ? "stroke-clay" : "stroke-accent";
 
   return (
-    <div
-      className="relative flex flex-1 flex-col justify-between w-full min-h-0 overflow-hidden"
-      onMouseLeave={() => setHoveredIdx(null)}
-    >
-      {/* Top Bar */}
-      <div className="mb-1 flex min-h-[18px] flex-wrap items-center justify-between gap-2 text-xs">
-        {active ? (
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-ink">{active.quarter}:</span>
-            {isValue ? (
-              <span className={`tabular font-medium ${textTone}`}>
-                {formatMoney(active.totalValue, currency)}
+    <div className="flex min-h-0 flex-1 flex-col">
+      {header}
+      <div
+        className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden"
+        onMouseLeave={() => setHoveredIdx(null)}
+      >
+        <div className="mb-2 min-h-[18px] text-xs">
+          {active ? (
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-ink">{active.quarter}:</span>
+              {isValue ? (
+                <span className={`tabular font-medium ${textTone}`}>
+                  {formatMoney(active.totalValue, currency)}
+                </span>
+              ) : (
+                <span className={`tabular font-medium ${textTone}`}>
+                  {active.itemsCount} {active.itemsCount === 1 ? "item" : "items"}
+                </span>
+              )}
+            </div>
+          ) : (
+            <span className="text-[11px] text-muted">
+              Latest:{" "}
+              <span className="tabular font-medium text-ink">
+                {isValue
+                  ? formatMoney(latest.totalValue, currency)
+                  : `${latest.itemsCount} ${latest.itemsCount === 1 ? "item" : "items"}`}
               </span>
-            ) : (
-              <span className={`tabular font-medium ${textTone}`}>
-                {active.itemsCount} {active.itemsCount === 1 ? "item" : "items"}
-              </span>
-            )}
-          </div>
-        ) : (
-          <span className="text-[11px] text-muted">
-            Latest:{" "}
-            <span className="tabular font-medium text-ink">
-              {isValue
-                ? formatMoney(latest.totalValue, currency)
-                : `${latest.itemsCount} ${latest.itemsCount === 1 ? "item" : "items"}`}
             </span>
-          </span>
-        )}
-
-        <div className="ml-auto flex items-center gap-1.5">
-          <span className={`inline-block h-2.5 w-2.5 rounded-full ${bgTone}`} />
-          <span className="font-medium text-ink-soft">
-            {isValue ? "Total value" : "Total owned"}
-          </span>
-        </div>
-      </div>
-
-      <div className="relative flex-1 min-h-0 flex items-center">
-        <svg
-          viewBox={`0 0 ${w} ${h}`}
-          className="w-full h-full max-h-[190px] cursor-crosshair select-none"
-          role="img"
-          aria-label={isValue ? "Quarterly total value" : "Quarterly possession count"}
-          onMouseMove={handleMouseMove}
-          onTouchMove={handleTouchMove}
-          onTouchStart={handleTouchMove}
-        >
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1" className={textTone}>
-              <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-
-          {ticks.map((t, i) => (
-            <g key={i}>
-              <line
-                x1={pad.left}
-                x2={w - pad.right}
-                y1={y(t)}
-                y2={y(t)}
-                className="stroke-line"
-                strokeWidth="1"
-              />
-              <text
-                x={pad.left - 8}
-                y={y(t) + 4}
-                textAnchor="end"
-                fontSize="10"
-                className="tabular fill-chart-ink"
-              >
-                {isValue ? formatCompactMoneyTick(t, currency) : t}
-              </text>
-            </g>
-          ))}
-
-          {hoveredIdx !== null && (
-            <line
-              x1={x(hoveredIdx)}
-              x2={x(hoveredIdx)}
-              y1={pad.top}
-              y2={h - pad.bottom}
-              className="stroke-ink/40 pointer-events-none"
-              strokeWidth="1.5"
-              strokeDasharray="3 3"
-            />
           )}
+        </div>
 
-          <path d={area} fill={`url(#${gradientId})`} />
-          <path
-            d={line}
-            fill="none"
-            className={strokeTone}
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+        <div className="relative min-h-0 flex-1">
+          <svg
+            viewBox={`0 0 ${w} ${h}`}
+            className="block h-auto max-h-[360px] w-full cursor-crosshair select-none lg:absolute lg:inset-0 lg:h-full lg:max-h-none"
+            role="img"
+            aria-label={isValue ? "Quarterly total value" : "Quarterly possession count"}
+            onMouseMove={handleMouseMove}
+            onTouchMove={handleTouchMove}
+            onTouchStart={handleTouchMove}
+          >
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1" className={textTone}>
+                <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
 
-          {data.map((d, i) => {
-            const isHovered = hoveredIdx === i;
-            return (
+            {ticks.map((t, i) => (
               <g key={i}>
-                <circle
-                  cx={x(i)}
-                  cy={y(getVal(d))}
-                  r={isHovered ? "5.5" : "3.5"}
-                  className={`fill-card ${strokeTone} transition-all ${isHovered ? "stroke-[3px]" : "stroke-2"}`}
+                <line
+                  x1={pad.left}
+                  x2={w - pad.right}
+                  y1={y(t)}
+                  y2={y(t)}
+                  className="stroke-line"
+                  strokeWidth="1"
                 />
                 <text
-                  x={x(i)}
-                  y={h - 5}
-                  textAnchor="middle"
+                  x={pad.left - 8}
+                  y={y(t) + 4}
+                  textAnchor="end"
                   fontSize="11"
-                  className={`tabular transition-colors ${isHovered ? "fill-ink font-semibold" : "fill-chart-ink"}`}
+                  className="tabular fill-chart-ink"
                 >
-                  {formatQuarterLabel(d.quarter)}
+                  {isValue ? formatCompactMoneyTick(t, currency) : t}
                 </text>
               </g>
-            );
-          })}
-        </svg>
+            ))}
+
+            {hoveredIdx !== null && (
+              <line
+                x1={x(hoveredIdx)}
+                x2={x(hoveredIdx)}
+                y1={pad.top}
+                y2={h - pad.bottom}
+                className="stroke-ink/40 pointer-events-none"
+                strokeWidth="1.5"
+                strokeDasharray="3 3"
+              />
+            )}
+
+            <path d={area} fill={`url(#${gradientId})`} />
+            <path
+              d={line}
+              fill="none"
+              className={strokeTone}
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+
+            {data.map((d, i) => {
+              const isHovered = hoveredIdx === i;
+              return (
+                <g key={i}>
+                  <circle
+                    cx={x(i)}
+                    cy={y(getVal(d))}
+                    r={isHovered ? "5.5" : "3.5"}
+                    className={`fill-card ${strokeTone} transition-all ${isHovered ? "stroke-[3px]" : "stroke-2"}`}
+                  />
+                  <text
+                    x={x(i)}
+                    y={h - 8}
+                    textAnchor="middle"
+                    fontSize="12"
+                    className={`tabular transition-colors ${isHovered ? "fill-ink font-semibold" : "fill-chart-ink"}`}
+                  >
+                    {formatQuarterLabel(d.quarter)}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
       </div>
     </div>
   );

@@ -130,24 +130,18 @@ export function WishlistSkeleton() {
 
 function ChartBone({ title }: { title: string }) {
   return (
-    <div className="card flex h-full min-h-0 flex-col p-3.5 sm:p-4">
-      <h2 className="display mb-1.5 text-base sm:text-lg">{title}</h2>
-      <Bone className="min-h-[90px] flex-1 sm:min-h-[190px] lg:min-h-0" />
+    <div className="card flex h-full min-h-0 flex-col p-4 sm:p-5">
+      <h2 className="display mb-3 text-lg">{title}</h2>
+      <Bone className="min-h-[200px] flex-1 lg:min-h-0" />
     </div>
   );
 }
 
 export function DashboardSkeleton() {
   return (
-    <Skeleton className="grid items-stretch gap-4 lg:h-[calc(100dvh-6rem)] lg:min-h-[440px] lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
-      <div className="grid h-full min-h-0 grid-rows-2 gap-4">
-        <ChartBone title="Quarterly possession count" />
-        <ChartBone title="Quarterly total value" />
-      </div>
-      <div className="card flex h-full min-h-0 flex-col p-4 sm:p-5">
-        <h2 className="display mb-3 text-lg">Items by category</h2>
-        <Bone className="min-h-[200px] flex-1 lg:min-h-0" />
-      </div>
+    <Skeleton className="grid items-stretch gap-4 lg:h-[calc(100dvh-6rem)] lg:min-h-[440px] lg:grid-cols-2 lg:grid-rows-[minmax(0,560px)] lg:content-center">
+      <ChartBone title="Possessions by quarter" />
+      <ChartBone title="Items by category" />
     </Skeleton>
   );
 }

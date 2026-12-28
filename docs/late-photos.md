@@ -33,7 +33,7 @@ No migration, no SQL change, no new setting, no new package, no API change.
 ### Add form (Wishlist)
 
 - While saving, every field is disabled, not only the submit button. "Cancel" stays enabled. Closing and reopening during a save shows the same disabled form with "Adding…".
-- If the wish cannot be saved: with the form open, the message is in the form as now. With the form closed, the page (or a toast, after leaving) shows `“Name” was not added: <reason>`. What was typed stays either way.
+- If the wish cannot be saved: with the form open, the message is in the form as now. With the form closed, the page (or a toast, after leaving) shows `“Name” was not added: <reason>`. What was typed stays as long as the page is open.
 - `“Name” was added without its photo: <reason>` now also shows as a toast after leaving the page.
 - A price from a shared link is rounded to cents: `12.999` fills in `13`. A negative or unreadable price, or one that would round to 0 without being 0, leaves the field empty. `0` stays `0`.
 

@@ -59,7 +59,9 @@ export function useEditorPhoto<T extends PhotoRow>({
     remove: (row) =>
       change(row, async () => {
         const result = await sendJson("PATCH", `${path}/${row.id}`, { photoPath: null }, "Could not remove the photo.");
-        return result.ok ? { item: result.data.item as T } : { error: result.error };
+        if (!result.ok) return { error: result.error };
+        const item = result.data.item as T | undefined;
+        return item ? { item } : { error: "Could not remove the photo." };
       }),
   };
 }
