@@ -284,15 +284,15 @@ export function ImportModal({ isOpen, onClose, onSuccess }: ImportModalProps) {
                   <span>Previewing first {Math.min(parsedRows.length, 5)} rows</span>
                 </div>
 
-                <div className="relative overflow-x-auto border border-line-soft rounded-lg text-xs max-h-48 overflow-y-auto">
-                  <table className="w-full text-left border-collapse">
+                <div className="border border-line-soft rounded-lg text-xs max-h-48 overflow-y-auto">
+                  <table className="w-full table-fixed break-words text-left border-collapse">
                     <thead className="bg-wash border-b border-line-soft text-muted font-medium">
                       <tr>
-                        <th className="px-3 py-1.5">Name</th>
+                        <th className="w-2/5 px-3 py-1.5">Name</th>
                         <th className="px-3 py-1.5">Category</th>
                         <th className="px-3 py-1.5">Value</th>
-                        <th className="px-3 py-1.5">Status</th>
-                        <th className="px-3 py-1.5">Location</th>
+                        <th className="hidden px-3 py-1.5 sm:table-cell">Status</th>
+                        <th className="hidden px-3 py-1.5 sm:table-cell">Location</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line-soft">
@@ -306,8 +306,8 @@ export function ImportModal({ isOpen, onClose, onSuccess }: ImportModalProps) {
                           <td className="px-3 py-1.5 text-ink">
                             {row.currentValue !== null ? formatMoney(row.currentValue) : "—"}
                           </td>
-                          <td className="px-3 py-1.5 capitalize text-muted">{row.status}</td>
-                          <td className="px-3 py-1.5 text-muted">{row.location || "—"}</td>
+                          <td className="hidden px-3 py-1.5 capitalize text-muted sm:table-cell">{row.status}</td>
+                          <td className="hidden px-3 py-1.5 text-muted sm:table-cell">{row.location || "—"}</td>
                         </tr>
                       ))}
                     </tbody>

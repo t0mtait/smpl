@@ -167,15 +167,15 @@ export function InteractivePreviewWidget() {
               </div>
             </div>
 
-            <div className="relative overflow-x-auto rounded-lg border border-line">
+            <div className="rounded-lg border border-line">
               <table className="w-full text-left text-xs">
                 <thead className="bg-wash/60 text-[10px] font-semibold uppercase tracking-wider text-muted border-b border-line">
                   <tr>
-                    <th className="px-3 py-2">Item</th>
-                    <th className="px-3 py-2">Category</th>
-                    <th className="px-3 py-2 text-right">Value</th>
-                    <th className="px-3 py-2">Usage</th>
-                    <th className="px-3 py-2 text-right">Purgatory</th>
+                    <th className="px-2 py-2 sm:px-3">Item</th>
+                    <th className="hidden px-3 py-2 sm:table-cell">Category</th>
+                    <th className="px-2 py-2 text-right sm:px-3">Value</th>
+                    <th className="px-2 py-2 sm:px-3">Usage</th>
+                    <th className="px-2 py-2 text-right sm:px-3">Purgatory</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-soft">
@@ -188,8 +188,8 @@ export function InteractivePreviewWidget() {
                   ) : (
                     filteredItems.map((it) => (
                       <tr key={it.id} className="hover:bg-wash/40 transition-colors">
-                        <td className="px-3 py-2.5 font-medium text-ink">{it.name}</td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-2 py-2.5 font-medium text-ink sm:px-3">{it.name}</td>
+                        <td className="hidden px-3 py-2.5 sm:table-cell">
                           <span className="capitalize text-muted">{it.category}</span>
                         </td>
                         <td className="px-3 py-2.5 text-right tabular text-ink font-semibold">

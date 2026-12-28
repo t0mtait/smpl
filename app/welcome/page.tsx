@@ -285,52 +285,52 @@ export default async function WelcomePage() {
               </p>
             </div>
 
-            <div className="relative mt-12 overflow-x-auto rounded-2xl border border-line bg-card p-1 shadow-sm">
-              <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+            <div className="mt-12 rounded-2xl border border-line bg-card p-1 shadow-sm">
+              <table className="w-full table-fixed border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-line text-xs uppercase tracking-wider text-muted">
-                    <th className="px-4 py-3.5 font-semibold">Capability</th>
-                    <th className="rounded-t-lg bg-accent-soft/50 px-4 py-3.5 font-bold text-accent">smpl.</th>
-                    <th className="px-4 py-3.5 font-medium">Spreadsheet (Excel / Sheets)</th>
-                    <th className="px-4 py-3.5 font-medium">Notes App (Notion / Notes)</th>
+                    <th className="break-words px-2.5 py-3.5 sm:px-4 font-semibold">Capability</th>
+                    <th className="rounded-t-lg bg-accent-soft/50 break-words px-2.5 py-3.5 sm:px-4 font-bold text-accent">smpl.</th>
+                    <th className="break-words px-2.5 py-3.5 sm:px-4 font-medium">Spreadsheet (Excel / Sheets)</th>
+                    <th className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 font-medium">Notes App (Notion / Notes)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60 text-[13.5px] text-ink-soft">
                   <tr>
-                    <td className="px-4 py-3.5 font-semibold text-ink">Setup &amp; Logging</td>
-                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">Zero setup — camera photos, values &amp; categories ready in seconds</td>
-                    <td className="px-4 py-3.5 text-muted">Hours formatting tables, formulas &amp; manual fields</td>
-                    <td className="px-4 py-3.5 text-muted">Blank page, unstructured photos &amp; inconsistent bullet points</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 font-semibold text-ink">Setup &amp; Logging</td>
+                    <td className="bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">Zero setup — camera photos, values &amp; categories ready in seconds</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 text-muted">Hours formatting tables, formulas &amp; manual fields</td>
+                    <td className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 text-muted">Blank page, unstructured photos &amp; inconsistent bullet points</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3.5 font-semibold text-ink">Impulse Buy Blocker</td>
-                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">Built-in cooldown timer (30 days by default) with percentage progress</td>
-                    <td className="px-4 py-3.5 text-muted">None — static row in a workbook</td>
-                    <td className="px-4 py-3.5 text-muted">None — bookmarks bought on whim</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 font-semibold text-ink">Impulse Buy Blocker</td>
+                    <td className="bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">Built-in cooldown timer (30 days by default) with percentage progress</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 text-muted">None — static row in a workbook</td>
+                    <td className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 text-muted">None — bookmarks bought on whim</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3.5 font-semibold text-ink">Letting Go Pipeline</td>
-                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">30-day Purgatory removes emotional friction before deciding</td>
-                    <td className="px-4 py-3.5 text-muted">Passive row edits with zero momentum</td>
-                    <td className="px-4 py-3.5 text-muted">No decluttering or decision pipeline</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 font-semibold text-ink">Letting Go Pipeline</td>
+                    <td className="bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">30-day Purgatory removes emotional friction before deciding</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 text-muted">Passive row edits with zero momentum</td>
+                    <td className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 text-muted">No decluttering or decision pipeline</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3.5 font-semibold text-ink">Money Not Spent</td>
-                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">Running total of purchases you skipped, with the price of each</td>
-                    <td className="px-4 py-3.5 text-muted">Manual formulas you have to remember to update</td>
-                    <td className="px-4 py-3.5 text-muted">No running totals or progress</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 font-semibold text-ink">Money Not Spent</td>
+                    <td className="bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">Running total of purchases you skipped, with the price of each</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 text-muted">Manual formulas you have to remember to update</td>
+                    <td className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 text-muted">No running totals or progress</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3.5 font-semibold text-ink">Data Ownership</td>
-                    <td className="bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">1-click JSON export on every plan, CSV on Pro. Downgrades never delete your data</td>
-                    <td className="px-4 py-3.5 text-muted">Manual local files</td>
-                    <td className="px-4 py-3.5 text-muted">Proprietary exports with broken images</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 font-semibold text-ink">Data Ownership</td>
+                    <td className="bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">1-click JSON export on every plan, CSV on Pro. Downgrades never delete your data</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 text-muted">Manual local files</td>
+                    <td className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 text-muted">Proprietary exports with broken images</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3.5 font-semibold text-ink">Self-Hosting</td>
-                    <td className="rounded-b-lg bg-accent-soft/30 px-4 py-3.5 font-medium text-accent">Self-hostable with Docker (MIT), your data stays on your machine</td>
-                    <td className="px-4 py-3.5 text-muted">Local files only, no sync or web UI</td>
-                    <td className="px-4 py-3.5 text-muted">Proprietary cloud only, no self-hosting</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 font-semibold text-ink">Self-Hosting</td>
+                    <td className="rounded-b-lg bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">Self-hostable with Docker (MIT), your data stays on your machine</td>
+                    <td className="break-words px-2.5 py-3.5 sm:px-4 text-muted">Local files only, no sync or web UI</td>
+                    <td className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 text-muted">Proprietary cloud only, no self-hosting</td>
                   </tr>
                 </tbody>
               </table>

@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import type { Item } from "@/lib/db";
 import { formatQuarter, getItemStatusInfo, getYearStyle } from "@/lib/format";
 import { SORT_COLUMNS, type SortKey } from "@/lib/sort";
@@ -23,48 +22,24 @@ const USAGE_OPTIONS = [
   { value: "rare", label: "Rare" },
 ];
 
-type EditorType = "text" | "number" | "date" | "select";
 type EditorOptions = { value: string; label: string }[];
 
 /**
- * A table cell that shows a value and swaps to the shared inline editor.
- *
- * It composes the shared InlineCell / InlineEditor rather than re-implementing
- * them; the only thing it adds is a width constraint, so opening an editor
- * never stretches the column it lives in.
+ * Column widths, and how wide the table must be before a column shows. The
+ * table is `table-fixed`, so it never outgrows its container: Item takes the
+ * space the other columns leave.
+ * As space runs out, columns go in this order: Category, Brand, Actions.
+ * Everything hidden is still in the editor that opens from the item's name.
  */
-function InlineValueCell({
-  editing, onStartEdit, onSave, onCancel, type, value, options, placeholder,
-  widthClass = "", editorClassName = "", title, children,
-}: {
-  editing: boolean;
-  onStartEdit: () => void;
-  onSave: (value: string) => void;
-  onCancel: () => void;
-  type: EditorType;
-  value: string;
-  options?: EditorOptions;
-  placeholder?: string;
-  widthClass?: string;
-  editorClassName?: string;
-  title?: string;
-  children: ReactNode;
-}) {
-  if (editing) {
-    return (
-      <span className={`inline-block ${widthClass}`}>
-        <InlineEditor type={type} value={value} options={options} placeholder={placeholder}
-          className={editorClassName} onSave={onSave} onCancel={onCancel} />
-      </span>
-    );
-  }
-  return (
-    <InlineCell editing={false} onStartEdit={onStartEdit} type={type} value={value}
-      options={options} placeholder={placeholder} onSave={onSave} onCancel={onCancel} title={title}>
-      {children}
-    </InlineCell>
-  );
-}
+const COL: Partial<Record<SortKey | "actions", string>> = {
+  brand: "hidden [@container(min-width:850px)]:table-cell w-[max(150px,15cqw)]",
+  category: "hidden [@container(min-width:1040px)]:table-cell w-[max(200px,20cqw)]",
+  quality: "w-[92px]",
+  status: "w-[78px]",
+  acquired: "w-[112px]",
+  offloaded: "w-[104px]",
+  actions: "hidden [@container(min-width:700px)]:table-cell w-[92px]",
+};
 
 export function ItemsTable({
   items,
@@ -92,15 +67,15 @@ export function ItemsTable({
   const { isEditing, start: startEdit, cancel: cancelEdit, save: saveInline } = editing;
 
   return (
-    <div className="hidden sm:block relative overflow-x-auto">
-      <table className="w-full min-w-full sm:min-w-[960px] border-collapse text-left">
+    <div className="table-fit hidden sm:block">
+      <table className="w-full table-fixed border-collapse text-left">
         <caption className="sr-only">
           Your inventory: {totalCount} item{totalCount === 1 ? "" : "s"}. Choose a column
           heading to sort by that column.
         </caption>
-        <thead className="sticky top-0 z-10 bg-card">
+        <thead>
           <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-            <th scope="col" className="w-10 px-3 2xl:px-4 py-1 align-middle text-center">
+            <th scope="col" className="w-10 px-3 py-1 align-middle text-center">
               <input type="checkbox" aria-label="Select all items on this page" checked={allPageSelected}
                 onChange={onToggleAll}
                 className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
@@ -113,18 +88,12 @@ export function ItemsTable({
                   key={col.key} label={col.label} active={active} direction={sort.direction}
                   onSort={() => onSort(col.key)}
                   align={compact ? "center" : col.numeric ? "right" : "left"}
-                  className={compact
-                    ? "w-14 sm:w-[70px] px-1.5 sm:px-2"
-                    : col.key === "brand"
-                    ? "min-w-[150px] px-3 2xl:px-4"
-                    : col.key === "category"
-                    ? "min-w-[210px] px-3 2xl:px-4"
-                    : "px-3 2xl:px-4"}
+                  className={`${compact ? "px-2" : "px-3"} ${COL[col.key] ?? ""}`}
                 />
               );
             })}
             <th scope="col"
-              className="whitespace-nowrap px-3 2xl:px-4 py-1 align-middle text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              className={`${COL.actions} whitespace-nowrap px-3 py-1 align-middle text-right text-[11px] font-semibold uppercase tracking-[0.12em] text-muted`}>
               Actions
             </th>
           </tr>
@@ -143,7 +112,7 @@ export function ItemsTable({
             return (
               <tr key={item.id} className="h-12 border-b border-line-soft divide-x divide-line-soft transition-colors last:border-0 even:bg-wash/60 hover:bg-wash">
                 {/* Selection Checkbox */}
-                <td className="w-10 px-3 2xl:px-4 py-1 align-middle text-center"
+                <td className="w-10 px-3 py-1 align-middle text-center"
                   onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={`Select ${item.name}`}
                     checked={selectedIds.has(item.id)} onChange={() => onToggleOne(item.id)}
@@ -151,9 +120,9 @@ export function ItemsTable({
                 </td>
 
                 {/* Item Name */}
-                <th scope="row" className="px-3 2xl:px-4 py-1 align-middle text-left font-normal">
+                <th scope="row" className="px-3 py-1 align-middle text-left font-normal">
                   <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }}
-                    className="min-w-0 text-left block group cursor-pointer" title="Click to edit item">
+                    className="block max-w-full text-left group cursor-pointer" title="Click to edit item">
                     <span className="block font-medium text-ink group-hover:text-accent group-hover:underline underline-offset-2 transition-colors">
                       <ItemNameContent item={item} />
                     </span>
@@ -161,25 +130,23 @@ export function ItemsTable({
                 </th>
 
                 {/* Brand */}
-                <td className="min-w-[150px] px-3 2xl:px-4 py-1 align-middle text-[13px] text-ink-soft">
-                  <InlineValueCell
+                <td className={`${COL.brand} px-3 py-1 align-middle text-[13px] text-ink-soft`}>
+                  <InlineCell
                     editing={isEditing(item.id, "brand")} onStartEdit={() => startEdit(item.id, "brand")}
                     onSave={(v) => saveInline(item.id, { brand: v.trim() })} onCancel={cancelEdit}
-                    type="text" value={item.brand || ""} widthClass="w-[140px]" title="Click to edit brand">
-                    {item.brand || <span className="text-muted/60">—</span>}
-                  </InlineValueCell>
+                    type="text" value={item.brand || ""} title="Click to edit brand" className="max-w-full">
+                    {item.brand ? <span className="truncate">{item.brand}</span> : <span className="text-muted/60">—</span>}
+                  </InlineCell>
                 </td>
 
                 {/* Category & Subcategory: single connected tag on one row */}
-                <td className="min-w-[210px] px-3 2xl:px-4 py-1 align-middle whitespace-nowrap">
+                <td className={`${COL.category} px-3 py-1 align-middle whitespace-nowrap`}>
                   {isEditing(item.id, "category") ? (
                     <InlineEditor type="select" value={item.category} options={categoryOptions}
                       onSave={(v) => saveInline(item.id, { category: v })} onCancel={cancelEdit} />
                   ) : isEditing(item.id, "subcategory") ? (
-                    <span className="inline-block w-[160px]">
-                      <InlineEditor type="select" value={item.subcategory || ""} options={subcategoryOptions}
-                        onSave={(v) => saveInline(item.id, { subcategory: v })} onCancel={cancelEdit} />
-                    </span>
+                    <InlineEditor type="select" value={item.subcategory || ""} options={subcategoryOptions}
+                      onSave={(v) => saveInline(item.id, { subcategory: v })} onCancel={cancelEdit} />
                   ) : (
                     <CategoryTag category={item.category} subcategory={item.subcategory} showSubcategory
                       onCategoryClick={(e) => { e.stopPropagation(); startEdit(item.id, "category"); }}
@@ -188,7 +155,7 @@ export function ItemsTable({
                 </td>
 
                 {/* Quality */}
-                <td className="w-14 sm:w-[70px] px-1.5 sm:px-2 py-1 align-middle text-center text-[13px] text-ink-soft">
+                <td className="px-2 py-1 align-middle text-center text-[13px] text-ink-soft">
                   <InlineCell editing={isEditing(item.id, "quality")} onStartEdit={() => startEdit(item.id, "quality")}
                     type="select" value={item.quality || ""} options={QUALITY_OPTIONS}
                     onSave={(v) => saveInline(item.id, { quality: v })} onCancel={cancelEdit}
@@ -198,7 +165,7 @@ export function ItemsTable({
                 </td>
 
                 {/* Usage */}
-                <td className="w-14 sm:w-[70px] px-1.5 sm:px-2 py-1 align-middle text-center">
+                <td className="px-2 py-1 align-middle text-center">
                   <InlineCell editing={isEditing(item.id, "status")} onStartEdit={() => startEdit(item.id, "status")}
                     type="select" value={usageValue} options={USAGE_OPTIONS}
                     onSave={(v) => saveInline(item.id, { useFrequency: v })} onCancel={cancelEdit}
@@ -208,12 +175,12 @@ export function ItemsTable({
                 </td>
 
                 {/* Acquired */}
-                <td className="tabular px-3 2xl:px-4 py-1 align-middle text-right text-[13px]">
-                  <InlineValueCell
+                <td className="tabular px-3 py-1 align-middle text-right text-[13px]">
+                  <InlineCell
                     editing={isEditing(item.id, "acquired")} onStartEdit={() => startEdit(item.id, "acquired")}
                     onSave={(v) => saveInline(item.id, { purchaseDate: v.trim() || null })} onCancel={cancelEdit}
                     type="text" value={item.purchaseDate || ""} placeholder="YYYY-MM-DD or Q1 2024"
-                    widthClass="w-[120px]" editorClassName="tabular text-right" title="Click to edit acquired date">
+                    editorClassName="tabular text-right !px-1" title="Click to edit acquired date">
                     {item.purchaseDate ? (
                       <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium tabular ${getYearStyle(item.purchaseDate)}`}>
                         {formatQuarter(item.purchaseDate)}
@@ -221,16 +188,16 @@ export function ItemsTable({
                     ) : (
                       <span className="text-muted">—</span>
                     )}
-                  </InlineValueCell>
+                  </InlineCell>
                 </td>
 
                 {/* Est. EOL */}
-                <td className="tabular px-3 2xl:px-4 py-1 align-middle text-right text-[13px]">
-                  <InlineValueCell
+                <td className="tabular px-3 py-1 align-middle text-right text-[13px]">
+                  <InlineCell
                     editing={isEditing(item.id, "offloaded")} onStartEdit={() => startEdit(item.id, "offloaded")}
                     onSave={(v) => saveInline(item.id, { offloadedDate: v.trim() || null })} onCancel={cancelEdit}
                     type="text" value={item.offloadedDate || ""} placeholder="YYYY-MM-DD or Q1 2027"
-                    widthClass="w-[120px]" editorClassName="tabular text-right" title="Click to edit Est. EOL">
+                    editorClassName="tabular text-right !px-1" title="Click to edit Est. EOL">
                     {item.offloadedDate ? (
                       <span className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium tabular ${getYearStyle(item.offloadedDate)}`}>
                         {formatQuarter(item.offloadedDate)}
@@ -238,11 +205,11 @@ export function ItemsTable({
                     ) : (
                       <span className="text-muted">—</span>
                     )}
-                  </InlineValueCell>
+                  </InlineCell>
                 </td>
 
                 {/* Actions */}
-                <td className="px-3 2xl:px-4 py-1 align-middle text-right">
+                <td className={`${COL.actions} px-3 py-1 align-middle text-right`}>
                   <ItemQuickActions
                     onMoveToPurgatory={() => onMoveToPurgatory(item.id)}
                     onDelete={() => onDelete(item)}

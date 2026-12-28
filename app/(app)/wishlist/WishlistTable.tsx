@@ -22,8 +22,24 @@ const COLUMNS: { key: WishlistSortKey; label: string; align?: "left" | "right" }
 ];
 
 /** Shared cell padding — the table itself only renders at sm and up. */
-const CELL = "px-4 py-1 align-middle";
-const CELL_R = "px-4 py-1 align-middle text-right";
+const CELL = "px-3 py-1 align-middle";
+const CELL_R = "px-3 py-1 align-middle text-right";
+
+/**
+ * Column widths, and how wide the table must be before a column shows. The
+ * table is `table-fixed`, so it never outgrows its container: Item takes the
+ * space the other columns leave.
+ * As space runs out, columns go in this order: Category, Store Link, Actions.
+ * Everything hidden is still in the editor that opens from the row.
+ */
+const COL: Record<Exclude<WishlistSortKey, "name"> | "actions", string> = {
+  priority: "w-[106px]",
+  category: "hidden [@container(min-width:1030px)]:table-cell w-[max(200px,20cqw)]",
+  price: "w-[96px]",
+  url: "hidden [@container(min-width:820px)]:table-cell w-[184px]",
+  waiting: "w-[124px]",
+  actions: "hidden [@container(min-width:640px)]:table-cell w-[92px]",
+};
 
 const clampPriority = (value: string) => Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
 const clampCooldown = (value: string) =>
@@ -74,17 +90,17 @@ export function WishlistTable({
   const { isEditing, start: startEdit, cancel: cancelEdit, save: saveInline } = editing;
 
   return (
-    <div className="relative hidden overflow-x-auto sm:block">
-      <table className="w-full min-w-[960px] border-collapse text-left">
-        <thead className="sticky top-0 z-10 bg-card">
+    <div className="table-fit hidden sm:block">
+      <table className="w-full table-fixed border-collapse text-left">
+        <thead>
           <tr className="h-11 border-b border-line divide-x divide-line-soft text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-            <th scope="col" className="w-10 px-4 py-1 align-middle text-center">
+            <th scope="col" className="w-10 px-3 py-1 align-middle text-center">
               <input type="checkbox" aria-label="Select all items on this page" checked={allPageSelected} onChange={onToggleAll} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
             </th>
             {COLUMNS.map((col) => (
-              <SortableTh key={col.key} label={col.label} active={sort.key === col.key} direction={sort.direction} onSort={() => onSort(col.key)} align={col.align ?? "left"} className="px-4" />
+              <SortableTh key={col.key} label={col.label} active={sort.key === col.key} direction={sort.direction} onSort={() => onSort(col.key)} align={col.align ?? "left"} className={`px-3 ${col.key === "name" ? "" : COL[col.key]}`} />
             ))}
-            <th scope="col" className="px-4 py-1 align-middle text-right">Actions</th>
+            <th scope="col" className={`${CELL_R} ${COL.actions}`}>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -99,19 +115,19 @@ export function WishlistTable({
                 </td>
                 {/* Item Name (click to open the edit popup) */}
                 <th scope="row" className={`${CELL} text-left font-normal`}>
-                  <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-[240px] cursor-pointer truncate text-left font-medium leading-tight text-ink transition-colors hover:text-accent" title="Click to edit item">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-full cursor-pointer truncate text-left font-medium leading-tight text-ink transition-colors hover:text-accent" title="Click to edit item">
                     <span className="group-hover:underline underline-offset-2">{item.name}</span>
                   </button>
-                  {item.notes && <p className="max-w-[240px] truncate text-[11px] font-normal leading-tight text-muted" title={item.notes}>{item.notes}</p>}
+                  {item.notes && <p className="truncate text-[11px] font-normal leading-tight text-muted" title={item.notes}>{item.notes}</p>}
                 </th>
                 {/* Priority */}
-                <td className={`${CELL} w-16 px-2`}>
+                <td className={CELL}>
                   <InlineCell className="!py-0 align-middle" editing={isEditing(item.id, "priority")} onStartEdit={() => startEdit(item.id, "priority")} type="number" value={String(item.priority)} onSave={(v) => saveInline(item.id, { priority: clampPriority(v) })} onCancel={cancelEdit} title="Click to edit priority (0–100)">
                     <PriorityRing priority={item.priority} size={40} stroke={3} />
                   </InlineCell>
                 </td>
                 {/* Category & Subcategory */}
-                <td className={`${CELL} min-w-[210px] whitespace-nowrap`}>
+                <td className={`${CELL} ${COL.category} whitespace-nowrap`}>
                   {isEditing(item.id, "category") ? (
                     <InlineEditor type="select" value={item.category} options={categoryOptions} onSave={(v) => saveInline(item.id, { category: v })} onCancel={cancelEdit} />
                   ) : isEditing(item.id, "subcategory") ? (
@@ -122,12 +138,12 @@ export function WishlistTable({
                 </td>
                 {/* Price */}
                 <td className={`${CELL_R} tabular text-[13px] font-medium text-ink`}>
-                  <InlineCell editing={isEditing(item.id, "price")} onStartEdit={() => startEdit(item.id, "price")} type="number" value={item.price === null ? "" : String(item.price)} onSave={(v) => saveInline(item.id, { price: v.trim() === "" ? null : Number(v) })} onCancel={cancelEdit} title="Click to edit price">
-                    {item.price !== null ? formatMoney(item.price) : <span className="text-muted">—</span>}
+                  <InlineCell editing={isEditing(item.id, "price")} onStartEdit={() => startEdit(item.id, "price")} type="number" value={item.price === null ? "" : String(item.price)} onSave={(v) => saveInline(item.id, { price: v.trim() === "" ? null : Number(v) })} onCancel={cancelEdit} title="Click to edit price" className="max-w-full" editorClassName="tabular text-right !px-1">
+                    {item.price !== null ? <span className="truncate">{formatMoney(item.price)}</span> : <span className="text-muted">—</span>}
                   </InlineCell>
                 </td>
                 {/* Store / Shopping Link */}
-                <td className={`${CELL} w-16 px-1 text-[13px]`}>
+                <td className={`${CELL} ${COL.url} text-[13px]`}>
                   {isEditing(item.id, "url") ? (
                     <InlineEditor type="text" value={item.url} placeholder="https://..." onSave={(v) => saveInline(item.id, { url: v.trim() })} onCancel={cancelEdit} />
                   ) : item.url ? (
@@ -156,7 +172,7 @@ export function WishlistTable({
                   </InlineCell>
                 </td>
                 {/* Actions: icon-only matching /items */}
-                <td className={`${CELL} text-right`}>
+                <td className={`${CELL_R} ${COL.actions}`}>
                   <div className="inline-flex items-center justify-end gap-1">
                     <button type="button" onClick={(e) => { e.stopPropagation(); onConvert(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft" title="I bought this: move to owned inventory">
                       <IconCheck width={16} height={16} />
