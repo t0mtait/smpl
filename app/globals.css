@@ -116,14 +116,14 @@
   }
 
   .dark {
-    --c-paper: 26 25 23;
-    --c-card: 35 34 32;
-    --c-shell: 31 30 27;
-    --c-wash: 44 43 39;
+    --c-paper: 16 15 14;
+    --c-card: 25 24 22;
+    --c-shell: 21 20 18;
+    --c-wash: 34 33 30;
 
-    --c-line: 61 60 54;
-    --c-line-soft: 46 45 41;
-    --c-line-strong: 78 76 69;
+    --c-line: 51 50 45;
+    --c-line-soft: 36 35 32;
+    --c-line-strong: 68 66 60;
 
     --c-ink: 236 234 227;
     --c-ink-soft: 201 198 188;
@@ -180,7 +180,7 @@
     --c-chip-7: 220 152 158;
     --c-chip-7-soft: 46 30 33;
     --c-chip-8: 156 153 142;
-    --c-chip-8-soft: 44 43 39;
+    --c-chip-8-soft: 34 33 30;
 
     --c-shadow: 0 0 0;
 

@@ -640,6 +640,14 @@ try {
 
   // ---- Lighter pages (docs/lighter-pages.md) ----
 
+  const until = async (test, message) => {
+    for (let i = 0; i < 100; i++) {
+      if (await test()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(message);
+  };
+  const sideways = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const api = async (url, data) => {
     const r = await page.request.post(`${base}${url}`, { data });
     assert(r.ok(), `${url} returned ${r.status()}`);
@@ -1019,6 +1027,242 @@ try {
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
+  // ---- Dashboard charts (docs/dashboard-charts.md) ----
+
+  const quarterSection = page.locator("section", { has: page.getByRole("heading", { name: "Possessions by quarter" }) });
+  const quarterSvg = (name) => quarterSection.getByRole("img", { name, exact: true });
+  const quarters = async () => (await (await page.request.get(`${base}/api/stats`)).json()).quarterlyChange;
+  const DESKTOP = { width: 1280, height: 900 };
+
+  await step("the two charts sit side by side in the middle", async () => {
+    await page.goto(`${base}/`);
+    const boxes = async () => {
+      await quarterSection.waitFor();
+      return page.evaluate(() => {
+        const rect = (el) => {
+          const { x, y, width, height, right, bottom } = el.getBoundingClientRect();
+          return { x, y, width, height, right, bottom };
+        };
+        const root = document.documentElement;
+        const main = document.querySelector("main");
+        const style = getComputedStyle(main);
+        const [first, second] = [...main.querySelectorAll("section.card")].map(rect);
+        const box = rect(main);
+        return {
+          first,
+          second,
+          left: box.x + parseFloat(style.paddingLeft),
+          right: box.right - parseFloat(style.paddingRight),
+          header: rect(document.querySelector("header")).bottom,
+          tall: root.scrollHeight - root.clientHeight,
+          wide: root.scrollWidth - root.clientWidth,
+          window: window.innerHeight,
+        };
+      });
+    };
+    const near = (a, b, by = 1) => Math.abs(a - b) <= by;
+    for (const width of [1440, 1280, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      const b = await boxes();
+      const at = `at ${width}px`;
+      assert(near(b.first.y, b.second.y) && near(b.first.height, b.second.height), `${at} the tiles are not level`);
+      assert(near(b.first.width, b.second.width), `${at} the tiles differ in width`);
+      assert(b.first.right < b.second.x, `${at} the tiles are not side by side`);
+      assert(b.first.height <= 561, `${at} the tiles are ${b.first.height}px tall`);
+      const [before, after] = [b.first.x - b.left, b.right - b.second.right];
+      assert(near(before, after), `${at} there is ${before}px to the left and ${after}px to the right`);
+      const [above, below] = [b.first.y - b.header, b.window - b.first.bottom];
+      assert(near(above, below, 12), `${at} there is ${above}px above and ${below}px below`);
+      assert(b.tall <= 0 && b.wide <= 0, `${at} the page scrolls (${b.wide}, ${b.tall})`);
+    }
+    await page.setViewportSize({ width: 1440, height: 560 });
+    const short = await boxes();
+    assert(short.tall <= 0, `the page scrolls down by ${short.tall}px at 1440×560`);
+    assert(short.first.bottom <= 560 && short.second.bottom <= 560, "a tile ends below a short window");
+    await page.setViewportSize({ width: 390, height: 900 });
+    const phone = await boxes();
+    assert(phone.second.y >= phone.first.bottom, "the tiles are not stacked at 390px");
+    assert(near(phone.first.x, phone.second.x), "the stacked tiles do not line up");
+    assert(phone.wide <= 0, `the page scrolls sideways by ${phone.wide}px at 390px`);
+    await page.setViewportSize(DESKTOP);
+  });
+
+  await step("the quarterly chart has two views", async () => {
+    const last = (await quarters()).at(-1);
+    const button = (name) => quarterSection.getByRole("button", { name, exact: true });
+    const pressed = async (name) => (await button(name).getAttribute("aria-pressed")) === "true";
+    const latest = async () => {
+      const text = await quarterSection.getByText(/^Latest:/).textContent();
+      return Number(text.replace("Latest:", "").replace(/[^0-9.]/g, ""));
+    };
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/`);
+      await quarterSection.waitFor();
+      const at = `at ${width}px`;
+      assert((await page.getByRole("heading", { name: "Possessions by quarter" }).count()) === 1, `${at}: not one heading`);
+      for (const name of ["Quarterly possession count", "Quarterly total value"]) {
+        assert((await page.getByRole("heading", { name }).count()) === 0, `${at}: a heading "${name}"`);
+      }
+      assert((await pressed("Count")) && !(await pressed("Value")), `${at}: Count is not chosen`);
+      assert((await quarterSvg("Quarterly possession count").count()) === 1, `${at}: no count chart`);
+      assert((await latest()) === last.itemsCount, `${at}: the latest count is wrong`);
+      const height = (await quarterSection.boundingBox()).height;
+      const cx = await quarterSection.locator("circle").first().getAttribute("cx");
+      await button("Value").click();
+      assert((await pressed("Value")) && !(await pressed("Count")), `${at}: Value is not chosen`);
+      await quarterSvg("Quarterly total value").waitFor();
+      assert((await latest()) === Math.round(last.totalValue), `${at}: the latest value is ${await latest()}`);
+      assert((await quarterSection.boundingBox()).height === height, `${at}: the tile changed height`);
+      assert((await quarterSection.locator("circle").first().getAttribute("cx")) === cx, `${at}: the points moved across`);
+      await button("Count").click();
+      await quarterSvg("Quarterly possession count").waitFor();
+    }
+    await page.setViewportSize(DESKTOP);
+  });
+
+  await step("pointing at a quarter shows that quarter", async () => {
+    const data = await quarters();
+    for (const [width, height] of [[1440, 900], [1440, 560], [768, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`${base}/`);
+      await page.waitForLoadState("networkidle");
+      const circles = quarterSection.locator("svg circle");
+      assert((await circles.count()) === data.length, "not one point a quarter");
+      for (const i of [0, 3, data.length - 1]) {
+        await circles.nth(i).scrollIntoViewIfNeeded();
+        const box = await circles.nth(i).boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await quarterSection
+          .getByText(`${data[i].quarter}:`, { exact: true })
+          .waitFor({ timeout: 3000 })
+          .catch(() => {
+            throw new Error(`at ${width}×${height} point ${i} does not show ${data[i].quarter}`);
+          });
+      }
+      await page.mouse.move(0, 0);
+      await quarterSection.getByText(/^Latest:/).waitFor();
+    }
+    await page.setViewportSize(DESKTOP);
+  });
+
+  await step("the flow chart has no scale switch and no View all", async () => {
+    const viewAll = categorySection.getByRole("link", { name: "View all" });
+    const named = (name) => categorySection.getByRole("button", { name, exact: true }).locator("visible=true");
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/`);
+      await flowChart.waitFor();
+      assert((await viewAll.count()) === 0, `View all shows at ${width}px`);
+      for (const name of ["By count", "By value ($)", "Count", "Value"]) {
+        assert((await named(name).count()) === 0, `a "${name}" button shows at ${width}px`);
+      }
+      const label = await flowChart.locator('g[aria-label^="Smoke-rich:"]').getAttribute("aria-label");
+      assert(Number(/\((\d+)%\)/.exec(label)[1]) < 50, `sized by value: ${label}`);
+      const first = await flowChart.locator("g[aria-label]").first().getAttribute("aria-label");
+      assert(!first.startsWith("Smoke-rich:"), "Smoke-rich is first");
+    }
+    for (const width of [1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/`);
+      await listHint.waitFor();
+      assert((await viewAll.count()) === 0, `View all shows at ${width}px`);
+      for (const name of ["Count", "Value"]) assert((await named(name).count()) === 1, `no ${name} at ${width}px`);
+    }
+    await page.setViewportSize(DESKTOP);
+  });
+
+  await step("the flow chart explains itself in its header", async () => {
+    const HINT = "Hover to inspect · Click a category to drill down or a subcategory to filter";
+    const heading = categorySection.getByRole("heading", { name: "Items by category" }).locator("visible=true");
+    const hint = categorySection.getByText(HINT);
+    const header = heading.locator("..");
+    const back = categorySection.getByRole("button", { name: "All categories" }).locator("visible=true");
+    const node = (start) => flowChart.locator(`g[aria-label^="${start}"]`);
+    const says = async (...texts) => {
+      for (const text of texts) {
+        await until(async () => (await header.textContent()).includes(text), `the header does not say ${text}`);
+      }
+    };
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/`);
+      await page.waitForLoadState("networkidle");
+      await hint.waitFor();
+      const [title, text] = [await heading.boundingBox(), await hint.boundingBox()];
+      assert(text.x >= title.x + title.width, `the hint is not right of the heading at ${width}px`);
+      assert(Math.abs(text.y - title.y) < 8, `the hint is ${text.y - title.y}px below the heading at ${width}px`);
+      assert(await hint.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), `the hint is cut at ${width}px`);
+
+      const chart = JSON.stringify(await flowChart.boundingBox());
+      await node("Smoke-rich:").hover();
+      await says("Smoke-rich", "1 item", "$9,000,000");
+      assert(JSON.stringify(await flowChart.boundingBox()) === chart, `the chart moved at ${width}px`);
+      await node("smoke-sub:").hover();
+      await says("Smoke-rich › smoke-sub");
+
+      await node("Smoke-rich:").click();
+      await page.mouse.move(0, 0);
+      await says("Click Smoke-rich to view all or a subcategory to filter");
+      await back.click();
+      await hint.waitFor();
+      await back.waitFor({ state: "detached" });
+    }
+    await page.setViewportSize(DESKTOP);
+  });
+
+  await step("the dashboard skeleton matches the dashboard", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${base}/items`);
+    await page.waitForLoadState("networkidle");
+    let slow;
+    const gate = new Promise((resolve) => (slow = resolve));
+    const isPageData = (url) => url.searchParams.has("_rsc");
+    const handler = async (route) => {
+      await gate;
+      await route.continue().catch(() => {});
+    };
+    await page.route(isPageData, handler);
+    const loading = page.locator("main").getByRole("status").filter({ hasText: "Loading" });
+    await nav("Dashboard").click();
+    await loading.waitFor();
+    const boxes = async (cards) => Promise.all((await cards.all()).map((card) => card.boundingBox()));
+    const bones = await boxes(loading.locator(".card"));
+    slow();
+    await page.unroute(isPageData, handler);
+    await loading.waitFor({ state: "detached" });
+    await quarterSection.waitFor();
+    const real = await boxes(page.locator("main section.card"));
+    assert(bones.length === 2 && real.length === 2, `${bones.length} bones for ${real.length} tiles`);
+    for (const [i, bone] of bones.entries()) {
+      for (const side of ["x", "y", "width", "height"]) {
+        assert(Math.abs(bone[side] - real[i][side]) <= 1, `tile ${i}: ${side} is ${bone[side]}, then ${real[i][side]}`);
+      }
+    }
+    await page.setViewportSize(DESKTOP);
+  });
+
+  await step("dark mode is darker, light mode is the same", async () => {
+    await page.goto(`${base}/`);
+    const colors = () =>
+      page.evaluate(() =>
+        ["body", "main .card", "aside"].map((s) => getComputedStyle(document.querySelector(s)).backgroundColor)
+      );
+    for (const [theme, expected] of [
+      ["dark", ["rgb(16, 15, 14)", "rgb(25, 24, 22)", "rgb(21, 20, 18)"]],
+      ["light", ["rgb(246, 244, 239)", "rgb(255, 255, 255)", "rgb(251, 250, 247)"]],
+    ]) {
+      await page.evaluate((value) => localStorage.setItem("smpl-theme", value), theme);
+      await page.reload();
+      await until(
+        async () => (await colors()).join() === expected.join(),
+        `${theme} mode is ${(await colors()).join("; ")}`
+      );
+    }
+    await page.evaluate(() => localStorage.removeItem("smpl-theme"));
+    await page.reload();
+  });
+
   await step("a new item starts in the first category", async () => {
     await api("/api/user/categories", { action: "add_category", category: "aaa-smoke-first" });
     await page.goto(`${base}/items/new`);
@@ -1085,13 +1329,6 @@ try {
 
   // ---- Small photos in lists (docs/photo-thumbnails.md) ----
 
-  const until = async (test, message) => {
-    for (let i = 0; i < 100; i++) {
-      if (await test()) return;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    throw new Error(message);
-  };
   const widths = (images) => images.evaluateAll((list) => list.map((img) => img.naturalWidth));
   const photos = (p) => p.locator('img[src^="/api/photos/"]').locator("visible=true");
   const snapshots = []; // { id, photoPath } of "Snapshot 01" and up
@@ -1316,7 +1553,6 @@ try {
     await p.goto(`${base}${url}`);
     await p.locator(SEARCH_FIELD[url]).fill(name);
   };
-  const sideways = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const listed = async (url) => (await (await page.request.get(`${base}${url}`)).json()).items;
   const uploadWish = async (id, files) => {
     const r = await page.request.post(`${base}/api/wishlist/${id}/photo`, { multipart: files });
@@ -1711,6 +1947,132 @@ try {
     await closeWish();
   });
 
+  await step("a duplicate is reported where the person is", async () => {
+    const twin = await addItem("Twin one");
+    await addItem("Twin two");
+    await searchFor(page, "/items", "Twin");
+    const DUPLICATE = new RegExp(`/api/items/${twin}/duplicate$`);
+    const duplicate = sheetButton("Duplicate");
+    const reported = "“Twin one”: Simulated failure.";
+
+    let release = await holdSaves("POST", DUPLICATE);
+    await openEditor("Twin one");
+    await duplicate.click();
+    await until(() => duplicate.isDisabled(), "Duplicate is enabled during the save");
+    await release("fail");
+    await sheet.getByText("Simulated failure.").waitFor();
+    assert((await drawerName.count()) === 1, "the editor closed");
+    assert(await duplicate.isEnabled(), "Duplicate stayed disabled");
+    assert((await page.getByText("“Twin one”:").count()) === 0, "the failure is also on the page");
+    await closeEditor();
+
+    release = await holdSaves("POST", DUPLICATE);
+    await openEditor("Twin one");
+    await duplicate.click();
+    await closeEditor();
+    await openEditor("Twin two");
+    await release("fail");
+    await page.getByText(reported).waitFor();
+    assert((await sheet.getByText("Simulated failure.").count()) === 0, "the failure shows in another item's editor");
+    await closeEditor();
+    await dismissError();
+
+    await openEditor("Twin one");
+    await duplicate.click();
+    await drawerName.waitFor({ state: "detached" });
+    await row("Twin one (Copy)").waitFor();
+  });
+
+  const failsInPlace = async (release, photoPath, saved) => {
+    await release("fail");
+    await sheet.getByText("Simulated failure.").waitFor();
+    await previewShows(photoPath, "the preview lost its photo");
+    assert(await sheetButton("Remove").isEnabled(), "Remove stayed disabled");
+    assert((await saved()).photoPath === photoPath, "the photo is gone from the API");
+  };
+
+  await step("a failed photo removal keeps the photo", async () => {
+    const id = await addItem("Keeper item");
+    const { photoPath } = await upload(id, { photo: picture, thumb: small });
+    const ITEM_URL = new RegExp(`/api/items/${id}$`);
+    await searchFor(page, "/items", "Keeper");
+    let release = await holdSaves("PATCH", ITEM_URL);
+    await openEditor("Keeper item");
+    await sheetButton("Remove").click();
+    await failsInPlace(release, photoPath, () => getItem(id));
+
+    const noItem = (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({ status: 200, contentType: "application/json", body: "{}" })
+        : route.fallback();
+    await page.route(ITEM_URL, noItem);
+    await sheetButton("Remove").click();
+    await sheet.getByText("Could not remove the photo.").waitFor();
+    await page.unroute(ITEM_URL, noItem);
+    await previewShows(photoPath, "an answer without an item changed the preview");
+    await closeEditor();
+
+    const { item: wish } = await api("/api/wishlist", { name: "Keeper wish" });
+    const { photoPath: wishPhoto } = await uploadWish(wish.id, { photo: picture, thumb: small });
+    await searchFor(page, "/wishlist", "Keeper wish");
+    release = await holdSaves("PATCH", new RegExp(`/api/wishlist/${wish.id}$`));
+    await openWish("Keeper wish");
+    await sheetButton("Remove").click();
+    await failsInPlace(release, wishPhoto, () => savedWish("Keeper wish"));
+    await closeWish();
+  });
+
+  await step("a late photo failure in the wish editor is reported on the page", async () => {
+    const { item: wish } = await api("/api/wishlist", { name: "Late failure one" });
+    await api("/api/wishlist", { name: "Late failure two" });
+    await searchFor(page, "/wishlist", "Late failure");
+    const release = await holdSaves("POST", UPLOADS("wishlist", wish.id));
+    await openWish("Late failure one");
+    await choose();
+    await sheetButton("Working…").waitFor();
+    await closeWish();
+    await openWish("Late failure two");
+    await release("fail");
+    await page.getByText("“Late failure one”: Simulated failure.").waitFor();
+    assert((await sheet.getByText("Simulated failure.").count()) === 0, "the failure shows in another wish's editor");
+    await closeWish();
+    await dismissError();
+  });
+
+  await step("a photo that arrives while its editor is closed is there when a failed save reopens it", async () => {
+    const itemId = await addItem("Reopened item");
+    const { item: wish } = await api("/api/wishlist", { name: "Reopened wish" });
+    for (const { kind, id, name, field, list, open, close, saved } of [
+      {
+        kind: "items", id: itemId, name: "Reopened item", field: "#drawer-name", list: "/items",
+        open: openEditor, close: closeEditor, saved: () => getItem(itemId),
+      },
+      {
+        kind: "wishlist", id: wish.id, name: "Reopened wish", field: "#edit-name", list: "/wishlist",
+        open: openWish, close: closeWish, saved: () => savedWish("Reopened wish"),
+      },
+    ]) {
+      await searchFor(page, list, "Reopened");
+      const releasePhoto = await holdSaves("POST", UPLOADS(kind, id));
+      const releaseSave = await holdSaves("PATCH", new RegExp(`/api/${kind}/${id}$`));
+      await open(name);
+      await choose();
+      await sheetButton("Working…").waitFor();
+      await page.fill(field, "Typed while waiting");
+      await sheet.getByRole("button", { name: "Save changes" }).click();
+      await sheet.waitFor({ state: "detached" });
+      await releasePhoto("save");
+      // The save is still held, so the wish keeps its name in the API.
+      await until(async () => Boolean((await saved()).photoPath), `${name}: the photo was not saved`);
+      const { photoPath } = await saved();
+      await releaseSave("fail");
+      await sheet.getByText("Simulated failure.").waitFor();
+      assert((await page.inputValue(field)) === "Typed while waiting", `${name}: the typed name was lost`);
+      await previewShows(photoPath, `${name}: the reopened editor does not show the new photo`);
+      await close();
+    }
+  });
+
   await step("bulk skip and remove keep wish photos for Undo", async () => {
     const names = ["Bulk wish one", "Bulk wish two"];
     const paths = [];
@@ -1793,12 +2155,13 @@ try {
     await openAddForm();
     await addName.fill("Doomed wish");
     let release = await holdSaves("POST", WISHES);
-    await saveWish();
+    await addNotes.press("Control+Enter");
     await adding.waitFor();
     await release("fail");
     await addForm.getByRole("alert").filter({ hasText: "Simulated failure." }).waitFor();
     assert((await addName.isEnabled()) && (await addNotes.isEnabled()), "the fields stayed disabled");
     assert((await addName.inputValue()) === "Doomed wish", "the name was lost");
+    await until(() => addNotes.evaluate((el) => el === document.activeElement), "the notes did not get the focus back");
 
     release = await holdSaves("POST", WISHES);
     await saveWish();

@@ -1,18 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatCategory, formatMoney } from "@/lib/format";
 import type { CategoryHierarchy } from "@/lib/stats";
 import { IconArrowLeft } from "@/components/icons";
+import { MetricToggle, type Metric } from "@/components/MetricToggle";
 
 interface CategoryHierarchyChartProps {
   hierarchy: CategoryHierarchy;
   currency: string;
 }
-
-type MetricMode = "count" | "value";
 
 // Warm editorial palette for category & subcategory flows (works in light & dark mode)
 const FLOW_COLORS = [
@@ -48,47 +47,36 @@ function sankeyRibbon(
   ].join(" ");
 }
 
+function TileHeader({ children }: { children?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-start justify-between gap-4">
+      <h2 className="display shrink-0 text-lg">Items by category</h2>
+      {children}
+    </div>
+  );
+}
+
 /**
  * 2-level Sankey distribution chart:
  * Categories -> Subcategories, with proportional node/ribbon sizes,
- * Count vs Value ($) scaling toggle, and smooth zoom drill-down into a category.
+ * all sized by count, and smooth zoom drill-down into a category.
  */
 function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
   const router = useRouter();
-  const { totalCount, totalValue, categories } = hierarchy;
+  const { totalCount, categories } = hierarchy;
 
-  const [mode, setMode] = useState<MetricMode>("count");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [drillOriginY, setDrillOriginY] = useState<number>(50);
   const [hoveredCat, setHoveredCat] = useState<string | null>(null);
   const [hoveredSub, setHoveredSub] = useState<string | null>(null);
 
-  if (totalCount === 0 || categories.length === 0) {
-    return (
-      <div className="flex h-28 items-center justify-center text-sm text-muted">
-        No items tracked yet.
-      </div>
-    );
-  }
-
-  // Metric accessor: if user selects "value" but totalValue is 0, fall back gracefully to count weights
-  const useValueWeights = mode === "value" && totalValue > 0;
-  const totalMetric = useValueWeights ? totalValue : totalCount;
-
-  const getCatMetric = (c: { count: number; value: number }) =>
-    useValueWeights ? c.value : c.count;
-  const getSubMetric = (s: { count: number; value: number }) =>
-    useValueWeights ? s.value : s.count;
-
-  // Sort categories & subcategories by active metric descending
+  // Sort categories & subcategories by count, largest first
   const sortedCats = [...categories]
     .map((c) => ({
       ...c,
-      subcategories: [...c.subcategories].sort(
-        (a, b) => getSubMetric(b) - getSubMetric(a) || b.count - a.count
-      ),
+      subcategories: [...c.subcategories].sort((a, b) => b.count - a.count),
     }))
-    .sort((a, b) => getCatMetric(b) - getCatMetric(a) || b.count - a.count);
+    .sort((a, b) => b.count - a.count);
 
   const totalSubs = sortedCats.reduce((sum, c) => sum + c.subcategories.length, 0);
 
@@ -107,9 +95,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
   // Compute Category bar positions (Column 1)
   const availCatH = H - padY * 2 - catGap * Math.max(0, sortedCats.length - 1);
   const catMinH = 6;
-  const rawCatHeights = sortedCats.map((c) =>
-    totalMetric > 0 ? (getCatMetric(c) / totalMetric) * availCatH : availCatH / sortedCats.length
-  );
+  const rawCatHeights = sortedCats.map((c) => (c.count / totalCount) * availCatH);
   // Enforce minimum height for visibility and normalize to fit availCatH
   const clampedCatHeights = rawCatHeights.map((h) => Math.max(catMinH, h));
   const clampedCatSum = clampedCatHeights.reduce((s, h) => s + h, 0);
@@ -122,9 +108,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
   const availSubH = H - padY * 2 - totalSubGaps;
   const subMinH = 4;
   const rawSubHeights = sortedCats.flatMap((c) =>
-    c.subcategories.map((s) =>
-      totalMetric > 0 ? (getSubMetric(s) / totalMetric) * availSubH : availSubH / Math.max(1, totalSubs)
-    )
+    c.subcategories.map((s) => (s.count / totalCount) * availSubH)
   );
   const clampedSubHeights = rawSubHeights.map((h) => Math.max(subMinH, h));
   const clampedSubSum = clampedSubHeights.reduce((s, h) => s + h, 0);
@@ -179,14 +163,12 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
     const catYBot = curCatY + cHeight;
     curCatY = catYBot + catGap;
 
-    const rootShareH =
-      totalMetric > 0 ? (getCatMetric(cat) / totalMetric) * rootH : rootH / sortedCats.length;
+    const rootShareH = (cat.count / totalCount) * rootH;
     const rTop = curRootY;
     const rBot = curRootY + rootShareH;
     curRootY = rBot;
 
-    const catMetric = getCatMetric(cat);
-    const catPct = totalMetric > 0 ? Math.round((catMetric / totalMetric) * 100) : 0;
+    const catPct = Math.round((cat.count / totalCount) * 100);
 
     let curCatLeftY = catYTop;
     const subs: SubLayout[] = cat.subcategories.map((sub, sIdx) => {
@@ -195,15 +177,12 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
       const sBot = curSubY + sHeight;
       curSubY = sBot + (sIdx < cat.subcategories.length - 1 ? subGap : 0);
 
-      const subShareInCat =
-        catMetric > 0
-          ? (getSubMetric(sub) / catMetric) * cHeight
-          : cHeight / Math.max(1, cat.subcategories.length);
+      const subShareInCat = (sub.count / cat.count) * cHeight;
       const cSubTop = curCatLeftY;
       const cSubBot = curCatLeftY + subShareInCat;
       curCatLeftY = cSubBot;
 
-      const subPct = totalMetric > 0 ? Math.round((getSubMetric(sub) / totalMetric) * 100) : 0;
+      const subPct = Math.round((sub.count / totalCount) * 100);
       const subLabel = sub.subcategory || "No subcategory";
       const href = sub.subcategory
         ? `/items?category=${encodeURIComponent(cat.category)}&subcategory=${encodeURIComponent(
@@ -264,14 +243,11 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
 
   if (selectedCatData) {
     const color = getColor(selectedCatIdx);
-    const catMetric = getCatMetric(selectedCatData);
     const subsCount = selectedCatData.subcategories.length;
     const drillGap = subsCount > 1 ? Math.min(12, Math.max(4, Math.floor(80 / subsCount))) : 0;
     const availDrillH = H - padY * 2 - drillGap * Math.max(0, subsCount - 1);
     const drillMinH = 10;
-    const rawHeights = selectedCatData.subcategories.map((s) =>
-      catMetric > 0 ? (getSubMetric(s) / catMetric) * availDrillH : availDrillH / Math.max(1, subsCount)
-    );
+    const rawHeights = selectedCatData.subcategories.map((s) => (s.count / selectedCatData.count) * availDrillH);
     const clamped = rawHeights.map((h) => Math.max(drillMinH, h));
     const clampedSum = clamped.reduce((s, h) => s + h, 0);
     const drillScale = clampedSum > 0 ? availDrillH / clampedSum : 1;
@@ -285,13 +261,12 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
       const sBot = curRightY + sHeight;
       curRightY = sBot + (sIdx < subsCount - 1 ? drillGap : 0);
 
-      const leftShareH =
-        catMetric > 0 ? (getSubMetric(sub) / catMetric) * rootH : rootH / Math.max(1, subsCount);
+      const leftShareH = (sub.count / selectedCatData.count) * rootH;
       const cTop = curLeftY;
       const cBot = curLeftY + leftShareH;
       curLeftY = cBot;
 
-      const subPct = catMetric > 0 ? Math.round((getSubMetric(sub) / catMetric) * 100) : 0;
+      const subPct = Math.round((sub.count / selectedCatData.count) * 100);
       const subLabel = sub.subcategory || "No subcategory";
       const href = sub.subcategory
         ? `/items?category=${encodeURIComponent(selectedCatData.category)}&subcategory=${encodeURIComponent(
@@ -353,96 +328,55 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
     setHoveredSub(null);
   };
 
-  return (
-    <div className="flex flex-1 flex-col gap-2 h-full">
-      {/* Top control & inspection bar */}
-      <div className="flex flex-col gap-2 text-sm">
-        <div className="min-h-[28px] flex items-center gap-2 text-muted">
-          {drilledLayout && (
-            <button
-              type="button"
-              onClick={handleResetDrill}
-              className="inline-flex items-center gap-1 rounded-md border border-line bg-paper px-2 py-0.5 text-[11px] font-medium text-ink hover:border-accent hover:text-accent transition-colors shrink-0"
-            >
-              <IconArrowLeft aria-hidden="true" />
-              All categories
-            </button>
-          )}
-          {activeSubObj ? (
-            <span className="flex flex-wrap items-center gap-1.5 text-[15px] text-ink">
-              <span
-                className="inline-block h-2 w-2 rounded-full shrink-0"
-                style={{ backgroundColor: activeSubObj.cat.color }}
-              />
-              <span className="font-semibold">{activeSubObj.cat.label}</span>
-              <span className="text-muted">›</span>
-              <span className="font-semibold">{activeSubObj.sub.label}:</span>
-              <span className="tabular font-medium">
-                {activeSubObj.sub.count} {activeSubObj.sub.count === 1 ? "item" : "items"}
-              </span>
-              <span className="text-muted">·</span>
-              <span className="tabular font-semibold text-accent">
-                {formatMoney(activeSubObj.sub.value, currency)}
-              </span>
-              <span className="tabular text-muted">({activeSubObj.sub.pct}%)</span>
-            </span>
-          ) : activeCatObj ? (
-            <span className="flex flex-wrap items-center gap-1.5 text-[15px] text-ink">
-              <span
-                className="inline-block h-2 w-2 rounded-full shrink-0"
-                style={{ backgroundColor: activeCatObj.color }}
-              />
-              <span className="font-semibold">{activeCatObj.label}:</span>
-              <span className="tabular font-medium">
-                {activeCatObj.count} {activeCatObj.count === 1 ? "item" : "items"}
-              </span>
-              <span className="text-muted">·</span>
-              <span className="tabular font-semibold text-accent">
-                {formatMoney(activeCatObj.value, currency)}
-              </span>
-              <span className="tabular text-muted">({activeCatObj.pct}%)</span>
-            </span>
-          ) : drilledLayout ? (
-            <span className="text-[13px] text-muted">
-              Click <span className="font-medium text-ink">{drilledLayout.label}</span> to view all or a subcategory to filter
-            </span>
-          ) : (
-            <span className="text-[13px] text-muted">
-              Hover to inspect · Click a category to drill down or a subcategory to filter
-            </span>
-          )}
-        </div>
+  const inspected = activeSubObj
+    ? {
+        name: `${activeSubObj.cat.label} › ${activeSubObj.sub.label}`,
+        ...activeSubObj.sub,
+      }
+    : activeCatObj
+      ? { ...activeCatObj, name: activeCatObj.label }
+      : null;
 
-        {/* Scale toggle: Count vs Value ($) */}
-        <div
-          className="inline-flex self-start rounded-lg border border-line bg-paper p-0.5 text-[11px]"
-          role="group"
-          aria-label="Distribution scale"
-        >
-          <button
-            type="button"
-            onClick={() => setMode("count")}
-            className={`rounded-md px-2.5 py-0.5 font-medium transition-colors ${
-              mode === "count"
-                ? "bg-card text-ink shadow-sm"
-                : "text-muted hover:text-ink"
-            }`}
-          >
-            By count
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("value")}
-            className={`rounded-md px-2.5 py-0.5 font-medium transition-colors ${
-              mode === "value"
-                ? "bg-card text-ink shadow-sm"
-                : "text-muted hover:text-ink"
-            }`}
-          >
-            By value ($)
-          </button>
+  return (
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+      <TileHeader>
+        {/* Two lines at most, so the chart never moves under the pointer. */}
+        <div className="h-8 min-w-0 overflow-hidden text-right text-xs leading-4 text-muted">
+          {inspected ? (
+            <>
+              <p className="flex items-center justify-end gap-1.5 text-ink">
+                <span
+                  className="inline-block h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: inspected.color }}
+                />
+                <span className="truncate font-semibold">{inspected.name}</span>
+              </p>
+              <p className="tabular truncate">
+                {inspected.count} {inspected.count === 1 ? "item" : "items"} ·{" "}
+                <span className="font-semibold text-accent">{formatMoney(inspected.value, currency)}</span>{" "}
+                ({inspected.pct}%)
+              </p>
+            </>
+          ) : drilledLayout ? (
+            <p className="line-clamp-2">
+              Click <span className="font-medium text-ink">{drilledLayout.label}</span> to view all or a subcategory to filter
+            </p>
+          ) : (
+            <p className="line-clamp-2">Hover to inspect · Click a category to drill down or a subcategory to filter</p>
+          )}
         </div>
-      </div>
+      </TileHeader>
+
+      {drilledLayout && (
+        <button
+          type="button"
+          onClick={handleResetDrill}
+          className="mb-2 inline-flex shrink-0 items-center gap-1 self-start rounded-md border border-line bg-paper px-2 py-0.5 text-[11px] font-medium text-ink hover:border-accent hover:text-accent transition-colors"
+        >
+          <IconArrowLeft aria-hidden="true" />
+          All categories
+        </button>
+      )}
 
       {/* Responsive Sankey SVG */}
       <div className="relative flex-1 min-h-0 w-full">
@@ -670,13 +604,10 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
 /** Where space is short: proportional horizontal bars with tap-to-drill into subcategories. */
 function CategoryBars({ hierarchy, currency }: CategoryHierarchyChartProps) {
   const { totalCount, totalValue, categories } = hierarchy;
-  const [mode, setMode] = useState<MetricMode>("count");
+  const [mode, setMode] = useState<Metric>("count");
   const [selected, setSelected] = useState<string | null>(null);
   const router = useRouter();
 
-  if (totalCount === 0 || categories.length === 0) {
-    return <div className="flex h-28 items-center justify-center text-sm text-muted">No items tracked yet.</div>;
-  }
   const byValue = mode === "value" && totalValue > 0;
   const metric = (n: { count: number; value: number }) => (byValue ? n.value : n.count);
   const fmt = (n: { count: number; value: number }) =>
@@ -713,19 +644,7 @@ function CategoryBars({ hierarchy, currency }: CategoryHierarchyChartProps) {
             )}
           </div>
         </div>
-        <div className="inline-flex rounded-lg border border-line p-0.5 text-xs shrink-0" role="group" aria-label="Metric">
-          {(["count", "value"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
-              className={`rounded-md px-2 py-1 ${mode === m ? "bg-accent-soft text-accent" : "text-muted"}`}
-            >
-              {m === "count" ? "Count" : "Value"}
-            </button>
-          ))}
-        </div>
+        <MetricToggle value={mode} onChange={setMode} label="Metric" />
       </div>
       <ul className="space-y-2">
         {rows.map((r, i) => {
@@ -765,11 +684,23 @@ function CategoryBars({ hierarchy, currency }: CategoryHierarchyChartProps) {
 }
 
 export function CategoryHierarchyChart(props: CategoryHierarchyChartProps) {
+  const { totalCount, categories } = props.hierarchy;
+  if (totalCount === 0 || categories.length === 0) {
+    return (
+      <>
+        <TileHeader />
+        <div className="flex h-28 items-center justify-center text-sm text-muted">No items tracked yet.</div>
+      </>
+    );
+  }
   // The view depends on the space in the tile, not on the screen alone.
   return (
     <div className="flex min-h-0 flex-1 flex-col [container-type:inline-size]">
-      <div className="min-h-0 overflow-y-auto sm:[@container(min-width:420px)]:hidden">
-        <CategoryBars {...props} />
+      <div className="flex min-h-0 flex-1 flex-col sm:[@container(min-width:420px)]:hidden">
+        <TileHeader />
+        <div className="min-h-0 overflow-y-auto">
+          <CategoryBars {...props} />
+        </div>
       </div>
       <div className="hidden min-h-0 flex-1 flex-col sm:[@container(min-width:420px)]:flex">
         <CategorySankey {...props} />

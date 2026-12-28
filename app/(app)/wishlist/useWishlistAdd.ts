@@ -30,6 +30,17 @@ export function useWishlistAdd(onAdded: (item: WishlistItem) => void, onError: (
   const addNameRef = useRef<HTMLInputElement>(null);
   /** False once the form is closed or the page is left. */
   const formOpen = useRef(false);
+  /** What had the focus before the fields were disabled for a save. */
+  const returnFocus = useRef<HTMLElement | null>(null);
+
+  // Give the focus back when a save fails. After a successful one the form is gone.
+  useEffect(() => {
+    if (addBusy) return;
+    const element = returnFocus.current;
+    returnFocus.current = null;
+    if (!element?.isConnected) return;
+    if (document.activeElement === document.body || document.activeElement === element) element.focus();
+  }, [addBusy]);
 
   useEffect(() => {
     formOpen.current = showAddForm;
@@ -81,6 +92,8 @@ export function useWishlistAdd(onAdded: (item: WishlistItem) => void, onError: (
     e.preventDefault();
     const name = addName.trim();
     if (!name || addBusy) return;
+    const focused = document.activeElement;
+    returnFocus.current = focused instanceof HTMLElement && focused !== document.body ? focused : null;
     setAddBusy(true);
     setAddError(null);
 
