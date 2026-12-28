@@ -12,7 +12,7 @@ export function ItemNameContent({
         <ItemPhoto src={item.photoPath ? `/api/photos/${item.photoPath}` : null} alt="" />
       </span>
       <span className="min-w-0">
-        <span className="block truncate">{item.name}</span>
+        <span className="block truncate" title={item.name}>{item.name}</span>
         {item.location ? (
           <span className="block truncate text-[11px] font-normal text-muted">{item.location}</span>
         ) : null}
@@ -185,27 +185,27 @@ export function CategoryTag({
 
   return (
     <span
-      className={`status-tag !p-0 overflow-hidden ${className}`}
+      className={`status-tag !p-0 max-w-full overflow-hidden ${className}`}
       title={hasSub ? `${formatted} > ${subText}` : formatted}
     >
       <span
         onClick={onCategoryClick}
-        className={`inline-flex items-center h-full pl-[11px] pr-1.5 ${style} ${
+        className={`inline-flex min-w-0 items-center h-full pl-[11px] pr-1.5 ${style} ${
           onCategoryClick ? "cursor-pointer hover:opacity-85 transition-opacity" : ""
         }`}
         title={onCategoryClick ? "Click to edit category" : formatted}
       >
         <span className="status-tag-eyelet" aria-hidden="true" />
-        <span>{formatted}</span>
+        <span className="truncate">{formatted}</span>
       </span>
       <span
         onClick={onSubcategoryClick}
-        className={`inline-flex items-center h-full pl-1.5 pr-2 ${subStyle} ${
+        className={`inline-flex min-w-0 items-center h-full pl-1.5 pr-2 ${subStyle} ${
           onSubcategoryClick ? "cursor-pointer hover:opacity-85 transition-opacity" : ""
         } ${!hasSub ? "font-normal italic" : ""}`}
         title={onSubcategoryClick ? "Click to edit subcategory" : subText}
       >
-        {subText}
+        <span className="truncate">{subText}</span>
       </span>
     </span>
   );

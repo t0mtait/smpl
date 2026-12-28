@@ -3,7 +3,11 @@
 import type { ReactNode } from "react";
 import { IconArrowDown, IconArrowUp } from "@/components/icons";
 
-/** An accessible, sortable column heading (`aria-sort` + direction arrow). */
+/**
+ * An accessible, sortable column heading (`aria-sort` + direction arrow).
+ * Right-aligned columns put the arrow first, so the label ends where the
+ * values end.
+ */
 export function SortableTh({
   label,
   active,
@@ -31,7 +35,7 @@ export function SortableTh({
       <button
         type="button"
         onClick={onSort}
-        className={`inline-flex items-center gap-1.5 rounded uppercase tracking-[inherit] transition-colors hover:text-ink ${
+        className={`inline-flex items-center gap-1.5 rounded ${align === "right" ? "flex-row-reverse" : ""} uppercase tracking-[inherit] transition-colors hover:text-ink ${
           active ? "text-ink" : "text-muted"
         }`}
       >

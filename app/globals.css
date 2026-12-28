@@ -335,6 +335,12 @@
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide;
   }
 
+  /* A data table's columns show or hide by the table's own width, because the
+     sidebar changes the space a table gets at the same screen size. */
+  .table-fit {
+    container-type: inline-size;
+  }
+
   /* Tag-shaped status badge: pointed left end with an eyelet hole */
   .status-tag {
     @apply inline-flex items-center text-[11px] font-semibold tracking-wide whitespace-nowrap;

@@ -253,6 +253,59 @@ try {
     assert((await added.json()).categories.length >= 6, "fewer than six categories");
   });
 
+  await step("tables fit every width, with headers over their values", async () => {
+    const post = async (url, data) => {
+      const r = await page.request.post(`${base}${url}`, { data });
+      assert(r.ok(), `${url} returned ${r.status()}`);
+      return r.json();
+    };
+    const long = {
+      name: "Remastered office chair with an unusually long product name",
+      brand: "A Very Long Manufacturer Name International",
+      category: "furniture",
+      subcategory: "Home office seating and accessories",
+      currentValue: 123456,
+      purchaseDate: "2021-03-04",
+    };
+    await post("/api/items", { ...long, offloadedDate: "2031-01-01" });
+    const staged = await post("/api/items", long);
+    await post(`/api/items/${staged.item.id}/purgatory`, {});
+    const sold = await post("/api/items", long);
+    await post(`/api/items/${sold.item.id}/offload`, { disposition: "sold", amount: 123456, date: "2025-01-01" });
+    await post("/api/wishlist", { ...long, price: 123456, url: "https://www.a-long-store-name.example.com/chair" });
+
+    for (const url of ["/items", "/purgatory", "/offloaded", "/wishlist"]) {
+      await page.goto(`${base}${url}`);
+      await row(long.name).waitFor();
+      for (const width of [640, 768, 820, 1023, 1024, 1180, 1280, 1366, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        const problems = await page.evaluate(() => {
+          const found = [];
+          const root = document.documentElement;
+          if (root.scrollWidth > root.clientWidth) found.push("the page scrolls sideways");
+          const table = document.querySelector("table");
+          if (table.offsetWidth > table.parentElement.clientWidth) found.push("the table is too wide");
+          const heads = [...table.tHead.rows[0].cells];
+          for (const cells of [heads, ...[...table.tBodies[0].rows].map((r) => [...r.cells])]) {
+            cells.forEach((cell, i) => {
+              const label = heads[i].textContent || `column ${i}`;
+              const box = cell.getBoundingClientRect();
+              const head = heads[i].getBoundingClientRect();
+              if (Math.abs(box.left - head.left) > 1 || Math.abs(box.right - head.right) > 1) {
+                found.push(`${label} is not under its header`);
+              }
+              if (cell.scrollWidth > cell.clientWidth + 1) found.push(`${label} spills out of its column`);
+            });
+          }
+          if (heads[1].offsetWidth < 160) found.push(`Item is only ${heads[1].offsetWidth}px wide`);
+          return [...new Set(found)];
+        });
+        assert(problems.length === 0, `${url} at ${width}px: ${problems.join("; ")}`);
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
   await step("no Content Security Policy violations", async () => {
     assert(cspMessages.length === 0, cspMessages.join("; "));
   });
