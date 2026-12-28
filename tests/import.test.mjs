@@ -349,6 +349,11 @@ if (fs.existsSync(REAL_XLSX)) {
     priority: "auto",
   });
   disposeItem(owner.id, oldItem.id, "sold", "2020-06-01", 3, "", "");
+  // A photo with a small copy.
+  const oldPhoto = `u${owner.id}-item-2-1-t.jpg`;
+  const oldPhotoFiles = [oldPhoto, `${oldPhoto}.thumb.jpg`].map((name) => path.join(UPLOAD_DIR, name));
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  for (const file of oldPhotoFiles) fs.writeFileSync(file, "x");
   createItem(owner.id, {
     name: "Old photo item",
     category: "misc",
@@ -360,7 +365,7 @@ if (fs.existsSync(REAL_XLSX)) {
     status: "owned",
     lastUsedAt: null,
     useFrequency: "unknown",
-    photoPath: null,
+    photoPath: oldPhoto,
     priority: "auto",
   });
 
@@ -390,7 +395,9 @@ if (fs.existsSync(REAL_XLSX)) {
     NOW
   );
 
-  const { before, after } = await applyImport(owner.id, items);
+  const { before, after, removedPhotos } = await applyImport(owner.id, items);
+  check("the old photo and its small copy are removed", oldPhotoFiles.every((file) => !fs.existsSync(file)));
+  eq("one photo is counted", removedPhotos.length, 1);
 
   eq("the old items are counted first", before.items, 2);
   eq("the old disposal is counted first", before.disposals, 1);

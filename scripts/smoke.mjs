@@ -8,13 +8,15 @@
  * payment, email, storage or photo-search service is ever called.
  *
  * Set SMOKE_CHROMIUM=/path/to/chrome to use an existing browser.
+ * Set SMOKE_WEBKIT=1 to check the table headers in WebKit too, as CI does. It
+ * needs `npx playwright install --with-deps webkit`, and a system WebKit runs on.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 
 const ROOT = process.cwd();
 const EMAIL = "smoke@example.com";
@@ -505,6 +507,107 @@ try {
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
+  const headersLineUp = async (p) => {
+    for (const url of ["/items", "/purgatory", "/offloaded", "/wishlist"]) {
+      await p.goto(`${base}${url}`);
+      await p.locator("tbody tr").first().waitFor();
+      for (const width of [640, 768, 1024, 1280, 1440]) {
+        await p.setViewportSize({ width, height: 900 });
+        const { compared, problems } = await p.evaluate(async () => {
+          await document.fonts.ready;
+          const textEnd = (cell) => {
+            const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            let end = -Infinity;
+            while (walk.nextNode()) {
+              const range = document.createRange();
+              range.selectNodeContents(walk.currentNode);
+              end = Math.max(end, range.getBoundingClientRect().right);
+            }
+            return end;
+          };
+          // A year chip or an age ring ends where its own box ends.
+          const valueEnd = (cell) =>
+            Math.max(
+              textEnd(cell),
+              ...[...cell.querySelectorAll("*")]
+                .filter((el) => el.tagName === "svg" || getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)")
+                .map((el) => el.getBoundingClientRect().right)
+            );
+          const table = document.querySelector("table");
+          const found = [];
+          let count = 0;
+          [...table.tHead.rows[0].cells].forEach((head, i) => {
+            if (!head.hasAttribute("aria-sort") || !head.offsetWidth || getComputedStyle(head).textAlign !== "right") return;
+            count++;
+            for (const tr of table.tBodies[0].rows) {
+              const off = valueEnd(tr.cells[i]) - textEnd(head);
+              if (Math.abs(off) > 1) found.push(`${head.textContent} values end ${off.toFixed(1)}px from the header`);
+            }
+          });
+          return { compared: count, problems: [...new Set(found)] };
+        });
+        assert(compared > 0, `${url} at ${width}px: no right-aligned column was compared`);
+        assert(problems.length === 0, `${url} at ${width}px: ${problems.join("; ")}`);
+
+        // Dividers are read from the pixels, as styles alone do not show what is drawn.
+        const header = p.locator("table thead tr");
+        await header.scrollIntoViewIfNeeded();
+        const box = await header.boundingBox();
+        const clip = { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.floor(box.width), height: Math.floor(box.height) };
+        const png = (await p.screenshot({ clip })).toString("base64");
+        const missing = await p.evaluate(
+          async ({ png, x, y }) => {
+            const img = new Image();
+            img.src = `data:image/png;base64,${png}`;
+            await img.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0);
+            const row = document.querySelector("table thead tr");
+            const top = row.getBoundingClientRect().top;
+            return [...row.cells]
+              .filter((cell) => cell.offsetWidth)
+              .slice(1)
+              .filter((cell) => {
+                const left = Math.round(cell.getBoundingClientRect().left - x);
+                const { data } = ctx.getImageData(left - 3, Math.round(top - y) + 4, 7, 1);
+                const reds = Array.from({ length: 7 }, (_, i) => data[i * 4]);
+                return Math.max(...reds) - Math.min(...reds) < 8;
+              })
+              .map((cell) => cell.textContent);
+          },
+          { png, x: clip.x, y: clip.y }
+        );
+        assert(missing.length === 0, `${url} at ${width}px: no divider before ${missing.join(", ")}`);
+      }
+    }
+    await p.setViewportSize({ width: 1280, height: 900 });
+  };
+
+  await step("headers line up with their values, and are divided", () => headersLineUp(page));
+
+  if (process.env.SMOKE_WEBKIT === "1") {
+    await step("headers line up in WebKit", async () => {
+      const safari = await webkit.launch();
+      try {
+        const other = await safari.newContext({
+          viewport: { width: 1280, height: 900 },
+          storageState: await context.storageState(),
+        });
+        const p = await other.newPage();
+        p.setDefaultTimeout(10_000);
+        p.on("pageerror", (e) => pageErrors.push(e.message));
+        await headersLineUp(p);
+      } finally {
+        await safari.close();
+      }
+    });
+  } else {
+    console.log("  skip headers line up in WebKit (set SMOKE_WEBKIT=1)");
+  }
+
   // ---- Lighter pages (docs/lighter-pages.md) ----
 
   const api = async (url, data) => {
@@ -553,6 +656,11 @@ try {
     await page.route(SEARCH, handler);
     return {
       held: () => held,
+      /** Waits for the first request, which can reach the handler late. */
+      asked: async () => {
+        for (let i = 0; i < 200 && held === 0; i++) await new Promise((r) => setTimeout(r, 50));
+        if (held === 0) throw new Error("the list was never asked for");
+      },
       release: async () => {
         open();
         await page.unroute(SEARCH, handler);
@@ -623,8 +731,39 @@ try {
     await other.keyboard.press("Control+k");
     await other.getByText("Couldn't open that. Reload the page and try again.").waitFor();
     assert((await other.getByRole("dialog").count()) === 0, "a dialog was left open");
+    await other.unroute("**/_next/static/chunks/**");
+    await other.keyboard.press("Control+k");
+    await other.getByRole("dialog", { name: "Command palette" }).waitFor();
+    await other.keyboard.press("Escape");
+    await other.getByRole("dialog").waitFor({ state: "detached" });
     await other.locator("tbody tr", { hasText: "Instant two" }).getByTitle("Click to edit item").click();
     await other.locator("#drawer-name").waitFor();
+    await other.close();
+  });
+
+  await step("dialogs load without requestIdleCallback", async () => {
+    const other = await context.newPage();
+    other.setDefaultTimeout(10_000);
+    other.on("pageerror", (e) => pageErrors.push(e.message));
+    await other.addInitScript(() => {
+      window.requestIdleCallback = undefined;
+    });
+    let loadedAt = Infinity;
+    let lastLateChunk = 0;
+    other.on("load", () => (loadedAt = Date.now()));
+    other.on("response", (r) => {
+      if (r.request().resourceType() !== "script" || !r.url().includes("/_next/static/chunks/")) return;
+      if (Date.now() - loadedAt >= 1000) lastLateChunk = Date.now();
+    });
+    await other.goto(`${base}/items`);
+    // The dialogs' timers fire together, so wait until their downloads stop.
+    for (let i = 0; i < 100 && !(lastLateChunk && Date.now() - lastLateChunk > 500); i++) {
+      await other.waitForTimeout(100);
+    }
+    assert(lastLateChunk > 0, "no code was downloaded after the page");
+    await other.route("**/_next/static/chunks/**", (route) => route.abort());
+    await other.keyboard.press("Control+k");
+    await other.getByRole("dialog", { name: "Command palette" }).waitFor();
     await other.close();
   });
 
@@ -662,6 +801,7 @@ try {
     await openPalette();
     await searchInput(page).fill("Palette kettle");
     await found("Palette kettle").waitFor();
+    await search.asked();
     assert(search.held() === 1, `the list was asked for ${search.held()} times on reopening`);
     await search.release();
     await closePalette();
@@ -673,40 +813,71 @@ try {
     for (const name of ["Palette toaster", "Palette blender", "Palette grinder"]) await addItem(name);
     await page.goto(`${base}/items`);
     await page.waitForLoadState("networkidle");
-    /** Searches the fixtures, waiting for `present` so the list is known to be loaded. */
-    const check = async (present, absent) => {
+    const search = async () => {
       await openPalette();
       await searchInput(page).fill("Palette");
+    };
+    /**
+     * Holds the list before `change`, so the one kept in memory is the only one
+     * there is: `absent` must not show then, nor once the new list arrives.
+     */
+    const never = async ({ change, present, absent, askedBeforeOpening = false }) => {
+      const held = await holdSearch();
+      await change();
+      // The server render reached the palette host.
+      if (askedBeforeOpening) await held.asked();
+      await search();
+      await held.asked();
+      assert((await found(absent).count()) === 0, `the palette shows ${absent} from the list it kept`);
+      await held.release();
       await found(present).waitFor();
       assert((await found(absent).count()) === 0, `the palette still shows ${absent}`);
     };
-    await check("Palette toaster", "Palette oven");
+    // Opened once before the first change, so a list is kept.
+    await search();
+    await found("Palette toaster").waitFor();
     await closePalette();
 
-    await openEditor("Palette toaster");
-    await page.fill("#drawer-name", "Palette oven");
-    const saved = page.waitForResponse((r) => r.request().method() === "PATCH" && ONE_ITEM.test(r.url()));
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await saved;
-    await check("Palette oven", "Palette toaster");
+    await never({
+      change: async () => {
+        await openEditor("Palette toaster");
+        await page.fill("#drawer-name", "Palette oven");
+        const saved = page.waitForResponse((r) => r.request().method() === "PATCH" && ONE_ITEM.test(r.url()));
+        await page.getByRole("button", { name: "Save changes" }).click();
+        await saved;
+      },
+      present: "Palette oven",
+      absent: "Palette toaster",
+    });
     await closePalette();
 
-    await row("Palette blender").getByRole("button", { name: "Delete item", exact: true }).click();
-    const deleted = page.waitForResponse((r) => r.request().method() === "DELETE" && ONE_ITEM.test(r.url()));
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
-    await deleted;
-    await check("Palette oven", "Palette blender");
+    await never({
+      change: async () => {
+        await row("Palette blender").getByRole("button", { name: "Delete item", exact: true }).click();
+        const deleted = page.waitForResponse((r) => r.request().method() === "DELETE" && ONE_ITEM.test(r.url()));
+        await page.getByRole("button", { name: "Delete", exact: true }).click();
+        await deleted;
+      },
+      present: "Palette oven",
+      absent: "Palette blender",
+    });
 
     // The item form saves outside the write queue. Get there without a page load.
     await found("Palette grinder").click();
     await page.waitForURL(/\/items\/\d+$/);
     await page.locator('main a[href*="/edit"]').first().click();
     await page.waitForURL(/\/edit/);
-    await page.fill("#name", "Palette mill");
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await page.waitForURL(/\/items\/\d+$/);
-    await page.getByRole("heading", { name: "Palette mill" }).waitFor();
-    await check("Palette mill", "Palette grinder");
+    await never({
+      change: async () => {
+        await page.fill("#name", "Palette mill");
+        await page.getByRole("button", { name: "Save changes" }).click();
+        await page.waitForURL(/\/items\/\d+$/);
+        await page.getByRole("heading", { name: "Palette mill" }).waitFor();
+      },
+      present: "Palette mill",
+      absent: "Palette grinder",
+      askedBeforeOpening: true,
+    });
     await closePalette();
   });
 
@@ -768,6 +939,63 @@ try {
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
+  await step("the category list sorts by value, links and scrolls", async () => {
+    await Promise.all([
+      ...Array.from({ length: 14 }, (_, i) => addItem(`Smoke filler ${i}`, { category: `smoke-cat-${i}` })),
+      addItem("Smoke gem", { category: "smoke-rich", subcategory: "smoke-sub", currentValue: 9000000 }),
+    ]);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(`${base}/`);
+    await listHint.waitFor();
+    const rows = categorySection.locator("ul li button").locator("visible=true");
+    const sizes = await rows.first().evaluate((el) => {
+      let box = el.parentElement;
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      const root = document.documentElement;
+      return { list: box ? box.scrollHeight - box.clientHeight : 0, page: root.scrollHeight - root.clientHeight };
+    });
+    assert(sizes.list > 0, "the list does not scroll");
+    assert(sizes.page <= 0, `the page scrolls by ${sizes.page}px`);
+    const back = categorySection.getByRole("button", { name: "All categories" });
+    await rows.last().scrollIntoViewIfNeeded();
+    await rows.last().click();
+    await back.click();
+
+    /** Each row's name, and the number shown beside it. */
+    const read = () =>
+      rows.evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const [name, figure] = button.firstElementChild.children;
+          return { name: name.textContent, figure: Number(figure.textContent.replace(/[^0-9.]/g, "")) };
+        })
+      );
+    const neverUp = (list) => list.every((r, i) => i === 0 || r.figure <= list[i - 1].figure);
+    const counts = await read();
+    assert(counts[0].name !== "Smoke-rich", "Smoke-rich is first by count");
+    assert(neverUp(counts), `counts go up: ${counts.map((r) => r.figure).join(", ")}`);
+    await categorySection.getByRole("button", { name: "Value", exact: true }).locator("visible=true").click();
+    const amounts = await read();
+    assert(amounts[0].name === "Smoke-rich", `${amounts[0].name} is first by value`);
+    assert(neverUp(amounts), `amounts go up: ${amounts.map((r) => r.figure).join(", ")}`);
+
+    await rows.filter({ hasText: "Smoke-rich" }).click();
+    await back.waitFor();
+    await rows.filter({ hasText: "smoke-sub" }).click();
+    await page.waitForURL(/\/items\?/);
+    const params = new URL(page.url()).searchParams;
+    assert(params.get("category") === "smoke-rich", `category is ${params.get("category")}`);
+    assert(params.get("subcategory") === "smoke-sub", `subcategory is ${params.get("subcategory")}`);
+    await row("Smoke gem").waitFor();
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  await step("a new item starts in the first category", async () => {
+    await api("/api/user/categories", { action: "add_category", category: "aaa-smoke-first" });
+    await page.goto(`${base}/items/new`);
+    const chosen = await page.locator("#category").inputValue();
+    assert(chosen === "aaa-smoke-first", `a new item starts in ${chosen}`);
+  });
+
   const editorOffload = page.getByRole("dialog").getByRole("button", { name: "Offload", exact: true });
   const offloadDialog = page.getByRole("dialog").filter({ hasText: "What happened to" });
   const sell = async () => {
@@ -825,37 +1053,220 @@ try {
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
+  // ---- Small photos in lists (docs/photo-thumbnails.md) ----
+
+  const until = async (test, message) => {
+    for (let i = 0; i < 100; i++) {
+      if (await test()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(message);
+  };
+  const widths = (images) => images.evaluateAll((list) => list.map((img) => img.naturalWidth));
+  const photos = (p) => p.locator('img[src^="/api/photos/"]').locator("visible=true");
+  const snapshots = []; // { id, photoPath } of "Snapshot 01" and up
+  let picture; // the test photo, as an upload
+  let small; // its small copy, as the browser made it
+  let plain; // { id, photoPath } of an upload without a small copy
+
+  const getItem = async (id) => (await (await page.request.get(`${base}/api/items/${id}`)).json()).item;
+  const upload = async (id, files) => {
+    const r = await page.request.post(`${base}/api/items/${id}/photo`, { multipart: files });
+    assert(r.status() === 200, `photo upload returned ${r.status()}`);
+    return r.json();
+  };
+  const get = (url, request = page.request) => request.get(`${base}${url}`);
+  const thumbUrl = (photoPath) => `/api/photos/${photoPath}/thumb`;
+  const status = async (url, expected, request) => {
+    const got = (await get(url, request)).status();
+    assert(got === expected, `${url} returned ${got}, not ${expected}`);
+  };
+
+  await step("a new photo is small in lists and full on its own page", async () => {
+    const jpeg = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 2400;
+      canvas.height = 1600;
+      const ctx = canvas.getContext("2d");
+      const channel = () => Math.floor(Math.random() * 256);
+      for (let x = 0; x < canvas.width; x += 40) {
+        for (let y = 0; y < canvas.height; y += 40) {
+          ctx.fillStyle = `rgb(${channel()}, ${channel()}, ${channel()})`;
+          ctx.fillRect(x, y, 40, 40);
+        }
+      }
+      return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+    });
+    picture = { name: "picture.jpg", mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64") };
+
+    await page.goto(`${base}/items/new`);
+    await page.fill("#name", "Snapshot 01");
+    await page.locator('form input[type="file"]').setInputFiles(picture);
+    await page.getByRole("button", { name: /^Add item/ }).click();
+    await page.waitForURL(/\/items\/\d+$/);
+    const full = page.locator('main img[src^="/api/photos/"]').first();
+    await full.waitFor();
+    assert(!(await full.getAttribute("src")).endsWith("/thumb"), "the item page shows the small photo");
+    await until(async () => (await full.evaluate((img) => img.naturalWidth)) >= 1000, "the item page photo is small");
+    const first = Number(new URL(page.url()).pathname.split("/").pop());
+    snapshots.push({ id: first, photoPath: (await getItem(first)).photoPath });
+
+    const second = await addItem("Snapshot 02");
+    // Inventory is paged by now, so search for the fixture.
+    await page.goto(`${base}/items`);
+    await page.locator("#q").fill("Snapshot 02");
+    await openEditor("Snapshot 02");
+    await page.getByRole("dialog").locator('input[type="file"]').setInputFiles(picture);
+    await page.locator('tbody tr', { hasText: "Snapshot 02" }).locator('img[src$="/thumb"]').waitFor();
+    await closeEditor();
+    snapshots.push({ id: second, photoPath: (await getItem(second)).photoPath });
+
+    small = { name: "thumb.jpg", mimeType: "image/jpeg", buffer: await (await get(thumbUrl(snapshots[0].photoPath))).body() };
+    snapshots.push(
+      ...(await Promise.all(
+        Array.from({ length: 8 }, async (_, i) => {
+          const id = await addItem(`Snapshot ${String(i + 3).padStart(2, "0")}`);
+          const { photoPath } = await upload(id, { photo: picture, thumb: small });
+          return { id, photoPath };
+        })
+      ))
+    );
+
+    const storageState = await context.storageState();
+    for (const width of [1440, 1024, 390]) {
+      const fresh = await browser.newContext({ viewport: { width, height: 900 }, storageState });
+      const p = await fresh.newPage();
+      p.setDefaultTimeout(10_000);
+      p.on("pageerror", (e) => pageErrors.push(e.message));
+      const downloads = [];
+      p.on("response", (r) => {
+        const { pathname } = new URL(r.url());
+        if (pathname.startsWith("/api/photos/")) downloads.push({ pathname, body: r.body() });
+      });
+      await p.goto(`${base}/items`);
+      await p.locator("#q").fill("Snapshot");
+      await until(async () => {
+        const sizes = await widths(photos(p));
+        return sizes.length === 10 && sizes.every((w) => w === 96);
+      }, `10 small photos did not show at ${width}px`);
+      const large = downloads.filter((d) => !d.pathname.endsWith("/thumb")).map((d) => d.pathname);
+      assert(large.length === 0, `at ${width}px the list downloaded ${large.join(", ")}`);
+      const bytes = (await Promise.all(downloads.map((d) => d.body))).reduce((sum, b) => sum + b.length, 0);
+      assert(bytes < 100 * 1024, `at ${width}px the photos are ${bytes} bytes`);
+      const unfinished = await photos(p).evaluateAll((list) =>
+        list.filter(
+          (img) =>
+            img.getAttribute("loading") !== "lazy" ||
+            img.getAttribute("decoding") !== "async" ||
+            !img.getAttribute("width") ||
+            !img.getAttribute("height")
+        ).length
+      );
+      assert(unfinished === 0, `${unfinished} photos lack loading, decoding or size at ${width}px`);
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert(overflow <= 0, `page scrolls sideways by ${overflow}px at ${width}px`);
+      await fresh.close();
+    }
+  });
+
+  await step("a photo without a small copy still shows", async () => {
+    const png = { name: "thumb.jpg", mimeType: "image/jpeg", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]) };
+    const uploads = [];
+    for (const [name, files] of [
+      ["Plain upload", { photo: picture }],
+      ["Plain upload, bad copy", { photo: picture, thumb: png }],
+    ]) {
+      const id = await addItem(name);
+      const answer = await upload(id, files);
+      assert(Object.keys(answer).sort().join() === "bytes,item,photoPath", `the response has ${Object.keys(answer)}`);
+      assert(!answer.photoPath.includes("-t."), `${answer.photoPath} says it has a small copy`);
+      uploads.push({ id, name, photoPath: answer.photoPath });
+    }
+    plain = uploads[0];
+    await page.goto(`${base}/items`);
+    await page.locator("#q").fill("Plain upload");
+    for (const { name, photoPath } of uploads) {
+      const img = row(name).first().locator("img");
+      await img.scrollIntoViewIfNeeded();
+      assert((await img.getAttribute("src")) === `/api/photos/${photoPath}`, `${name} does not show the original`);
+      await until(async () => (await img.evaluate((el) => el.naturalWidth)) > 1000, `${name} did not load`);
+    }
+  });
+
+  await step("a small photo is only served to its owner", async () => {
+    const { photoPath } = snapshots[0];
+    await status(thumbUrl(photoPath), 200);
+    const anonymous = (await fetch(`${base}${thumbUrl(photoPath)}`)).status;
+    assert(anonymous === 401, `signed out, the small photo returned ${anonymous}`);
+    const stranger = await browser.newContext();
+    const registered = await stranger.request.post(`${base}/api/auth/register`, {
+      data: { email: "smoke.three@example.com", password: "smoke-test-password-3", name: "Third" },
+    });
+    assert(registered.status() === 201, `third registration returned ${registered.status()}`);
+    await status(thumbUrl(photoPath), 404, stranger.request);
+    await stranger.close();
+    await status(thumbUrl(plain.photoPath), 404);
+    await status(`/api/photos/${photoPath}.thumb.jpg`, 404);
+  });
+
+  await step("a missing small photo falls back to the original", async () => {
+    const { photoPath } = snapshots[9];
+    fs.unlinkSync(path.join(dataDir, "uploads", `${photoPath}.thumb.jpg`));
+    const answer = await get(thumbUrl(photoPath));
+    assert(answer.status() === 200, `it returned ${answer.status()}`);
+    const original = await (await get(`/api/photos/${photoPath}`)).body();
+    assert((await answer.body()).length === original.length, "the answer is not the original");
+  });
+
+  await step("a small photo follows its item", async () => {
+    const { id, photoPath } = snapshots[2];
+    const { item: copy } = await api(`/api/items/${id}/duplicate`, {});
+    assert(copy.photoPath && copy.photoPath !== photoPath, "the duplicate has no photo of its own");
+    await status(thumbUrl(copy.photoPath), 200);
+    const deleted = await page.request.delete(`${base}/api/items/${id}`);
+    assert(deleted.ok(), `delete returned ${deleted.status()}`);
+    await status(thumbUrl(photoPath), 404);
+    await api("/api/items/deleted", { itemIds: [id] });
+    await status(thumbUrl(photoPath), 200);
+    const removed = await page.request.patch(`${base}/api/items/${id}`, { data: { photoPath: null } });
+    assert(removed.ok(), `removing the photo returned ${removed.status()}`);
+    await status(thumbUrl(photoPath), 404);
+    await status(thumbUrl(copy.photoPath), 200);
+  });
+
   const snow = (p) =>
     p.locator("[data-snow]").evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
 
   await step("the snow is nearly free, and still with reduced motion", async () => {
-    const cdp = await context.newCDPSession(page);
-    await cdp.send("Performance.enable");
-    const metrics = async () =>
-      Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
-    for (const width of [1280, 390]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${base}/account`);
-      await page.waitForLoadState("networkidle");
-      await page.waitForTimeout(2000);
-      assert((await snow(page)) > 0, `the snow is not moving at ${width}px`);
+    const storageState = await context.storageState();
+    for (const [width, height, deviceScaleFactor] of [[1280, 900, 1], [390, 844, 3]]) {
+      const screen = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, storageState });
+      const p = await screen.newPage();
+      p.setDefaultTimeout(10_000);
+      p.on("pageerror", (e) => pageErrors.push(e.message));
+      const cdp = await screen.newCDPSession(p);
+      await cdp.send("Performance.enable");
+      const metrics = async () =>
+        Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
+      await p.goto(`${base}/account`);
+      await p.waitForLoadState("networkidle");
+      await p.waitForTimeout(2000);
+      assert((await snow(p)) > 0, `the snow is not moving at ${width}px`);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
       // Other programs on the machine can only add to the figure, so one quiet sample is enough.
       const samples = [];
       while (samples.length < 5 && !samples.some((busy) => busy < 5)) {
         const a = await metrics();
-        await page.waitForTimeout(2000);
+        await p.waitForTimeout(2000);
         const b = await metrics();
         samples.push((100 * (b.TaskDuration - a.TaskDuration)) / (b.Timestamp - a.Timestamp));
       }
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       assert(
         samples.at(-1) < 5,
         `the main thread is busy at ${width}px: ${samples.map((busy) => `${busy.toFixed(1)}%`).join(", ")}`
       );
+      await screen.close();
     }
-    await cdp.detach();
-    await page.setViewportSize({ width: 1280, height: 900 });
     const still = await browser.newContext({ reducedMotion: "reduce", storageState: await context.storageState() });
     const other = await still.newPage();
     await other.goto(`${base}/account`);
@@ -929,18 +1340,21 @@ try {
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL(`${base}/`);
     await page.getByRole("heading", { name: "Items by category" }).waitFor();
+    await addItem("Second kettle");
     const search = await holdSearch();
     await openPalette();
-    await searchInput(page).fill("Palette kettle");
-    await page.waitForTimeout(300);
-    assert(search.held() > 0, "the list was not asked for");
+    await searchInput(page).fill("kettle");
+    await search.asked();
     assert((await found("Palette kettle").count()) === 0, "another account's item shows");
     await search.release();
-    await page.waitForLoadState("networkidle");
+    await found("Second kettle").waitFor();
     assert((await found("Palette kettle").count()) === 0, "another account's item shows after loading");
     await closePalette();
     const anonymous = await fetch(`${base}/api/items/search`);
     assert(anonymous.status === 401, `signed out, search returned ${anonymous.status}`);
+    // With a cookie the proxy lets it through, so this is the route's own answer.
+    const forged = await fetch(`${base}/api/items/search`, { headers: { cookie: "smpl_session=invalid" } });
+    assert(forged.status === 401, `with an invalid session, search returned ${forged.status}`);
   });
 
   await step("no Content Security Policy violations", async () => {

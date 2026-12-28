@@ -45,7 +45,7 @@ const COL: Record<Exclude<OffloadedSortKey, "name"> | "actions", string> = {
   brand: "hidden [@container(min-width:900px)]:table-cell w-[max(150px,15cqw)]",
   category: "hidden [@container(min-width:1100px)]:table-cell w-[max(200px,18cqw)]",
   status: "w-[122px]",
-  return: "hidden [@container(min-width:760px)]:table-cell w-[92px]",
+  return: "hidden [@container(min-width:760px)]:table-cell w-[100px]",
   acquired: "w-[112px]",
   offloaded: "w-[120px]",
   actions: "hidden [@container(min-width:660px)]:table-cell w-[88px]",

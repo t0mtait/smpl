@@ -60,6 +60,7 @@ export async function applyImport(ownerId, items, options = {}) {
   const { getDb, listItems, deleteItem, createItem, disposeItem, UPLOAD_DIR } = await import(
     "../lib/db.ts"
   );
+  const { thumbName } = await import("../lib/photo-names.ts");
   const db = getDb();
 
   const before = {
@@ -134,6 +135,14 @@ export async function applyImport(ownerId, items, options = {}) {
       fs.unlinkSync(file);
     } catch {
       /* best effort — a missing photo file must not fail the import */
+    }
+    const thumb = thumbName(path.basename(file));
+    if (thumb) {
+      try {
+        fs.unlinkSync(path.join(path.dirname(file), thumb));
+      } catch {
+        /* best effort, as above */
+      }
     }
   }
 

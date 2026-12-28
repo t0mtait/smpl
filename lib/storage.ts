@@ -17,6 +17,7 @@ import {
 } from "./db/items.ts";
 import { PHOTO_KEY, backupBucketConfig } from "./bucket-config.ts";
 import { PHOTO_TRASH_DAYS } from "./domain.ts";
+import { itemPhotoName, photoOf, thumbName } from "./photo-names.ts";
 
 // Cloudflare R2 / S3 Configuration from environment
 const S3_ENDPOINT = process.env.R2_ENDPOINT || process.env.S3_ENDPOINT;
@@ -173,6 +174,34 @@ export async function saveFile({ filename, buffer, contentType }: PutFileOptions
   return key;
 }
 
+export interface ItemPhoto {
+  ownerId: number;
+  itemId: number;
+  ext: string;
+  buffer: Buffer | Uint8Array;
+  contentType: string;
+  /** The small copy, already checked. */
+  thumb: Buffer | Uint8Array | null;
+}
+
+/** Saves a photo and its small copy. Returns the photo's name. */
+export async function saveItemPhoto({ ownerId, itemId, ext, buffer, contentType, thumb }: ItemPhoto): Promise<string> {
+  const now = Date.now();
+  let filename = itemPhotoName(ownerId, itemId, ext, false, now);
+  // The small copy goes first, so a name with -t is only used once it exists.
+  if (thumb) {
+    const saved = itemPhotoName(ownerId, itemId, ext, true, now);
+    try {
+      await saveFile({ filename: thumbName(saved)!, buffer: thumb, contentType: "image/jpeg" });
+      filename = saved;
+    } catch (err) {
+      console.warn("[storage] Failed to save a small photo:", err);
+    }
+  }
+  await saveFile({ filename, buffer, contentType });
+  return filename;
+}
+
 /**
  * Retrieves a file's binary data and content type from object storage or local
  * filesystem. null means the object does not exist; an R2 failure with no local
@@ -249,6 +278,9 @@ export async function deleteFile(filename: string): Promise<boolean> {
       ok = false;
     }
   }
+
+  const thumb = thumbName(key);
+  if (thumb && !(await deleteFile(thumb))) ok = false;
   return ok;
 }
 
@@ -348,7 +380,7 @@ async function runPhotoBackupSync(): Promise<PhotoSyncResult> {
   for (const key of main) {
     if (copies.has(key)) continue;
     // Checked just before writing, so a photo deleted meanwhile is not revived.
-    const wanted = () => isPhotoReferenced(key) || hasPhotoTrash(key);
+    const wanted = () => isPhotoReferenced(photoOf(key)) || hasPhotoTrash(photoOf(key));
     if (!wanted()) continue;
     try {
       const file = await readObject(getS3Client(), S3_BUCKET!, key);
@@ -389,6 +421,9 @@ export interface CleanupResult {
  * Scans local disk and the bucket for photos that no item or user avatar
  * references, and moves them to the trash. Then purges expired trash. Trashing
  * first also protects an upload whose database row is not written yet.
+ *
+ * A small copy counts as its photo. A lone one is trashed under the photo's
+ * name, which deletes it with the photo after 30 days.
  */
 export async function cleanupOrphanedPhotos(): Promise<CleanupResult> {
   const d = getDb();
@@ -407,7 +442,7 @@ export async function cleanupOrphanedPhotos(): Promise<CleanupResult> {
     for (const f of fs.readdirSync(UPLOAD_DIR)) {
       if (f.startsWith(".")) continue;
       try {
-        if (fs.statSync(path.join(UPLOAD_DIR, f)).isFile()) found.add(f);
+        if (fs.statSync(path.join(UPLOAD_DIR, f)).isFile()) found.add(photoOf(f));
       } catch {
         errors++;
       }
@@ -416,7 +451,7 @@ export async function cleanupOrphanedPhotos(): Promise<CleanupResult> {
 
   if (isS3Configured) {
     for (const { key } of await listFiles("u")) {
-      if (PHOTO_KEY.test(key)) found.add(key);
+      if (PHOTO_KEY.test(key)) found.add(photoOf(key));
     }
   }
 

@@ -73,5 +73,14 @@ check("the plan writes nothing", main.objects.size === 1);
 const applied = await restorePhotos(main, backup, true);
 check("--apply copies them", applied.copied === 1 && main.objects.has("u1-item-1.jpg") && !main.objects.has(daily));
 
+const thumbed = "u1-item-2-1-t.jpg";
+const emptied = store(new Map());
+const kept = store(new Map([[thumbed, Buffer.from("c")], [`${thumbed}.thumb.jpg`, Buffer.from("d")]]));
+const restored = await restorePhotos(emptied, kept, true);
+check(
+  "small copies are restored with their photos",
+  restored.copied === 2 && emptied.objects.has(thumbed) && emptied.objects.has(`${thumbed}.thumb.jpg`)
+);
+
 console.log(`\nRestore drill tests: ${passed} passed, ${failed} failed.`);
 process.exit(failed > 0 ? 1 : 0);

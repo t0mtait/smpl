@@ -6,6 +6,7 @@ import type { Item } from "@/lib/db";
 import { daysSinceDateIn } from "@/lib/dates";
 import { FREQUENCY_LABELS, STATUS_STYLES, formatMoney } from "@/lib/format";
 import { CategoryTag, ItemPhoto } from "@/components/ui";
+import { listPhotoSrc } from "@/lib/photo-names";
 import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { IconCheck, IconTrash, IconUndo } from "@/components/icons";
 import DaysRing from "./DaysRing";
@@ -115,7 +116,7 @@ export default function PurgatoryMobileList({
               className="shrink-0 overflow-hidden rounded-md border border-line-soft bg-wash [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-4 [&_svg]:w-4"
             >
               <span className="block h-9 w-9">
-                <ItemPhoto src={item.photoPath ? `/api/photos/${item.photoPath}` : null} alt={item.name} />
+                <ItemPhoto src={listPhotoSrc(item.photoPath)} alt={item.name} size={36} />
               </span>
             </button>
 

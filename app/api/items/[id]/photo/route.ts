@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getItem, updateItem } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
-import { saveFile, trashPhoto } from "@/lib/storage";
+import { saveItemPhoto, trashPhoto } from "@/lib/storage";
+import { isThumb, THUMB_MAX_BYTES } from "@/lib/photo-names";
 import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -19,7 +20,10 @@ const ALLOWED = new Map([
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Upload (or replace) an item photo. Multipart form field name: "photo". */
+/**
+ * Upload (or replace) an item photo. Multipart form field name: "photo", and
+ * optionally "thumb", a small JPEG copy for lists.
+ */
 export async function POST(req: Request, { params }: Ctx) {
   const user = await apiUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
@@ -53,11 +57,23 @@ export async function POST(req: Request, { params }: Ctx) {
     );
   }
 
-  // The owner id is part of the filename so one account's uploads can never
-  // collide with another's.
-  const filename = `u${user.id}-item-${itemId}-${Date.now()}.${ext}`;
+  // A small copy that does not pass the checks is ignored.
+  let thumb: Buffer | null = null;
+  const small = form.get("thumb");
+  if (small instanceof File && small.size <= THUMB_MAX_BYTES) {
+    const candidate = Buffer.from(await small.arrayBuffer());
+    if (isThumb(candidate)) thumb = candidate;
+  }
+
   const bytes = Buffer.from(await file.arrayBuffer());
-  await saveFile({ filename, buffer: bytes, contentType: file.type });
+  const filename = await saveItemPhoto({
+    ownerId: user.id,
+    itemId,
+    ext,
+    buffer: bytes,
+    contentType: file.type,
+    thumb,
+  });
 
   const updated = updateItem(user.id, itemId, { photoPath: filename });
 

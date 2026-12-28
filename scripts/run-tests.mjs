@@ -56,6 +56,7 @@ const tsc = spawnSync(
     "tests/restore.test.ts",
     "tests/deleted.test.ts",
     "tests/maintenance.test.ts",
+    "tests/photo-names.test.ts",
     "lib/db.ts",
     "lib/db/connection.ts",
     "lib/db/migrations.ts",
@@ -78,6 +79,7 @@ const tsc = spawnSync(
     "lib/backup.ts",
     "lib/storage.ts",
     "lib/bucket-config.ts",
+    "lib/photo-names.ts",
     "lib/image-compression.ts",
     "lib/zip.ts",
     "lib/keyboard.ts",
@@ -165,6 +167,7 @@ runSuite("decisions", [path.join(OUT, "tests", "decisions.test.js")]);
 runSuite("restore", [path.join(OUT, "tests", "restore.test.js")]);
 runSuite("deleted", [path.join(OUT, "tests", "deleted.test.js")]);
 runSuite("maintenance", [path.join(OUT, "tests", "maintenance.test.js")]);
+runSuite("photo-names", [path.join(OUT, "tests", "photo-names.test.js")]);
 runSuite("import", [path.join(ROOT, "tests", "import.test.mjs")]);
 runSuite("restore-drill", [path.join(ROOT, "tests", "restore-drill.test.mjs")]);
 runSuite("csv-import", [path.join(ROOT, "tests", "csv-import.test.mjs")]);

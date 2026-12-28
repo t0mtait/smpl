@@ -30,12 +30,16 @@ const reads: string[] = [];
 const modified = new Map<string, Date>();
 let getError: Error | null = null;
 let deleteError: Error | null = null;
+/** Fail only for small copies. */
+let thumbPutFails = false;
+let thumbDeleteFails = false;
 
 const fake = {
   async send(command: { constructor: { name: string }; input: Record<string, unknown> }) {
     const kind = command.constructor.name;
     const key = String(command.input.Key ?? "");
     if (kind === "PutObjectCommand") {
+      if (thumbPutFails && key.endsWith(".thumb.jpg")) throw new Error("r2 down");
       objects.set(key, Buffer.from(command.input.Body as Buffer));
     } else if (kind === "GetObjectCommand") {
       reads.push(key);
@@ -45,6 +49,7 @@ const fake = {
       return { Body: { transformToByteArray: async () => body } };
     } else if (kind === "DeleteObjectCommand") {
       if (deleteError) throw deleteError;
+      if (thumbDeleteFails && key.endsWith(".thumb.jpg")) throw new Error("r2 down");
       objects.delete(key);
     } else if (kind === "ListObjectsV2Command") {
       const prefix = String(command.input.Prefix);
@@ -184,6 +189,92 @@ async function run() {
   check("cleanup trashes the R2 orphan only", cleaned.scanned === 1 && cleaned.trashed === 1);
   check("the orphan's owner comes from its name", trashedAt(orphan) !== undefined && objects.has(orphan));
   check("backups and unrecognised keys are ignored", untouchable.every((k) => trashedAt(k) === undefined));
+
+  /* small copies */
+  const { thumbName } = await import("../lib/photo-names.ts");
+  objects.clear();
+  copies.clear();
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+  const save = (itemId: number) =>
+    storage.saveItemPhoto({
+      ownerId: user.id,
+      itemId,
+      ext: "jpg",
+      buffer: Buffer.from("full"),
+      contentType: "image/jpeg",
+      thumb: jpeg,
+    });
+  const keeper = db.createUser("thumbs@example.com", "Thumbs", "hash");
+  const use = (name: string | null) => db.updateUserProfile(keeper.id, { avatarPath: name });
+  const both = (store: Map<string, Buffer>, name: string) => store.has(name) && store.has(thumbName(name)!);
+  const neither = (store: Map<string, Buffer>, name: string) => !store.has(name) && !store.has(thumbName(name)!);
+
+  const pair = await save(20);
+  await settle();
+  check("a photo and its small copy reach both buckets", both(objects, pair) && both(copies, pair));
+
+  thumbPutFails = true;
+  const alone = await save(21);
+  thumbPutFails = false;
+  check(
+    "a small copy that cannot be saved does not fail the upload",
+    !alone.includes("-t.") && objects.get(alone)?.toString() === "full"
+  );
+  await storage.deleteFile(alone);
+
+  await storage.trashPhoto(pair, user.id);
+  const pairAt = trashedAt(pair)!;
+  await storage.purgeExpiredPhotos({ now: pairAt + 29 * DAY });
+  const keptEarly = both(objects, pair) && both(copies, pair);
+  await storage.purgeExpiredPhotos({ now: pairAt + 31 * DAY });
+  check("the trash keeps both for 30 days", keptEarly && neither(objects, pair) && neither(copies, pair));
+
+  const stuck = await save(22);
+  await settle();
+  await storage.trashPhoto(stuck, user.id);
+  const stuckAt = trashedAt(stuck)!;
+  thumbDeleteFails = true;
+  const stuckPurge = await storage.purgeExpiredPhotos({ now: stuckAt + 31 * DAY });
+  const rowKept = trashedAt(stuck) === stuckAt;
+  thumbDeleteFails = false;
+  await storage.purgeExpiredPhotos({ now: stuckAt + 31 * DAY });
+  check(
+    "a small copy that cannot be deleted keeps the trash row",
+    stuckPurge.errors === 1 && rowKept && trashedAt(stuck) === undefined && neither(objects, stuck)
+  );
+
+  const used = await save(23);
+  await settle();
+  use(used);
+  const tidy = await storage.cleanupOrphanedPhotos();
+  check("cleanup leaves the small copy of a photo in use", tidy.trashed === 0 && both(objects, used));
+
+  const lone = `u${user.id}-item-24-1-t.jpg`;
+  objects.set(thumbName(lone)!, jpeg);
+  await storage.cleanupOrphanedPhotos();
+  const loneAt = trashedAt(lone);
+  await storage.purgeExpiredPhotos({ now: (loneAt ?? Date.now()) + 31 * DAY });
+  check(
+    "cleanup trashes a lone small copy under its photo's name",
+    loneAt !== undefined && !objects.has(thumbName(lone)!)
+  );
+
+  copies.clear();
+  await storage.syncPhotoBackup();
+  check("sync copies the small copy of a photo in use", both(copies, used));
+
+  use(null);
+  copies.clear();
+  const deletedEarlier = `u${user.id}-item-25-1-t.jpg`;
+  objects.set(thumbName(deletedEarlier)!, jpeg);
+  await storage.syncPhotoBackup();
+  check("sync does not revive the small copy of a deleted photo", !copies.has(thumbName(deletedEarlier)!));
+
+  copies.set(thumbName(used)!, jpeg);
+  objects.delete(thumbName(used)!);
+  check("a lost small copy is read from the backup", !!(await storage.getFile(thumbName(used)!))?.buffer.equals(jpeg));
+  objects.clear();
+  copies.clear();
 
   /* pruning */
   objects.clear();
