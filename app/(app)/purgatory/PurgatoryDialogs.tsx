@@ -11,11 +11,9 @@ const BULK_BTN = "text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whites
 export function PurgatoryDialogs({
   selectedCount,
   onClearSelection,
-  bulkBusy,
   onBulkAction,
   deletingItem,
   setDeletingItem,
-  deleteBusy,
   onDeleteItem,
   confirmBulkDelete,
   setConfirmBulkDelete,
@@ -28,11 +26,9 @@ export function PurgatoryDialogs({
 }: {
   selectedCount: number;
   onClearSelection: () => void;
-  bulkBusy: boolean;
-  onBulkAction: (action: "restore" | "offload" | "delete" | "category", extra?: Record<string, unknown>) => void;
+  onBulkAction: (action: "restore" | "offload" | "delete" | "category", category?: string) => void;
   deletingItem: Item | null;
   setDeletingItem: (item: Item | null) => void;
-  deleteBusy: boolean;
   onDeleteItem: (item: Item) => void;
   confirmBulkDelete: boolean;
   setConfirmBulkDelete: (open: boolean) => void;
@@ -63,7 +59,6 @@ export function PurgatoryDialogs({
         ) : ""
       }
       confirmLabel="Delete"
-      busy={deleteBusy}
       onConfirm={() => {
         if (deletingItem) onDeleteItem(deletingItem);
       }}
@@ -76,7 +71,6 @@ export function PurgatoryDialogs({
           key={key}
           type="button"
           onClick={run}
-          disabled={bulkBusy}
           title={title}
           className={`${key === "delete" ? "btn-danger" : "btn-secondary"} ${BULK_BTN} ${tone}`}
         >
@@ -96,7 +90,6 @@ export function PurgatoryDialogs({
         </>
       }
       confirmLabel="Delete selected"
-      busy={bulkBusy}
       onConfirm={() => onBulkAction("delete")}
       onCancel={() => setConfirmBulkDelete(false)}
     />
@@ -110,7 +103,6 @@ export function PurgatoryDialogs({
         </>
       }
       confirmLabel="Offload selected"
-      busy={bulkBusy}
       onConfirm={() => onBulkAction("offload")}
       onCancel={() => setConfirmBulkOffload(false)}
     />
@@ -119,8 +111,7 @@ export function PurgatoryDialogs({
       open={showBulkCategoryModal}
       count={selectedCount}
       categories={categoryChoices}
-      busy={bulkBusy}
-      onApply={(category) => onBulkAction("category", { category })}
+      onApply={(category) => onBulkAction("category", category)}
       onCancel={() => setShowBulkCategoryModal(false)}
     />
     </>

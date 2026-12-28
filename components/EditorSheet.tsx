@@ -9,7 +9,6 @@ export interface EditorSheetProps {
   /** Small line under the title, e.g. the "View full item page" link. */
   subtitle?: ReactNode;
   error: string | null;
-  busy: boolean;
   /** False while a nested dialog is open, so Escape closes only that one. */
   closeOnEscape?: boolean;
   onClose: () => void;
@@ -26,7 +25,6 @@ export function EditorSheet({
   title,
   subtitle,
   error,
-  busy,
   closeOnEscape = true,
   onClose,
   onSubmit,
@@ -93,11 +91,10 @@ export function EditorSheet({
             </button>
             <button
               type="submit"
-              disabled={busy}
               className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
               title="Save changes (⌘+Enter / Ctrl+Enter)"
             >
-              {busy ? "Saving…" : "Save changes"}
+              Save changes
               <kbd className="ml-1 hidden items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 font-sans text-[10px] opacity-90 sm:inline-flex">
                 ⌘↵
               </kbd>

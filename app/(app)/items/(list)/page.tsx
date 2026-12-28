@@ -3,7 +3,7 @@ import { listUserCategories } from "@/lib/db";
 import { getCachedItems } from "@/lib/queries";
 import { isActiveOwnedItem } from "@/lib/domain";
 import { requireUser } from "@/lib/auth";
-import ItemsClient from "./ItemsClient";
+import ItemsClient from "../ItemsClient";
 
 export const dynamic = "force-dynamic";
 

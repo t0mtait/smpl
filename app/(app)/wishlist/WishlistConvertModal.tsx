@@ -9,7 +9,6 @@ export default function WishlistConvertModal({
   price,
   onPriceChange,
   error,
-  busy,
   onSubmit,
   onCancel,
 }: {
@@ -18,7 +17,6 @@ export default function WishlistConvertModal({
   price: string;
   onPriceChange: (v: string) => void;
   error: string | null;
-  busy: boolean;
   onSubmit: (e: React.FormEvent) => void;
   onCancel: () => void;
 }) {
@@ -65,8 +63,8 @@ export default function WishlistConvertModal({
           <button type="button" onClick={onCancel} className="btn border border-line">
             Cancel
           </button>
-          <button type="submit" disabled={busy} className="btn-primary" title="Confirm purchase (⌘+Enter / Ctrl+Enter)">
-            {busy ? "Moving…" : "Confirm purchase"}
+          <button type="submit" className="btn-primary" title="Confirm purchase (⌘+Enter / Ctrl+Enter)">
+            Confirm purchase
           </button>
         </div>
       </form>

@@ -5,8 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
 import type { WishlistItem } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
-import { formatShareMoney } from "@/lib/share-types";
-import { useUndoToast } from "@/components/UndoToast";
+import { useWrites } from "@/components/WritesProvider";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { useUserCategories } from "@/components/useUserCategories";
@@ -22,30 +21,29 @@ import { WishlistEditorSheet } from "./WishlistEditorSheet";
 import { filterAndSortWishlist, type SortDirection, type WishlistSortKey } from "./wishlist-list";
 import WishlistQuickAdd from "./WishlistQuickAdd";
 import { useWishlistQuickAdd } from "./useWishlistQuickAdd";
+import { useWishlistActions, type WishlistBulkAction } from "./useWishlistActions";
 import { useWishlistConvert } from "./useWishlistConvert";
 import { ConvertedNotice } from "./WishlistNotices";
 
 const COMMON_CATEGORIES = CATEGORIES;
+const NONE_AVOIDED = { total: 0, count: 0 };
 
 export default function WishlistClient({
   currency,
-  initialSumCost = 0,
-  initialAvoided = { total: 0, count: 0 },
+  initialAvoided = NONE_AVOIDED,
   initialItems,
 }: {
   currency?: string;
-  initialSumCost?: number;
   initialAvoided?: { total: number; count: number };
   initialItems: WishlistItem[];
   initialCategories?: unknown;
 }) {
   const tz = useTimezone();
   const currencySymbol = getCurrencySymbol(currency);
-  const [items, setItems] = useState<WishlistItem[] | null>(initialItems);
-  const [avoided, setAvoided] = useState(initialAvoided);
-  const [loading, setLoading] = useState(false);
+  const writes = useWrites();
   const [error, setError] = useState<string | null>(null);
-  const { showUndoToast } = useUndoToast();
+  const actions = useWishlistActions(initialItems, initialAvoided, currency, setError);
+  const { items, avoided } = actions;
   const [showAvoided, setShowAvoided] = useState(false);
 
   // Filters, search, sorting and paging
@@ -59,21 +57,20 @@ export default function WishlistClient({
   const {
     showAddForm, setShowAddForm, addName, setAddName, addPrice, setAddPrice, addDetails, setAddDetails,
     addBusy, addError, addNameRef, handleAddSubmit,
-  } = useWishlistQuickAdd(() => load());
+  } = useWishlistQuickAdd(actions.add);
   const {
-    convertingItem, setConvertingItem, convertPrice, setConvertPrice, convertBusy, convertError,
+    convertingItem, setConvertingItem, convertPrice, setConvertPrice, convertError,
     convertedNotice, openConvert, handleConvertSubmit,
-  } = useWishlistConvert(() => load());
+  } = useWishlistConvert(actions);
 
   // General edit popup state
   const [editingItem, setEditingItem] = useState<WishlistItem | null>(null);
   // Inline cell edit state
-  const editing = useCellEditing((id, patch) => saveInline(id, patch));
+  const editing = useCellEditing((id, patch) => actions.save(id, patch));
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { userCategories, subOptions } = useUserCategories();
 
   // Multi-select bulk actions
-  const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmBulkRemoval, setConfirmBulkRemoval] = useState<"skip" | "remove" | null>(null);
   const [confirmBulkConvert, setConfirmBulkConvert] = useState(false);
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
@@ -81,7 +78,7 @@ export default function WishlistClient({
   useTableShortcuts(searchInputRef, editing.cancel);
 
   const categoryNames = useMemo(() => {
-    const set = new Set((items ?? []).map((i) => i.category || "misc"));
+    const set = new Set(items.map((i) => i.category || "misc"));
     for (const u of userCategories) set.add(u.category);
     for (const c of COMMON_CATEGORIES) set.add(c);
     return [...set].sort();
@@ -89,31 +86,12 @@ export default function WishlistClient({
 
   const categoryOptions = useMemo(() => categoryNames.map((c) => ({ value: c, label: formatCategory(c) })), [categoryNames]);
 
-  const load = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/wishlist");
-      if (res.status === 401) {
-        window.location.href = "/auth/login?next=/wishlist";
-        return;
-      }
-      const data = await res.json();
-      if (data.avoided) setAvoided(data.avoided);
-      setItems(data.items ?? []);
-      setError(null);
-    } catch {
-      setError("Failed to load wishlist items.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const categories = useMemo(() => [...new Set((items ?? []).map((i) => i.category || "misc"))].sort(), [items]);
+  const categories = useMemo(() => [...new Set(items.map((i) => i.category || "misc"))].sort(), [items]);
 
   const subcategories = useMemo(() => {
     if (categoryFilter === "all") return [];
     const set = new Set(
-      (items ?? []).filter((i) => i.category === categoryFilter && i.subcategory?.trim()).map((i) => i.subcategory.trim())
+      items.filter((i) => i.category === categoryFilter && i.subcategory?.trim()).map((i) => i.subcategory.trim())
     );
     for (const s of userCategories.find((u) => u.category === categoryFilter)?.subcategories || []) set.add(s);
     return [...set].sort();
@@ -122,7 +100,7 @@ export default function WishlistClient({
   const filteredItems = useMemo(
     () =>
       filterAndSortWishlist(
-        items ?? [],
+        items,
         { query, priority: priorityFilter, category: categoryFilter, subcategory: subcategoryFilter },
         sort,
         tz
@@ -137,7 +115,7 @@ export default function WishlistClient({
   const safePage = Math.min(page, Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE)));
   const paginatedItems = useMemo(() => filteredItems.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE), [filteredItems, safePage]);
   const pageIds = useMemo(() => paginatedItems.map((i) => i.id), [paginatedItems]);
-  const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear } = useBulkSelection(pageIds);
+  const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear, setSelectedIds } = useBulkSelection(pageIds, items);
 
   const toggleSort = (key: WishlistSortKey) => {
     setSort((curr) =>
@@ -147,106 +125,22 @@ export default function WishlistClient({
     );
   };
 
-  const executeBulkAction = async (action: "skip" | "remove" | "convert" | "category", extra: Record<string, unknown> = {}) => {
-    if (selectedIds.size === 0) return;
-    setBulkBusy(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/wishlist/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, itemIds: Array.from(selectedIds), ...extra }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Bulk action failed");
-
-      if (action === "skip" || action === "remove" || action === "convert") {
-        setItems((prev) => (prev ? prev.filter((i) => !selectedIds.has(i.id)) : null));
-        if (data.avoided) setAvoided(data.avoided);
-        if (action !== "convert") offerUndo(action === "skip", data.removed ?? []);
-      } else if (action === "category" && typeof extra.category === "string") {
-        setItems((prev) =>
-          prev ? prev.map((i) => (selectedIds.has(i.id) ? { ...i, category: extra.category as string, subcategory: "" } : i)) : null
-        );
-      }
-
-      clear();
-      setConfirmBulkRemoval(null);
-      setConfirmBulkConvert(false);
-      setShowBulkCategoryModal(false);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Bulk action failed");
-    } finally {
-      setBulkBusy(false);
-    }
-  };
-
-  /** Undo toast for items just skipped or removed. */
-  const offerUndo = (counted: boolean, removed: { item: WishlistItem; avoidedId: number | null }[]) => {
-    if (removed.length === 0) return;
-    const what = removed.length === 1 ? `“${removed[0].item.name}”` : `${removed.length} items`;
-    const total = removed.reduce((sum, r) => sum + (r.item.price ?? 0), 0);
-    showUndoToast({
-      message: counted ? `Skipped ${what} · +${formatShareMoney(total, currency)} not spent` : `Removed ${what}`,
-      onUndo: async () => {
-        for (const entry of removed) {
-          const r = await fetch("/api/wishlist/restore", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(entry),
-          });
-          if (!r.ok) setError("Couldn't restore every item.");
-        }
-        await load();
-      },
-    });
-  };
-
-  // Inline cell save
-  const saveInline = async (id: number, patch: Record<string, unknown>) => {
-    try {
-      const res = await fetch(`/api/wishlist/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setItems((prev) => (prev ? prev.map((it) => (it.id === id ? { ...it, ...data.item } : it)) : null));
-      } else {
-        setError("Failed to update item field.");
-      }
-    } catch {
-      setError("Network error while saving.");
-    }
-  };
-
-  // Skip / remove: immediate, with an undo toast (no confirmation dialog).
-  const skipItem = async (item: WishlistItem, counted = true) => {
-    try {
-      const res = await fetch(`/api/wishlist/${item.id}${counted ? "" : "?avoided=false"}`, { method: "DELETE" });
-      if (!res.ok) {
-        setError("Failed to remove item.");
-        return;
-      }
-      const data = await res.json().catch(() => ({}));
-      if (data.avoided) setAvoided(data.avoided);
-      setItems((prev) => (prev ? prev.filter((i) => i.id !== item.id) : prev));
-      offerUndo(counted, [{ item, avoidedId: data.avoidedId ?? null }]);
-    } catch {
-      setError("Network error while removing item.");
-    }
-  };
-
-  const handleDelete = (item: WishlistItem) => {
-    void skipItem(item, true);
+  const executeBulkAction = async (action: WishlistBulkAction, category?: string) => {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    clear();
+    setConfirmBulkRemoval(null);
+    setConfirmBulkConvert(false);
+    setShowBulkCategoryModal(false);
+    // Select them again after a failure, so trying again is one tap.
+    if (!(await actions.bulk(action, ids, category))) setSelectedIds(new Set(ids));
   };
 
   return (
     <div className="space-y-3">
       <WishlistToolbar
-        itemCount={items?.length ?? 0}
-        totalCost={items !== null ? items.reduce((sum, i) => sum + (i.price ?? 0), 0) : initialSumCost}
+        itemCount={items.length}
+        totalCost={items.reduce((sum, i) => sum + (i.price ?? 0), 0)}
         avoided={avoided}
         onShowAvoided={() => setShowAvoided(true)}
         searchInputRef={searchInputRef}
@@ -263,7 +157,7 @@ export default function WishlistClient({
         onSubcategoryChange={setSubcategoryFilter}
         categories={categories}
         subcategories={subcategories}
-        names={(items ?? []).map((i) => i.name)}
+        names={items.map((i) => i.name)}
         showAddForm={showAddForm}
         onToggleAdd={() => setShowAddForm(!showAddForm)}
       />
@@ -289,19 +183,21 @@ export default function WishlistClient({
         nameInputRef={addNameRef}
       />
 
-      <WishlistAvoidedModal open={showAvoided} onClose={() => setShowAvoided(false)} onTotals={setAvoided} />
+      <WishlistAvoidedModal open={showAvoided} onClose={() => setShowAvoided(false)} onTotals={(totals) => { actions.setAvoided(totals); writes.invalidate(); }} />
 
       {/* ---------------- Content / Items List ---------------- */}
-      {loading ? (
-        <div className="py-16 text-center text-sm text-muted">Loading your wishlist…</div>
-      ) : error ? (
-        <div className="rounded-xl border border-danger-line bg-danger-soft p-4 text-center text-sm text-danger">{error}</div>
-      ) : filteredItems.length === 0 ? (
+      {error && (
+        <div className="card border-danger-line bg-danger-soft p-4 text-sm text-danger flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} className="text-xs font-semibold hover:underline shrink-0" aria-label="Dismiss error">Dismiss</button>
+        </div>
+      )}
+      {filteredItems.length === 0 ? (
         <div className="card flex flex-col items-center justify-center p-12 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand/5 text-muted"><IconHeart width={28} height={28} /></div>
-          <h3 className="display mt-4 text-2xl">{items && items.length > 0 ? "No matches found" : "Your wishlist is empty"}</h3>
+          <h3 className="display mt-4 text-2xl">{items.length > 0 ? "No matches found" : "Your wishlist is empty"}</h3>
           <p className="mt-2 max-w-sm text-sm text-muted">
-            {items && items.length > 0
+            {items.length > 0
               ? "Try adjusting your search query or filters to find what you are looking for."
               : "Pause before impulse buying. Put things here and give them 30 days to see if you still need them."}
           </p>
@@ -319,7 +215,7 @@ export default function WishlistClient({
             items={paginatedItems}
             selectedIds={selectedIds}
             onToggleOne={toggleOne}
-            onSkip={(item) => void skipItem(item, true)}
+            onSkip={(item) => actions.skip(item)}
             onConvert={openConvert}
             onEdit={setEditingItem}
           />
@@ -336,7 +232,7 @@ export default function WishlistClient({
             categoryOptions={categoryOptions}
             subOptions={subOptions}
             onOpen={setEditingItem}
-            onSkip={handleDelete}
+            onSkip={(item) => actions.skip(item)}
             onConvert={openConvert}
           />
 
@@ -350,11 +246,8 @@ export default function WishlistClient({
         categoryNames={categoryNames}
         subOptions={subOptions}
         onClose={() => setEditingItem(null)}
-        onSaved={(saved) =>
-          setItems((prev) => (prev ? prev.map((it) => (it.id === saved.id ? { ...it, ...saved } : it)) : prev))
-        }
-        onSkip={(item) => void skipItem(item, true)}
-        onRemove={(item) => void skipItem(item, false)}
+        onReopen={setEditingItem}
+        actions={actions}
         onConvert={openConvert}
       />
 
@@ -365,7 +258,6 @@ export default function WishlistClient({
           price={convertPrice}
           onPriceChange={setConvertPrice}
           error={convertError}
-          busy={convertBusy}
           onSubmit={handleConvertSubmit}
           onCancel={() => setConvertingItem(null)}
         />
@@ -374,7 +266,6 @@ export default function WishlistClient({
       <WishlistDialogs
         selectedCount={selectedIds.size}
         onClearSelection={clear}
-        bulkBusy={bulkBusy}
         onBulkAction={executeBulkAction}
         confirmBulkRemoval={confirmBulkRemoval}
         setConfirmBulkRemoval={setConfirmBulkRemoval}

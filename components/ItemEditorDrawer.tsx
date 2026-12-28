@@ -1,9 +1,8 @@
 "use client";
 
-import { useDeleteUndo } from "@/components/useDeleteUndo";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { isOffloadedItem } from "@/lib/domain";
@@ -14,10 +13,9 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EditorSheet } from "@/components/EditorSheet";
 import { ItemPhoto } from "@/components/ui";
 import { PhotoCredit } from "@/components/PhotoCredit";
-import { requestAutoPhoto } from "@/lib/auto-photo-client";
 import { PasteImageButton } from "@/components/PasteImageButton";
 import { useImagePaste } from "@/components/useImagePaste";
-import { useUndoToast } from "@/components/UndoToast";
+import type { ItemActions } from "@/components/useItemActions";
 import { IconArrowRight, IconCopy, IconFlame, IconTrash, IconUndo } from "@/components/icons";
 
 type Usage = "daily" | "monthly" | "rare" | "seasonal";
@@ -38,12 +36,10 @@ export interface ItemEditorDrawerProps {
   /** The item being edited. The drawer is open while this is non-null. */
   item: Item | null;
   onClose: () => void;
-  /** The server saved a change (fields or photo). */
-  onSaved: (item: Item) => void;
-  /** The item left this list: deleted, staged in Purgatory, or restored to inventory. */
-  onRemoved: (id: number, reason: "deleted" | "purgatory" | "restored") => void;
-  /** A duplicate was created. */
-  onDuplicated?: (item: Item) => void;
+  /** Open again after a failed save, with what the person typed still in place. */
+  onReopen: (item: Item) => void;
+  /** The list page's actions. Closing does not wait for them. */
+  actions: ItemActions;
   initialCategories?: UserCategoryGroup[];
 }
 
@@ -55,16 +51,12 @@ export interface ItemEditorDrawerProps {
 export function ItemEditorDrawer({
   item,
   onClose,
-  onSaved,
-  onRemoved,
-  onDuplicated,
+  onReopen,
+  actions,
   initialCategories,
 }: ItemEditorDrawerProps) {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { showUndoToast } = useUndoToast();
-  const offerDeleteUndo = useDeleteUndo();
   const currencySymbol = getCurrencySymbol();
   const { userCategories, subOptions } = useUserCategories(initialCategories);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -87,7 +79,6 @@ export function ItemEditorDrawer({
   // Credit for an automatic photo; empty once the user replaces or removes it.
   const [photoCredit, setPhotoCredit] = useState({ text: "", url: "" });
 
-  const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,9 +88,20 @@ export function ItemEditorDrawer({
   const isOffloaded = item ? isOffloadedItem(item) : false;
   const itemId = item?.id ?? null;
 
+  // The fields keep the last opened item's text after closing. That is what a
+  // failed save shows again, as long as no other item was opened since.
+  const fieldsFor = useRef<number | null>(null);
+  const openId = useRef<number | null>(null);
+  const failedSave = useRef<string | null>(null);
+
   // Load the item's fields whenever a different item is opened.
   useEffect(() => {
+    openId.current = itemId;
     if (!item) return;
+    const failure = failedSave.current;
+    failedSave.current = null;
+    if (failure) return setError(failure);
+    fieldsFor.current = item.id;
     setName(item.name);
     setBrand(item.brand || "");
     setCategory(item.category || "misc");
@@ -149,15 +151,13 @@ export function ItemEditorDrawer({
     }
   };
 
-  const save = async (e: React.FormEvent) => {
+  const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    setBusy(true);
-    setError(null);
-    const res = await call(`/api/items/${item.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const saving = item;
+    void actions.save(
+      saving.id,
+      {
         name: name.trim(),
         brand: brand.trim(),
         category: category.trim() || "misc",
@@ -172,20 +172,19 @@ export function ItemEditorDrawer({
         offloadedDate: offloadedDate || null,
         ...(isPurgatory ? { purgatoryDate: purgatoryDate || null } : {}),
         description: notes.trim(),
-      }),
-    });
-    setBusy(false);
-    if (!res) return;
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({}));
-      setError(data.error ?? "Failed to update item.");
-      return;
-    }
-    const data = await res.json();
-    onSaved(data.item as Item);
+      },
+      {
+        findPhoto: true,
+        failed: (message) => {
+          if (openId.current !== null || fieldsFor.current !== saving.id) {
+            return actions.report(`“${saving.name}”: ${message}`);
+          }
+          failedSave.current = message;
+          onReopen(saving);
+        },
+      }
+    );
     onClose();
-    // Not awaited: the sheet is already closed, and lists merge by id.
-    void requestAutoPhoto(item.id).then((updated) => updated && onSaved(updated));
   };
 
   const uploadPhoto = async (file: File) => {
@@ -205,7 +204,7 @@ export function ItemEditorDrawer({
       const data = await res.json();
       setPhotoPath(data.photoPath ?? null);
       setPhotoCredit({ text: "", url: "" });
-      if (data.item) onSaved(data.item as Item);
+      if (data.item) actions.merge(data.item as Item);
     } catch {
       setError("Could not process that image.");
     } finally {
@@ -232,7 +231,7 @@ export function ItemEditorDrawer({
     setPhotoPath(null);
     setPhotoCredit({ text: "", url: "" });
     const data = await res.json();
-    if (data.item) onSaved(data.item as Item);
+    if (data.item) actions.merge(data.item as Item);
   };
 
   const duplicate = async () => {
@@ -246,81 +245,15 @@ export function ItemEditorDrawer({
       return;
     }
     const data = await res.json();
-    if (data.item) onDuplicated?.(data.item as Item);
+    if (data.item) actions.add(data.item as Item);
     onClose();
   };
 
-  const moveToPurgatory = async () => {
-    setActionBusy(true);
-    setError(null);
-    const res = await call(`/api/items/${item.id}/purgatory`, { method: "POST" });
-    setActionBusy(false);
-    if (!res) return;
-    if (!res.ok) {
-      setError("Failed to move item to Purgatory.");
-      return;
-    }
-    const id = item.id;
-    const label = item.name;
-    onRemoved(id, "purgatory");
-    onClose();
-    showUndoToast({
-      message: `Moved "${label}" to Purgatory`,
-      onUndo: async () => {
-        await fetch(`/api/items/${id}/purgatory`, { method: "DELETE" });
-        router.refresh();
-      },
-    });
-  };
-
-  const restore = async () => {
-    setActionBusy(true);
-    setError(null);
-    const id = item.id;
-    const label = item.name;
-    const originalPurgatoryDate = item.purgatoryDate ?? null;
-    const res = await call(
-      isPurgatory ? `/api/items/${id}/purgatory` : `/api/items/${id}`,
-      { method: isPurgatory ? "DELETE" : "PUT" }
-    );
-    setActionBusy(false);
-    if (!res) return;
-    if (!res.ok) {
-      setError("Failed to restore item.");
-      return;
-    }
-    onRemoved(id, "restored");
-    onClose();
-    if (isPurgatory) {
-      showUndoToast({
-        message: `Restored "${label}" to inventory`,
-        onUndo: async () => {
-          await fetch(`/api/items/${id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "purgatory", purgatoryDate: originalPurgatoryDate }),
-          });
-          router.refresh();
-        },
-      });
-    }
-  };
-
-  const remove = async () => {
-    setActionBusy(true);
-    setError(null);
-    const res = await call(`/api/items/${item.id}`, { method: "DELETE" });
-    setActionBusy(false);
+  // Close first, so the undo toast is not hidden behind the sheet.
+  const closeThen = (action: (item: Item) => void) => () => {
     setConfirmDelete(false);
-    if (!res) return;
-    if (!res.ok && res.status !== 404) {
-      setError("Failed to delete item.");
-      return;
-    }
-    if (res.ok) offerDeleteUndo([item.id], item.name);
-    onRemoved(item.id, "deleted");
     onClose();
-    router.refresh();
+    action(item);
   };
 
   const categoryChoices = userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES;
@@ -342,7 +275,6 @@ export function ItemEditorDrawer({
         </Link>
       }
       error={error}
-      busy={busy}
       closeOnEscape={!confirmDelete}
       onClose={onClose}
       onSubmit={save}
@@ -351,7 +283,7 @@ export function ItemEditorDrawer({
           <button
             type="button"
             onClick={duplicate}
-            disabled={actionBusy || busy}
+            disabled={actionBusy}
             className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
           >
             <IconCopy width={14} height={14} />
@@ -360,8 +292,8 @@ export function ItemEditorDrawer({
           {item.status === "owned" ? (
             <button
               type="button"
-              onClick={moveToPurgatory}
-              disabled={actionBusy || busy}
+              onClick={closeThen(actions.toPurgatory)}
+              disabled={actionBusy}
               className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-clay hover:bg-clay-soft"
             >
               <IconFlame width={14} height={14} />
@@ -370,8 +302,8 @@ export function ItemEditorDrawer({
           ) : (
             <button
               type="button"
-              onClick={restore}
-              disabled={actionBusy || busy}
+              onClick={closeThen(actions.restore)}
+              disabled={actionBusy}
               className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
             >
               <IconUndo width={14} height={14} />
@@ -381,7 +313,7 @@ export function ItemEditorDrawer({
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}
-            disabled={actionBusy || busy}
+            disabled={actionBusy}
             className="btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
           >
             <IconTrash width={14} height={14} />
@@ -400,8 +332,7 @@ export function ItemEditorDrawer({
             </>
           }
           confirmLabel="Delete"
-          busy={actionBusy}
-          onConfirm={remove}
+          onConfirm={closeThen(actions.remove)}
           onCancel={() => setConfirmDelete(false)}
         />
       }

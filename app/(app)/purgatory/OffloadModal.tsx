@@ -19,11 +19,11 @@ const OUTCOMES: { value: Outcome; label: string }[] = [
 export default function OffloadModal({
   item,
   onClose,
-  onSuccess,
+  onOffload,
 }: {
   item: Item;
   onClose: () => void;
-  onSuccess: (updatedItem: Item) => void;
+  onOffload: (item: Item, details: Record<string, unknown>) => void;
 }) {
   const tz = useTimezone();
   const currencySymbol = getCurrencySymbol();
@@ -31,35 +31,16 @@ export default function OffloadModal({
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(() => todayIn(tz));
   const [notes, setNotes] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/items/${item.id}/offload`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          disposition: outcome,
-          // Blank stays null (not recorded); only a sale keeps an amount.
-          amount: outcome === "sold" && amount.trim() !== "" ? Number(amount) : null,
-          date: date || todayIn(tz),
-          notes: notes.trim(),
-        }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to offload item");
-      }
-      const data = await res.json();
-      onSuccess(data.item);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "An error occurred");
-      setBusy(false);
-    }
+    onOffload(item, {
+      disposition: outcome,
+      // Blank stays null (not recorded); only a sale keeps an amount.
+      amount: outcome === "sold" && amount.trim() !== "" ? Number(amount) : null,
+      date: date || todayIn(tz),
+      notes: notes.trim(),
+    });
   };
 
   return (
@@ -74,10 +55,6 @@ export default function OffloadModal({
         <p className="mt-1 text-sm text-muted">
           What happened to <strong className="text-ink">{item.name}</strong>?
         </p>
-
-        {error && (
-          <div className="mt-4 rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">{error}</div>
-        )}
 
         <form onSubmit={handleSubmit} onKeyDown={handleFormQuickSave} className="mt-5 space-y-4">
           <div role="radiogroup" aria-label="Outcome" className="grid grid-cols-3 gap-2">
@@ -139,12 +116,12 @@ export default function OffloadModal({
           </div>
 
           <div className="mt-6 flex justify-end gap-2 pt-2">
-            <button type="button" className="btn-secondary" onClick={onClose} disabled={busy}>
+            <button type="button" className="btn-secondary" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn-clay" disabled={busy} title="Confirm (⌘+Enter / Ctrl+Enter)">
+            <button type="submit" className="btn-clay" title="Confirm (⌘+Enter / Ctrl+Enter)">
               <IconCheck width={15} height={15} />
-              {busy ? "Saving…" : "Confirm"}
+              Confirm
             </button>
           </div>
         </form>

@@ -1,13 +1,18 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 /**
  * Row selection shared by the Inventory, Purgatory, Offloaded and Wishlist
- * tables. Selection is by id so it survives sorting and filtering.
+ * tables. Selection is by id so it survives sorting and filtering. A row that
+ * leaves the list is no longer selected.
  */
-export function useBulkSelection(pageIds: number[]) {
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+export function useBulkSelection(pageIds: number[], rows: { id: number }[]) {
+  const [chosenIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const selectedIds = useMemo(
+    () => new Set(rows.filter((row) => chosenIds.has(row.id)).map((row) => row.id)),
+    [rows, chosenIds]
+  );
 
   const toggleOne = useCallback((id: number) => {
     setSelectedIds((prev) => {
@@ -34,14 +39,5 @@ export function useBulkSelection(pageIds: number[]) {
 
   const clear = useCallback(() => setSelectedIds(new Set()), []);
 
-  const removeId = useCallback((id: number) => {
-    setSelectedIds((prev) => {
-      if (!prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
-  }, []);
-
-  return { selectedIds, setSelectedIds, toggleOne, toggleAllPage, allPageSelected, clear, removeId };
+  return { selectedIds, setSelectedIds, toggleOne, toggleAllPage, allPageSelected, clear };
 }

@@ -15,12 +15,13 @@ export function NavLinks({
   badge?: React.ReactNode;
   exclude?: string[];
 }) {
-  const { isNavActive } = useActiveNav();
+  const { isNavActive, onNavigate } = useActiveNav();
   const active = isNavActive(href);
 
   return (
     <Link
       href={href}
+      onNavigate={() => onNavigate(href)}
       aria-current={active ? "page" : undefined}
       className={`group relative flex items-center justify-between min-h-[72px] rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
         active ? "bg-brand text-brand-fg" : "text-ink-soft hover:bg-paper hover:text-ink"

@@ -1,5 +1,5 @@
 /**
- * Browser smoke test: one fixture user, five main screens.
+ * Browser smoke test: one fixture user, the main screens.
  *
  *   npm run smoke          # builds, then runs this file
  *
@@ -251,6 +251,204 @@ try {
     });
     assert(added.ok(), `adding a sixth category returned ${added.status()}`);
     assert((await added.json()).categories.length >= 6, "fewer than six categories");
+  });
+
+  // ---- Changes show before they are saved (docs/instant-ui.md) ----
+
+  /** Hold matching saves until `release`, which lets them through or fails them. */
+  const holdSaves = async (method, url) => {
+    let open;
+    const gate = new Promise((resolve) => (open = resolve));
+    const handler = async (route) => {
+      if (route.request().method() !== method) return route.fallback();
+      if ((await gate) === "fail") {
+        return route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"Simulated failure."}' });
+      }
+      return route.continue();
+    };
+    await page.route(url, handler);
+    return async (outcome) => {
+      const answered = page.waitForResponse((r) => r.request().method() === method && url.test(r.url()));
+      open(outcome);
+      await answered;
+      await page.unroute(url, handler);
+    };
+  };
+  const ONE_ITEM = /\/api\/items\/\d+$/;
+  const STAGE = /\/api\/items\/\d+\/purgatory$/;
+  const nav = (name) => page.locator("aside nav").getByRole("link", { name: new RegExp(`^${name}`) });
+  const flame = (name) => row(name).getByRole("button", { name: "Move to Purgatory" });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const failure = page.getByText("Simulated failure.");
+  const editBrand = async (name, value) => {
+    await row(name).getByTitle("Click to edit brand").click();
+    await row(name).locator("input[type=text]").fill(value);
+    await page.keyboard.press("Enter");
+    await row(name).getByText(value, { exact: true }).waitFor();
+  };
+
+  await step("a failed edit shows at once, then goes back", async () => {
+    for (const name of ["Instant one", "Instant two", "Instant three"]) {
+      const r = await page.request.post(`${base}/api/items`, { data: { name, brand: "Before", category: "furniture" } });
+      assert(r.ok(), `fixture item returned ${r.status()}`);
+    }
+    await page.goto(`${base}/items`);
+    const release = await holdSaves("PATCH", ONE_ITEM);
+    await editBrand("Instant one", "After");
+    await release("fail");
+    await failure.waitFor();
+    await row("Instant one").getByText("Before", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Dismiss error" }).click();
+  });
+
+  await step("two quick edits to one cell: the last one is saved", async () => {
+    const release = await holdSaves("PATCH", ONE_ITEM);
+    await editBrand("Instant one", "First");
+    await editBrand("Instant one", "Second");
+    const last = page.waitForResponse((r) => r.request().postData()?.includes("Second") ?? false);
+    await release("save");
+    await last;
+    await row("Instant one").getByText("Second", { exact: true }).waitFor();
+    await page.reload();
+    await row("Instant one").getByText("Second", { exact: true }).waitFor();
+  });
+
+  await step("a failed move puts the row back", async () => {
+    const release = await holdSaves("POST", STAGE);
+    await flame("Instant one").click();
+    await row("Instant one").waitFor({ state: "detached" });
+    await release("fail");
+    await row("Instant one").waitFor();
+    await failure.waitFor();
+    assert((await undo.count()) === 0, "Undo is still offered for a move that failed");
+    await page.getByRole("button", { name: "Dismiss error" }).click();
+  });
+
+  await step("a failed bulk move puts the rows back, still selected", async () => {
+    const release = await holdSaves("POST", /\/api\/items\/bulk$/);
+    for (const name of ["Instant one", "Instant two"]) await page.getByLabel(`Select ${name}`).locator("visible=true").check();
+    await page.getByTitle("Move selected items to Purgatory").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Move to Purgatory" }).click();
+    await row("Instant one").waitFor({ state: "detached" });
+    await row("Instant two").waitFor({ state: "detached" });
+    await release("fail");
+    for (const name of ["Instant one", "Instant two"]) {
+      const box = page.getByLabel(`Select ${name}`).locator("visible=true");
+      await box.waitFor();
+      assert(await box.isChecked(), `${name} is no longer selected`);
+      await box.uncheck();
+    }
+    await page.getByRole("button", { name: "Dismiss error" }).click();
+  });
+
+  await step("a failed save reopens the editor with what was typed", async () => {
+    const release = await holdSaves("PATCH", ONE_ITEM);
+    await row("Instant two").getByTitle("Click to edit item").click();
+    await page.fill("#drawer-name", "Instant renamed");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.locator("#drawer-name").waitFor({ state: "detached" });
+    await row("Instant renamed").waitFor();
+    await release("fail");
+    await page.locator("#drawer-name").waitFor();
+    await failure.waitFor();
+    assert((await page.inputValue("#drawer-name")) === "Instant renamed", "the typed name was lost");
+    await page.keyboard.press("Escape");
+    await page.locator("#drawer-name").waitFor({ state: "detached" });
+    await row("Instant two").waitFor();
+  });
+
+  await step("Undo works before the move is saved", async () => {
+    const release = await holdSaves("POST", STAGE);
+    await flame("Instant one").click();
+    await row("Instant one").waitFor({ state: "detached" });
+    await undo.click();
+    await row("Instant one").waitFor();
+    const undone = page.waitForResponse((r) => r.request().method() === "DELETE" && STAGE.test(r.url()));
+    await release("save");
+    assert((await undone).ok(), "the undo was not saved");
+    await page.reload();
+    await row("Instant one").waitFor();
+  });
+
+  await step("a double-click on the flame moves one item", async () => {
+    const before = await page.locator("tbody tr").count();
+    await page.locator("tbody tr").first().getByRole("button", { name: "Move to Purgatory" }).dblclick();
+    await undo.waitFor();
+    assert((await page.locator("tbody tr").count()) === before - 1, "more than one item moved");
+    await undo.click();
+    await undo.waitFor({ state: "detached" });
+  });
+
+  await step("moving between pages right after a change never gets stuck", async () => {
+    for (let i = 0; i < 4; i++) {
+      await flame("Instant one").click();
+      await undo.click();
+      await nav("Purgatory").click();
+      await page.waitForURL(/\/purgatory$/);
+      await nav("Inventory").click();
+      await page.waitForURL(/\/items$/);
+      await row("Instant one").waitFor();
+    }
+  });
+
+  await step("a page visited a moment ago shows the change just made", async () => {
+    await nav("Purgatory").click();
+    await page.waitForURL(/\/purgatory/);
+    assert((await row("Instant three").count()) === 0, "fixture is already in Purgatory");
+    await nav("Inventory").click();
+    await flame("Instant three").click();
+    await nav("Purgatory").click();
+    await row("Instant three").waitFor();
+    await row("Instant three").getByRole("button", { name: "Restore back to inventory" }).click();
+    await row("Instant three").waitFor({ state: "detached" });
+    await nav("Inventory").click();
+    await row("Instant three").waitFor();
+  });
+
+  await step("an import shows on an Inventory visited a moment ago", async () => {
+    await page.locator("main").getByRole("link", { name: "Add", exact: true }).click();
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    await page.getByRole("button", { name: "Paste CSV Text" }).click();
+    await page.locator("textarea.font-mono").fill("Name,Brand\nImported kettle,Acme");
+    await page.getByRole("dialog").getByRole("button", { name: /^Import 1/ }).click();
+    await page.waitForURL(`${base}/items`);
+    await row("Imported kettle").waitFor();
+  });
+
+  await step("a failed skip puts the wish and the total back", async () => {
+    await page.goto(`${base}/wishlist`);
+    const release = await holdSaves("DELETE", /\/api\/wishlist\/\d+$/);
+    await row(WISH).getByRole("button", { name: "Skip", exact: true }).click();
+    await row(WISH).waitFor({ state: "detached" });
+    await page.getByRole("button", { name: /\$300 kept by skipping 1 purchase/ }).waitFor();
+    await release("fail");
+    await row(WISH).waitFor();
+    await failure.waitFor();
+    await page.getByRole("button", { name: /kept by skipping/ }).waitFor({ state: "detached" });
+  });
+
+  await step("a slow page shows its skeleton, and a recent page opens without waiting", async () => {
+    await page.goto(`${base}/items`);
+    await page.waitForLoadState("networkidle");
+    let slow;
+    const gate = new Promise((resolve) => (slow = resolve));
+    const isPageData = (url) => url.searchParams.has("_rsc");
+    const handler = async (route) => {
+      await gate;
+      await route.continue().catch(() => {});
+    };
+    await page.route(isPageData, handler);
+    const loading = page.locator("main").getByRole("status").filter({ hasText: "Loading" });
+    await nav("Offloaded").click();
+    await loading.waitFor();
+    assert((await nav("Offloaded").getAttribute("aria-current")) === "page", "the tapped link is not marked");
+    await nav("Inventory").click();
+    await row("Instant one").waitFor();
+    slow();
+    await page.unroute(isPageData, handler);
+    await nav("Offloaded").click();
+    await loading.waitFor({ state: "detached" });
+    await page.locator("#offload-q").waitFor();
   });
 
   await step("tables fit every width, with headers over their values", async () => {

@@ -1,0 +1,204 @@
+import type { ReactNode } from "react";
+import { PAGE_SIZE } from "@/components/ui";
+
+/**
+ * What a page shows while its data loads. Each skeleton repeats the size and
+ * place of the real page's parts, so nothing moves when the page arrives.
+ * If a page's layout changes, change its skeleton too.
+ */
+function Skeleton({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading</span>
+      <div aria-hidden="true" className={className}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Bone({ className, round = "rounded-lg" }: { className: string; round?: string }) {
+  return <div className={`${round} bg-line-soft motion-safe:animate-pulse ${className}`} />;
+}
+
+const times = (count: number, render: (index: number) => ReactNode) =>
+  Array.from({ length: count }, (_, index) => render(index));
+
+function SearchBone() {
+  return (
+    <div className="w-full shrink-0 sm:w-72">
+      <span className="label">Search</span>
+      <Bone className="h-10" />
+    </div>
+  );
+}
+
+/** Phones: stacked cards. From sm: a table. The same switch as the real lists. */
+function RowsBone() {
+  return (
+    <div className="card overflow-hidden">
+      <div className="divide-y divide-line-soft sm:hidden">
+        {times(PAGE_SIZE, (i) => (
+          <div key={i} className="flex items-start gap-3 px-3 py-3">
+            <Bone className="mt-1 h-4 w-4 shrink-0" round="rounded" />
+            <Bone className="h-9 w-9 shrink-0" />
+            <div className="h-[68px] min-w-0 flex-1 space-y-2">
+              <Bone className="h-4 w-3/5" />
+              <Bone className="h-3 w-2/5" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="hidden sm:block">
+        <div className="h-11 border-b border-line" />
+        {times(PAGE_SIZE, (i) => (
+          <div key={i} className="flex h-12 items-center gap-6 border-b border-line-soft px-3">
+            <Bone className="h-4 w-4 shrink-0" round="rounded" />
+            <Bone className={`h-4 ${i % 3 === 0 ? "w-1/4" : "w-1/3"}`} />
+            <Bone className="ml-auto h-4 w-1/6" />
+            <Bone className="h-4 w-1/6" />
+          </div>
+        ))}
+      </div>
+      <div className="h-14" />
+    </div>
+  );
+}
+
+const CONTROLS = "flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end";
+
+export function InventorySkeleton() {
+  return (
+    <Skeleton className="space-y-5">
+      <div className={CONTROLS}>
+        <SearchBone />
+        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-end sm:gap-2.5">
+          <Bone className="h-10 sm:w-32" />
+          <Bone className="h-10 sm:w-36" />
+          <Bone className="h-10 sm:w-36" />
+        </div>
+        <Bone className="h-9 w-20 self-start sm:ml-auto sm:self-auto" />
+      </div>
+      <RowsBone />
+    </Skeleton>
+  );
+}
+
+export function PurgatorySkeleton() {
+  return (
+    <Skeleton className="space-y-5">
+      <div className={CONTROLS}>
+        <SearchBone />
+        <Bone className="h-10 w-full shrink-0 sm:w-40" />
+      </div>
+      <RowsBone />
+    </Skeleton>
+  );
+}
+
+export function OffloadedSkeleton() {
+  return (
+    <Skeleton className="space-y-5">
+      <div className={CONTROLS}>
+        <SearchBone />
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-3">
+          <Bone className="h-10 sm:w-36" />
+          <Bone className="h-10 sm:w-40" />
+          <Bone className="col-span-2 h-10 sm:w-40" />
+        </div>
+      </div>
+      <RowsBone />
+    </Skeleton>
+  );
+}
+
+export function WishlistSkeleton() {
+  return (
+    <Skeleton className="space-y-3">
+      <div className={CONTROLS}>
+        <SearchBone />
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2.5">
+          <Bone className="h-10 sm:w-32" />
+          <Bone className="h-10 sm:w-36" />
+        </div>
+        <Bone className="h-9 w-60 sm:ml-auto" />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Bone className="h-9 min-w-[160px] flex-1" />
+        <Bone className="h-9 w-28" />
+        <Bone className="h-9 w-24" />
+        <Bone className="h-9 w-14" />
+      </div>
+      <RowsBone />
+    </Skeleton>
+  );
+}
+
+function ChartBone({ title }: { title: string }) {
+  return (
+    <div className="card flex h-full min-h-0 flex-col p-3.5 sm:p-4">
+      <h2 className="display mb-1.5 text-base sm:text-lg">{title}</h2>
+      <Bone className="min-h-[90px] flex-1 sm:min-h-[190px] lg:min-h-0" />
+    </div>
+  );
+}
+
+export function DashboardSkeleton() {
+  return (
+    <Skeleton className="grid items-stretch gap-4 lg:h-[calc(100dvh-6rem)] lg:min-h-[440px] lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
+      <div className="grid h-full min-h-0 grid-rows-2 gap-4">
+        <ChartBone title="Quarterly possession count" />
+        <ChartBone title="Quarterly total value" />
+      </div>
+      <div className="card flex h-full min-h-0 flex-col p-4 sm:p-5">
+        <h2 className="display mb-3 text-lg">Items by category</h2>
+        <Bone className="min-h-[200px] flex-1 lg:min-h-0" />
+      </div>
+    </Skeleton>
+  );
+}
+
+export function ItemSkeleton() {
+  return (
+    <Skeleton className="space-y-7">
+      <Bone className="h-5 w-24" />
+      <div className="space-y-6">
+        <div className="pt-5 sm:pl-5 sm:pt-0">
+          <Bone className="h-11 w-72 max-w-full" />
+          <div className="mt-4 flex gap-2">
+            <Bone className="h-[38px] w-32" />
+            <Bone className="h-[38px] w-28" />
+          </div>
+        </div>
+        <div className="card grid grid-cols-2 gap-x-4 gap-y-5 p-6 sm:grid-cols-4">
+          {times(10, (i) => (
+            <div key={i}>
+              <Bone className="mb-1.5 h-4 w-16" />
+              <Bone className="h-5 w-24" />
+            </div>
+          ))}
+        </div>
+        <div className="card h-[150px]" />
+      </div>
+    </Skeleton>
+  );
+}
+
+export function AccountSkeleton() {
+  return (
+    <Skeleton className="space-y-4">
+      <div className="card h-[774px] space-y-4 p-4 sm:h-[443px] sm:p-5">
+        <div className="flex flex-col items-center gap-4 sm:flex-row">
+          <Bone className="h-[62px] w-[62px] shrink-0" round="rounded-full" />
+          <Bone className="h-10 w-full sm:flex-1" />
+        </div>
+        <Bone className="h-10" />
+        <Bone className="h-32" />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="card h-[418px] lg:h-[366px]" />
+        <div className="card h-[82px] lg:h-[366px]" />
+      </div>
+    </Skeleton>
+  );
+}

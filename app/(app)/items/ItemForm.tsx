@@ -163,8 +163,9 @@ export default function ItemForm({ item, initialCategories }: Props) {
       const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
       if (res.ok || res.status === 404) {
         if (res.ok) offerDeleteUndo([item.id], item.name);
-        router.push("/items");
+        // Refresh first, so the next page is not an old copy.
         router.refresh();
+        router.push("/items");
       } else {
         const data = await res.json().catch(() => ({}));
         setError(data.error ?? "Failed to delete item.");
@@ -305,8 +306,9 @@ export default function ItemForm({ item, initialCategories }: Props) {
         await Promise.race([requestAutoPhoto(savedItemId), new Promise((r) => setTimeout(r, 6000))]);
       }
 
-      router.push(`/items/${savedItemId}`);
+      // Refresh first, so the next page is not an old copy.
       router.refresh();
+      router.push(`/items/${savedItemId}`);
     } catch {
       setError("Network error while saving.");
       setSaving(false);

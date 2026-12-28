@@ -22,6 +22,7 @@ import { requireUser } from "@/lib/auth";
 import { isBillingEnabled } from "@/lib/billing";
 import { Snowfall } from "@/components/Snowfall";
 import { UndoToastProvider } from "@/components/UndoToast";
+import { WritesProvider } from "@/components/WritesProvider";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const possessiveName = `${accountName}'${accountName.toLowerCase().endsWith("s") ? "" : "s"}`;
   return (
     <TimezoneProvider timezone={user.timezone}>
+    <WritesProvider>
     <NavigationProvider>
       <UndoToastProvider>
       <script
@@ -150,6 +152,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     </div>
       </UndoToastProvider>
   </NavigationProvider>
+    </WritesProvider>
     </TimezoneProvider>
   );
 }

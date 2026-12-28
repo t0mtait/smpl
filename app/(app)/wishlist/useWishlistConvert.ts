@@ -3,12 +3,14 @@
 import { useState } from "react";
 import type { WishlistItem } from "@/lib/db";
 import { requestAutoPhoto } from "@/lib/auto-photo-client";
+import { useWrites } from "@/components/WritesProvider";
+import type { WishlistActions } from "./useWishlistActions";
 
 /** Buying a wishlist item: the confirm modal's state, the request and the notice. */
-export function useWishlistConvert(onConverted: () => void) {
+export function useWishlistConvert(actions: WishlistActions) {
+  const writes = useWrites();
   const [convertingItem, setConvertingItem] = useState<WishlistItem | null>(null);
   const [convertPrice, setConvertPrice] = useState("");
-  const [convertBusy, setConvertBusy] = useState(false);
   const [convertError, setConvertError] = useState<string | null>(null);
   const [convertedNotice, setConvertedNotice] = useState<{ name: string; id: number } | null>(null);
 
@@ -23,33 +25,16 @@ export function useWishlistConvert(onConverted: () => void) {
   const handleConvertSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!convertingItem) return;
-    setConvertBusy(true);
-    setConvertError(null);
-
-    try {
-      const res = await fetch(`/api/wishlist/${convertingItem.id}/convert`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ purchasePrice: convertPrice.trim() === "" ? null : Number(convertPrice) }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setConvertError(data.error ?? "Failed to move item to inventory.");
-        setConvertBusy(false);
-        return;
-      }
-
-      const data = await res.json();
-      void requestAutoPhoto(data.item.id);
-      setConvertedNotice({ name: convertingItem.name, id: data.item.id });
-      setConvertingItem(null);
-      setConvertBusy(false);
-      onConverted();
-    } catch {
-      setConvertError("Network error. Try again.");
-      setConvertBusy(false);
-    }
+    const wish = convertingItem;
+    setConvertingItem(null);
+    const bought = await actions.convert(wish, convertPrice.trim() === "" ? null : Number(convertPrice), (error) => {
+      // Ask again with the reason, unless another purchase is being confirmed.
+      setConvertingItem((current) => current ?? wish);
+      setConvertError(error);
+    });
+    if (!bought) return;
+    setConvertedNotice({ name: wish.name, id: bought.id });
+    if (await requestAutoPhoto(bought.id)) writes.invalidate();
   };
 
   return {
@@ -57,7 +42,6 @@ export function useWishlistConvert(onConverted: () => void) {
     setConvertingItem,
     convertPrice,
     setConvertPrice,
-    convertBusy,
     convertError,
     convertedNotice,
     openConvert,
