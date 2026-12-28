@@ -60,6 +60,23 @@ check("a corrupt snapshot fails", corrupt.problems.length > 0);
 const lost = await drill(store(new Map([[newest, good], photos()[0]])), "main", now);
 check("a missing photo fails", lost.problems.length === 1 && lost.missing.join() === "u1-item-1.jpg");
 
+const wishFile = path.join(dir, "wishes.sqlite");
+fs.writeFileSync(wishFile, good);
+const wishDb = new DatabaseSync(wishFile);
+wishDb.exec(`
+  CREATE TABLE wishlist_items (id INTEGER PRIMARY KEY, owner_id INTEGER REFERENCES users(id), photo_path TEXT);
+  INSERT INTO wishlist_items VALUES (1, 1, 'u1-item-w1.jpg');
+`);
+wishDb.close();
+const withWish = fs.readFileSync(wishFile);
+const wishSeen = await drill(store(new Map([[newest, withWish], ...photos(), ["u1-item-w1.jpg", Buffer.from("w")]])), "main", now);
+const wishLost = await drill(store(new Map([[newest, withWish], ...photos()])), "main", now);
+check(
+  "a wish's photo is checked",
+  wishSeen.problems.length === 0 && wishLost.missing.join() === "u1-item-w1.jpg",
+  [...wishSeen.problems, ...wishLost.missing].join("; ")
+);
+
 const daily = "backups/smpl-daily-2026-01-02.sqlite";
 const fromBackup = await drill(store(new Map([[daily, good], ...photos()])), "backup", now);
 check("the daily copy is checked in the backup bucket", fromBackup.key === daily && fromBackup.problems.length === 0);

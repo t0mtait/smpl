@@ -106,7 +106,7 @@ const d = db.getDb();
   check("owner sees their own item name", db.listItems(alice.id)[0].name === "Alice's kettle");
   check("other account sees only their items", db.listItems(bob.id).length === 1);
   check("cross-account getItem is denied", db.getItem(bob.id, aItem.id) === null);
-  check("cross-account getItem by photo path is denied", db.getItemByPhotoPath(bob.id, "photo.png") === null);
+  check("cross-account getItem by photo path is denied", db.ownsPhoto(bob.id, "photo.png") === false);
 
   const updated = db.updateItem(bob.id, aItem.id, { name: "hijacked" });
   check("cross-account update is denied", updated === null);

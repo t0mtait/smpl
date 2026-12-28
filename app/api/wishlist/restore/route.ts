@@ -44,6 +44,7 @@ export async function POST(req: Request) {
           ? item.cooldownDays
           : undefined,
       createdAt: typeof item.createdAt === "string" ? item.createdAt : undefined,
+      photoPath: typeof item.photoPath === "string" ? item.photoPath : null,
     },
     avoidedId
   );

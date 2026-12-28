@@ -7,17 +7,18 @@ import {
   DeleteObjectCommand,
   ListObjectsV2Command,
 } from "@aws-sdk/client-s3";
-import { UPLOAD_DIR, getDb } from "./db/connection.ts";
+import { UPLOAD_DIR } from "./db/connection.ts";
 import {
   deletePhotoTrash,
   hasPhotoTrash,
   insertPhotoTrash,
   isPhotoReferenced,
   listExpiredPhotoTrash,
+  listReferencedPhotos,
 } from "./db/items.ts";
 import { PHOTO_KEY, backupBucketConfig } from "./bucket-config.ts";
 import { PHOTO_TRASH_DAYS } from "./domain.ts";
-import { itemPhotoName, photoOf, thumbName } from "./photo-names.ts";
+import { itemPhotoName, photoOf, thumbName, type PhotoSubject } from "./photo-names.ts";
 
 // Cloudflare R2 / S3 Configuration from environment
 const S3_ENDPOINT = process.env.R2_ENDPOINT || process.env.S3_ENDPOINT;
@@ -176,7 +177,7 @@ export async function saveFile({ filename, buffer, contentType }: PutFileOptions
 
 export interface ItemPhoto {
   ownerId: number;
-  itemId: number;
+  subject: PhotoSubject;
   ext: string;
   buffer: Buffer | Uint8Array;
   contentType: string;
@@ -185,12 +186,12 @@ export interface ItemPhoto {
 }
 
 /** Saves a photo and its small copy. Returns the photo's name. */
-export async function saveItemPhoto({ ownerId, itemId, ext, buffer, contentType, thumb }: ItemPhoto): Promise<string> {
+export async function saveItemPhoto({ ownerId, subject, ext, buffer, contentType, thumb }: ItemPhoto): Promise<string> {
   const now = Date.now();
-  let filename = itemPhotoName(ownerId, itemId, ext, false, now);
+  let filename = itemPhotoName(ownerId, subject, ext, false, now);
   // The small copy goes first, so a name with -t is only used once it exists.
   if (thumb) {
-    const saved = itemPhotoName(ownerId, itemId, ext, true, now);
+    const saved = itemPhotoName(ownerId, subject, ext, true, now);
     try {
       await saveFile({ filename: thumbName(saved)!, buffer: thumb, contentType: "image/jpeg" });
       filename = saved;
@@ -397,13 +398,7 @@ async function runPhotoBackupSync(): Promise<PhotoSyncResult> {
     }
   }
 
-  const referenced = getDb()
-    .prepare(
-      `SELECT photo_path AS p FROM items WHERE photo_path IS NOT NULL
-       UNION SELECT avatar_path FROM users WHERE avatar_path IS NOT NULL`
-    )
-    .all() as { p: string }[];
-  result.missing = referenced.filter(({ p }) => {
+  result.missing = listReferencedPhotos().filter((p) => {
     const key = path.basename(p);
     return PHOTO_KEY.test(key) && !main.has(key) && !copies.has(key);
   }).length;
@@ -418,7 +413,7 @@ export interface CleanupResult {
 }
 
 /**
- * Scans local disk and the bucket for photos that no item or user avatar
+ * Scans local disk and the bucket for photos that no item, wish or user avatar
  * references, and moves them to the trash. Then purges expired trash. Trashing
  * first also protects an upload whose database row is not written yet.
  *
@@ -426,14 +421,7 @@ export interface CleanupResult {
  * name, which deletes it with the photo after 30 days.
  */
 export async function cleanupOrphanedPhotos(): Promise<CleanupResult> {
-  const d = getDb();
-  const referenced = d
-    .prepare(
-      `SELECT photo_path AS p FROM items WHERE photo_path IS NOT NULL
-       UNION SELECT avatar_path FROM users WHERE avatar_path IS NOT NULL`
-    )
-    .all() as { p: string }[];
-  const activeBasenames = new Set(referenced.map((row) => path.basename(row.p)));
+  const activeBasenames = new Set(listReferencedPhotos().map((p) => path.basename(p)));
 
   const found = new Set<string>();
   let errors = 0;

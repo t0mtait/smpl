@@ -135,8 +135,10 @@ const future = new Date(Date.now() + 86400000).toISOString();
   d.prepare(
     "INSERT INTO disposals (item_id, disposition, disposed_at, amount, channel, notes) VALUES (?, 'sold', '2024-06-01', 10, '', '')"
   ).run(aliceItem.id);
-  db.createWishlistItem(alice.id, { name: "Alice wish", price: 40 });
-  db.createWishlistItem(bob.id, { name: "Bob wish", price: 20 });
+  const aliceWish = db.createWishlistItem(alice.id, { name: "Alice wish", price: 40 });
+  const bobWish = db.createWishlistItem(bob.id, { name: "Bob wish", price: 20 });
+  db.updateWishlistItem(alice.id, aliceWish.id, { photoPath: "u-alice-wish.jpg" });
+  db.updateWishlistItem(bob.id, bobWish.id, { photoPath: "u-bob-wish.jpg" });
   db.recordAvoidedWishlistItem(alice.id, "Skipped thing", 15);
   db.recordAvoidedWishlistItem(bob.id, "Bob skipped", 8);
   db.createSession(alice.id, "alice-session", future);
@@ -149,6 +151,8 @@ const future = new Date(Date.now() + 86400000).toISOString();
   const removed = db.deleteUserAccount(alice.id);
   check("delete returns the account", removed !== null);
   check("delete lists the item photo", removed?.photoPaths.includes("u-alice-camera.jpg") === true);
+  check("delete lists the wish photo", removed?.photoPaths.includes("u-alice-wish.jpg") === true);
+  check("delete leaves other users' wish photos out", removed?.photoPaths.includes("u-bob-wish.jpg") === false);
   check("delete lists the avatar", removed?.photoPaths.includes("u-alice-avatar.jpg") === true);
   check("delete lists the trashed photo", removed?.photoPaths.includes("u-alice-trashed.jpg") === true);
   check("delete leaves other users' trash out", removed?.photoPaths.includes("u-bob-trashed.jpg") === false);

@@ -4,7 +4,7 @@ import { useTimezone } from "@/components/TimezoneProvider";
 import type { WishlistItem } from "@/lib/db";
 import { sanitizeExternalUrl, wishlistDaysWaiting } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
-import { CategoryTag, PriorityRing } from "@/components/ui";
+import { CategoryTag, PriorityRing, RowPhoto } from "@/components/ui";
 import { InlineCell, InlineEditor } from "@/components/table/InlineCells";
 import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { SortableTh } from "@/components/table/SortableTh";
@@ -116,10 +116,15 @@ export function WishlistTable({
                 </td>
                 {/* Item Name (click to open the edit popup) */}
                 <th scope="row" className={`${CELL} text-left font-normal`}>
-                  <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-full cursor-pointer truncate text-left font-medium leading-tight text-ink transition-colors hover:text-accent" title="Click to edit item">
-                    <span className="group-hover:underline underline-offset-2">{item.name}</span>
-                  </button>
-                  {item.notes && <p className="truncate text-[11px] font-normal leading-tight text-muted" title={item.notes}>{item.notes}</p>}
+                  <div className="flex items-center gap-2">
+                    <RowPhoto photoPath={item.photoPath} />
+                    <div className="min-w-0 flex-1">
+                      <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-full cursor-pointer truncate text-left font-medium leading-tight text-ink transition-colors hover:text-accent" title="Click to edit item">
+                        <span className="group-hover:underline underline-offset-2">{item.name}</span>
+                      </button>
+                      {item.notes && <p className="truncate text-[11px] font-normal leading-tight text-muted" title={item.notes}>{item.notes}</p>}
+                    </div>
+                  </div>
                 </th>
                 {/* Priority */}
                 <td className={CELL}>

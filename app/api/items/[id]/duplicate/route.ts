@@ -31,10 +31,15 @@ export async function POST(_req: Request, { params }: Ctx) {
       if (file) {
         const ext = path.extname(original.photoPath).replace(".", "") || "jpg";
         const thumbKey = thumbName(source);
-        const thumb = thumbKey ? await getFile(thumbKey).catch(() => null) : null;
+        const thumb = thumbKey
+          ? await getFile(thumbKey).catch((err) => {
+              console.warn("[photos] Could not copy a small copy:", err);
+              return null;
+            })
+          : null;
         const filename = await saveItemPhoto({
           ownerId: user.id,
-          itemId: item.id,
+          subject: item.id,
           ext,
           buffer: file.buffer,
           contentType: file.contentType || "application/octet-stream",

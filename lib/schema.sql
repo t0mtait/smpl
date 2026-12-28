@@ -141,6 +141,7 @@ CREATE TABLE IF NOT EXISTS wishlist_items (
   priority    INTEGER NOT NULL DEFAULT 50,
   cooldown_days INTEGER NOT NULL DEFAULT 30,
   cooldown_reminded_at TEXT,
+  photo_path  TEXT,
   created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
   updated_at  TEXT    NOT NULL DEFAULT (datetime('now'))
 );

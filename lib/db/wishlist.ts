@@ -47,6 +47,7 @@ function toWishlistItem(row: Record<string, unknown>): WishlistItem {
     notes: String(row.notes ?? ""),
     priority: parseWishlistPriority(row.priority),
     cooldownDays: parseCooldownDays(row.cooldown_days ?? DEFAULT_COOLDOWN_DAYS),
+    photoPath: (row.photo_path as string) ?? null,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
@@ -92,7 +93,7 @@ export function createWishlistItem(ownerId: number, input: WishlistInput): Wishl
 export function updateWishlistItem(
   ownerId: number,
   id: number,
-  input: Partial<WishlistInput>
+  input: Partial<WishlistInput> & { photoPath?: string | null }
 ): WishlistItem | null {
   const existing = getWishlistItem(ownerId, id);
   if (!existing) return null;
@@ -106,12 +107,13 @@ export function updateWishlistItem(
     notes: input.notes !== undefined ? input.notes.trim() : existing.notes,
     priority: input.priority !== undefined ? parseWishlistPriority(input.priority) : existing.priority,
     cooldownDays: input.cooldownDays !== undefined ? parseCooldownDays(input.cooldownDays) : existing.cooldownDays,
+    photoPath: input.photoPath !== undefined ? input.photoPath : existing.photoPath,
   };
 
   getDb()
     .prepare(
       `UPDATE wishlist_items
-       SET name = ?, category = ?, subcategory = ?, price = ?, url = ?, notes = ?, priority = ?, cooldown_days = ?, updated_at = datetime('now')
+       SET name = ?, category = ?, subcategory = ?, price = ?, url = ?, notes = ?, priority = ?, cooldown_days = ?, photo_path = ?, updated_at = datetime('now')
        WHERE id = ? AND owner_id = ?`
     )
     .run(
@@ -123,6 +125,7 @@ export function updateWishlistItem(
       merged.notes,
       merged.priority,
       merged.cooldownDays,
+      merged.photoPath,
       id,
       ownerId
     );
@@ -204,6 +207,7 @@ export function restoreWishlistItem(
     priority?: number | string;
     cooldownDays?: number | string;
     createdAt?: string;
+    photoPath?: string | null;
   },
   avoidedId?: number | null
 ): WishlistItem {
@@ -212,10 +216,15 @@ export function restoreWishlistItem(
       typeof item.createdAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(item.createdAt)
         ? item.createdAt
         : null;
+    // The client names the photo, so it is only believed if this owner's trash holds it.
+    const photoPath =
+      item.photoPath && d.prepare("SELECT 1 FROM photo_trash WHERE path = ? AND owner_id = ?").get(item.photoPath, ownerId)
+        ? item.photoPath
+        : null;
     const res = d
       .prepare(
-        `INSERT INTO wishlist_items (owner_id, name, category, subcategory, price, url, notes, priority, cooldown_days, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`
+        `INSERT INTO wishlist_items (owner_id, name, category, subcategory, price, url, notes, priority, cooldown_days, created_at, photo_path)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?)`
       )
       .run(
         ownerId,
@@ -227,8 +236,12 @@ export function restoreWishlistItem(
         (item.notes ?? "").trim(),
         item.priority !== undefined ? parseWishlistPriority(item.priority) : 50,
         item.cooldownDays !== undefined ? parseCooldownDays(item.cooldownDays) : DEFAULT_COOLDOWN_DAYS,
-        created
+        created,
+        photoPath
       );
+    if (photoPath) {
+      d.prepare("DELETE FROM photo_trash WHERE path = ? AND owner_id = ?").run(photoPath, ownerId);
+    }
     if (avoidedId != null) {
       d.prepare("DELETE FROM wishlist_decisions WHERE id = ? AND owner_id = ? AND outcome = 'skipped'").run(
         avoidedId,
@@ -328,7 +341,7 @@ export function convertWishlistItemToInventory(
       status: "owned",
       lastUsedAt: null,
       useFrequency: "unknown",
-      photoPath: null,
+      photoPath: wish.photoPath,
       priority: "auto",
     });
     recordDecision(wish, "bought", finalPrice, newItem.id);

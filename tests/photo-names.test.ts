@@ -54,5 +54,15 @@ check(
     !isThumb(jpeg(THUMB_MAX_BYTES + 1))
 );
 
+const wish = itemPhotoName(1, "w5", "webp", true, 1735400000000);
+check(
+  "a wish's photo has its own name, and a small copy",
+  wish === "u1-item-w5-1735400000000-t.webp" &&
+    PHOTO_KEY.test(wish) &&
+    thumbName(wish) === `${wish}.thumb.jpg` &&
+    PHOTO_KEY.test(thumbName(wish)!) &&
+    listPhotoSrc(wish) === `/api/photos/${wish}/thumb`
+);
+
 console.log(`\nPhoto name tests: ${passed} passed, ${failed} failed.`);
 process.exit(failed > 0 ? 1 : 0);

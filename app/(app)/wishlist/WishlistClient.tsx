@@ -19,8 +19,8 @@ import { WishlistToolbar } from "./WishlistToolbar";
 import { WishlistDialogs } from "./WishlistDialogs";
 import { WishlistEditorSheet } from "./WishlistEditorSheet";
 import { filterAndSortWishlist, type SortDirection, type WishlistSortKey } from "./wishlist-list";
-import WishlistQuickAdd from "./WishlistQuickAdd";
-import { useWishlistQuickAdd } from "./useWishlistQuickAdd";
+import WishlistAddForm from "./WishlistAddForm";
+import { useWishlistAdd } from "./useWishlistAdd";
 import { useWishlistActions, type WishlistBulkAction } from "./useWishlistActions";
 import { useWishlistConvert } from "./useWishlistConvert";
 import { ConvertedNotice } from "./WishlistNotices";
@@ -57,8 +57,8 @@ export default function WishlistClient({
 
   const {
     showAddForm, setShowAddForm, addName, setAddName, addPrice, setAddPrice, addDetails, setAddDetails,
-    addBusy, addError, addNameRef, handleAddSubmit,
-  } = useWishlistQuickAdd(actions.add);
+    photoPreview, choosePhoto, addBusy, addError, setAddError, addNameRef, handleAddSubmit,
+  } = useWishlistAdd(actions.add, actions.report);
   const {
     convertingItem, setConvertingItem, convertPrice, setConvertPrice, convertError,
     convertedNotice, openConvert, handleConvertSubmit,
@@ -165,24 +165,28 @@ export default function WishlistClient({
 
       {convertedNotice && <ConvertedNotice notice={convertedNotice} />}
 
-      {/* ---------------- Quick add: one line + "More details" ---------------- */}
-      <WishlistQuickAdd
-        currencySymbol={currencySymbol}
-        name={addName}
-        price={addPrice}
-        onNameChange={setAddName}
-        onPriceChange={setAddPrice}
-        onSubmit={handleAddSubmit}
-        busy={addBusy}
-        error={addError}
-        expanded={showAddForm}
-        onToggleExpanded={() => setShowAddForm((v) => !v)}
-        details={addDetails}
-        onDetailsChange={(patch) => setAddDetails((prev) => ({ ...prev, ...patch }))}
-        categoryNames={categoryNames}
-        subOptions={subOptions}
-        nameInputRef={addNameRef}
-      />
+      {showAddForm && (
+        <WishlistAddForm
+          currencySymbol={currencySymbol}
+          name={addName}
+          price={addPrice}
+          onNameChange={setAddName}
+          onPriceChange={setAddPrice}
+          photoPreview={photoPreview}
+          onPhoto={choosePhoto}
+          pasteEnabled={!editingItem && !convertingItem}
+          onSubmit={handleAddSubmit}
+          onCancel={() => setShowAddForm(false)}
+          busy={addBusy}
+          error={addError}
+          onError={setAddError}
+          details={addDetails}
+          onDetailsChange={(patch) => setAddDetails((prev) => ({ ...prev, ...patch }))}
+          categoryNames={categoryNames}
+          subOptions={subOptions}
+          nameInputRef={addNameRef}
+        />
+      )}
 
       <WishlistAvoidedModal open={showAvoided} onClose={() => setShowAvoided(false)} onTotals={(totals) => { actions.setAvoided(totals); writes.invalidate(); }} />
 

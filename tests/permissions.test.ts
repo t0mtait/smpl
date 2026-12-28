@@ -245,7 +245,7 @@ async function run(): Promise<void> {
   );
   check(
     "User B SHOULD NOT read User A's item by photo path",
-    db.getItemByPhotoPath(bob.id, aliceItem.photoPath!) === null
+    db.ownsPhoto(bob.id, aliceItem.photoPath!) === false
   );
   check(
     "User B SHOULD NOT see User A's items in listItems",

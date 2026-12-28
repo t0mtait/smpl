@@ -16,6 +16,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { chromium, webkit } from "playwright";
 
 const ROOT = process.cwd();
@@ -48,26 +49,52 @@ const freePort = () =>
     });
   });
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "smpl-smoke-"));
-const port = await freePort();
-const base = `http://localhost:${port}`;
-let log = "";
-const server = spawn(
-  process.execPath,
-  [path.join(ROOT, "node_modules/next/dist/bin/next"), "start", "-p", String(port)],
-  {
-    cwd: ROOT,
-    env: {
-      ...process.env,
-      ...Object.fromEntries(BLANK.map((k) => [k, ""])),
-      SMPL_DATA_DIR: dataDir,
-      DECLUTTER_DATA_DIR: dataDir,
-      NEXT_TELEMETRY_DISABLED: "1",
+/** `next start` against `dir`, with every credential blanked unless `env` sets it. */
+const startServer = async (dir, env = {}) => {
+  const port = await freePort();
+  const url = `http://localhost:${port}`;
+  let output = "";
+  const child = spawn(
+    process.execPath,
+    [path.join(ROOT, "node_modules/next/dist/bin/next"), "start", "-p", String(port)],
+    {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        ...Object.fromEntries(BLANK.map((k) => [k, ""])),
+        SMPL_DATA_DIR: dir,
+        DECLUTTER_DATA_DIR: dir,
+        NEXT_TELEMETRY_DISABLED: "1",
+        ...env,
+      },
+    }
+  );
+  child.stdout.on("data", (d) => (output += d));
+  child.stderr.on("data", (d) => (output += d));
+  return {
+    base: url,
+    log: () => output,
+    ready: async () => {
+      for (let i = 0; i < 120; i++) {
+        if (child.exitCode !== null) throw new Error("next start exited early");
+        const ok = await fetch(`${url}/welcome`).then((r) => r.ok, () => false);
+        if (ok) return;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      throw new Error("server did not answer within 30s");
     },
-  }
-);
-server.stdout.on("data", (d) => (log += d));
-server.stderr.on("data", (d) => (log += d));
+    stop: async () => {
+      if (child.exitCode !== null) return;
+      const exited = new Promise((r) => child.once("exit", r));
+      child.kill("SIGTERM");
+      await exited;
+    },
+  };
+};
+
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "smpl-smoke-"));
+const main = await startServer(dataDir);
+const { base } = main;
 
 let browser;
 let current = "start the server";
@@ -82,15 +109,7 @@ const assert = (cond, message) => {
 
 let failed = false;
 try {
-  await step("start the server", async () => {
-    for (let i = 0; i < 120; i++) {
-      if (server.exitCode !== null) throw new Error("next start exited early");
-      const ok = await fetch(`${base}/welcome`).then((r) => r.ok, () => false);
-      if (ok) return;
-      await new Promise((r) => setTimeout(r, 250));
-    }
-    throw new Error("server did not answer within 30s");
-  });
+  await step("start the server", main.ready);
 
   const res = await fetch(`${base}/api/auth/register`, {
     method: "POST",
@@ -184,10 +203,21 @@ try {
 
   await step("add a wishlist item", async () => {
     await page.goto(`${base}/wishlist`);
-    await page.getByLabel("Quick add wishlist item").fill(WISH);
-    await page.getByLabel("Price", { exact: true }).fill("300");
-    await page.getByLabel("Price", { exact: true }).press("Enter");
+    const toggle = page.getByRole("button", { name: "Add to wishlist", exact: true });
+    await toggle.waitFor();
+    for (const [what, gone] of [
+      ["the quick-add field", page.getByLabel("Quick add wishlist item")],
+      ["a More details button", page.getByRole("button", { name: "More details" })],
+      ["the add form", page.locator("#add-name")],
+    ]) {
+      assert((await gone.count()) === 0, `${what} is on the page`);
+    }
+    await toggle.click();
+    await page.fill("#add-name", WISH);
+    await page.fill("#add-price", "300");
+    await page.locator("#add-price").press("Enter");
     await row(WISH).waitFor();
+    await page.getByRole("form", { name: "Add to wishlist" }).waitFor({ state: "detached" });
   });
 
   await step("a wishlist row opens the edit sheet", async () => {
@@ -1204,6 +1234,33 @@ try {
     });
     assert(registered.status() === 201, `third registration returned ${registered.status()}`);
     await status(thumbUrl(photoPath), 404, stranger.request);
+    const forged = await fetch(`${base}${thumbUrl(photoPath)}`, { headers: { cookie: "smpl_session=invalid" } });
+    assert(forged.status === 401, `with an invalid session, the small photo returned ${forged.status}`);
+
+    const { item: wish } = await api("/api/wishlist", { name: "Owned wish", price: 5 });
+    const uploaded = await page.request.post(`${base}/api/wishlist/${wish.id}/photo`, {
+      multipart: { photo: picture, thumb: small },
+    });
+    assert(uploaded.status() === 200, `wish photo upload returned ${uploaded.status()}`);
+    const wishPhoto = (await uploaded.json()).photoPath;
+    for (const url of [`/api/photos/${wishPhoto}`, thumbUrl(wishPhoto)]) {
+      await status(url, 200);
+      await status(url, 404, stranger.request);
+    }
+    const theirUpload = await stranger.request.post(`${base}/api/wishlist/${wish.id}/photo`, {
+      multipart: { photo: picture },
+    });
+    assert(theirUpload.status() === 404, `a stranger's upload returned ${theirUpload.status()}`);
+    const theirPatch = await stranger.request.patch(`${base}/api/wishlist/${wish.id}`, { data: { photoPath: null } });
+    assert(theirPatch.status() === 404, `a stranger's edit returned ${theirPatch.status()}`);
+    const claimed = await stranger.request.post(`${base}/api/wishlist/restore`, {
+      data: { item: { name: "Claimed wish", photoPath: wishPhoto } },
+    });
+    assert(claimed.status() === 201, `a stranger's restore returned ${claimed.status()}`);
+    assert((await claimed.json()).item.photoPath === null, "a stranger claimed the photo");
+    const mine = await page.request.patch(`${base}/api/wishlist/${wish.id}`, { data: { photoPath: "u1-item-1.jpg" } });
+    assert(mine.ok(), `editing the wish returned ${mine.status()}`);
+    assert((await mine.json()).item.photoPath === wishPhoto, "a client set the photo's path");
     await stranger.close();
     await status(thumbUrl(plain.photoPath), 404);
     await status(`/api/photos/${photoPath}.thumb.jpg`, 404);
@@ -1216,22 +1273,291 @@ try {
     assert(answer.status() === 200, `it returned ${answer.status()}`);
     const original = await (await get(`/api/photos/${photoPath}`)).body();
     assert((await answer.body()).length === original.length, "the answer is not the original");
+    const cache = answer.headers()["cache-control"];
+    assert(cache === "private, max-age=3600", `the original is cached as ${cache}`);
   });
+
+  /** The answer is the small copy itself, not the original standing in for it. */
+  const isSmall = async (url) => {
+    const answer = await get(url);
+    assert(answer.status() === 200, `${url} returned ${answer.status()}`);
+    const cache = answer.headers()["cache-control"];
+    assert(cache === "private, max-age=31536000, immutable", `${url} is cached as ${cache}`);
+    assert((await answer.body()).equals(small.buffer), `${url} is not the small copy`);
+  };
 
   await step("a small photo follows its item", async () => {
     const { id, photoPath } = snapshots[2];
     const { item: copy } = await api(`/api/items/${id}/duplicate`, {});
     assert(copy.photoPath && copy.photoPath !== photoPath, "the duplicate has no photo of its own");
-    await status(thumbUrl(copy.photoPath), 200);
+    await isSmall(thumbUrl(copy.photoPath));
     const deleted = await page.request.delete(`${base}/api/items/${id}`);
     assert(deleted.ok(), `delete returned ${deleted.status()}`);
     await status(thumbUrl(photoPath), 404);
     await api("/api/items/deleted", { itemIds: [id] });
-    await status(thumbUrl(photoPath), 200);
+    await isSmall(thumbUrl(photoPath));
     const removed = await page.request.patch(`${base}/api/items/${id}`, { data: { photoPath: null } });
     assert(removed.ok(), `removing the photo returned ${removed.status()}`);
     await status(thumbUrl(photoPath), 404);
-    await status(thumbUrl(copy.photoPath), 200);
+    await isSmall(thumbUrl(copy.photoPath));
+  });
+
+  // ---- Wishlist photos and longer lists (docs/list-images.md) ----
+
+  const SEARCH_FIELD = { "/items": "#q", "/purgatory": "#purgatory-q", "/offloaded": "#offload-q", "/wishlist": "#wishlist-q" };
+  const LISTS = Object.keys(SEARCH_FIELD);
+  const addForm = page.getByRole("form", { name: "Add to wishlist" });
+  const openAddForm = async () => {
+    await page.getByRole("button", { name: "Add to wishlist", exact: true }).click();
+    await addForm.waitFor();
+  };
+  const saveWish = () => addForm.getByRole("button", { name: /^Save to wishlist/ }).click();
+  const searchFor = async (p, url, name) => {
+    await p.goto(`${base}${url}`);
+    await p.locator(SEARCH_FIELD[url]).fill(name);
+  };
+  const sideways = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const listed = async (url) => (await (await page.request.get(`${base}${url}`)).json()).items;
+  const uploadWish = async (id, files) => {
+    const r = await page.request.post(`${base}/api/wishlist/${id}/photo`, { multipart: files });
+    assert(r.status() === 200, `wish photo upload returned ${r.status()}`);
+    return r.json();
+  };
+  const sellItem = (id) => api(`/api/items/${id}/offload`, { disposition: "sold", amount: 1, date: "2025-01-01" });
+
+  await step("every list shows 15 rows a page", async () => {
+    for (let i = 1; i <= 16; i++) {
+      const name = `Paged ${String(i).padStart(2, "0")}`;
+      await addItem(name);
+      await addStaged(name);
+      await sellItem(await addItem(name));
+      await api("/api/wishlist", { name });
+    }
+    for (const url of LISTS) {
+      for (const width of [1440, 1024, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await searchFor(page, url, "Paged");
+        const rows =
+          width < 640
+            ? page.locator('input[aria-label^="Select Paged"]').locator("visible=true")
+            : page.locator("tbody tr");
+        const shows = async (count, footer) => {
+          await page.getByText(footer).waitFor();
+          const got = await rows.count();
+          assert(got === count, `${url} at ${width}px shows ${got} rows, not ${count}`);
+          const over = await sideways(page);
+          assert(over <= 0, `${url} scrolls sideways by ${over}px at ${width}px`);
+        };
+        await shows(15, /Showing 1–15 of 16 items/);
+        await page.getByRole("button", { name: "Next", exact: true }).click();
+        await shows(1, /Showing 16–16 of 16 items/);
+      }
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  await step("a skeleton is as tall as its list", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${base}/items`);
+    await page.waitForLoadState("networkidle");
+    let slow;
+    const gate = new Promise((resolve) => (slow = resolve));
+    const isPageData = (url) => url.searchParams.has("_rsc");
+    const handler = async (route) => {
+      await gate;
+      await route.continue().catch(() => {});
+    };
+    await page.route(isPageData, handler);
+    const loading = page.locator("main").getByRole("status").filter({ hasText: "Loading" });
+    await nav("Offloaded").click();
+    await loading.waitFor();
+    const bones = loading.locator("div.hidden > div.border-line-soft");
+    const count = await bones.count();
+    assert(count === 15, `the skeleton has ${count} table rows`);
+    const bone = (await bones.first().boundingBox()).height;
+    slow();
+    await page.unroute(isPageData, handler);
+    await loading.waitFor({ state: "detached" });
+    const real = (await page.locator("tbody tr").first().boundingBox()).height;
+    assert(Math.abs(bone - real) <= 1, `a skeleton row is ${bone}px, a real one ${real}px`);
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  await step("table photos are larger on large screens, on every list", async () => {
+    const files = { photo: picture, thumb: small };
+    const owned = await addItem("Large item");
+    const staged = await addStaged("Large staged");
+    const sold = await addItem("Large sold");
+    await sellItem(sold);
+    const { item: wish } = await api("/api/wishlist", { name: "Large wish" });
+    const fixtures = [
+      { url: "/items", name: "Large item", photoPath: (await upload(owned, files)).photoPath },
+      { url: "/purgatory", name: "Large staged", photoPath: (await upload(staged, files)).photoPath },
+      { url: "/offloaded", name: "Large sold", photoPath: (await upload(sold, files)).photoPath },
+      { url: "/wishlist", name: "Large wish", photoPath: (await uploadWish(wish.id, files)).photoPath },
+    ];
+    const storageState = await context.storageState();
+    for (const { url, name, photoPath } of fixtures) {
+      for (const width of [1440, 1280, 1024, 390]) {
+        const fresh = await browser.newContext({ viewport: { width, height: 900 }, storageState });
+        const p = await fresh.newPage();
+        p.setDefaultTimeout(10_000);
+        p.on("pageerror", (e) => pageErrors.push(e.message));
+        const downloads = [];
+        p.on("request", (r) => downloads.push(new URL(r.url()).pathname));
+        await searchFor(p, url, name);
+        const img = p.locator(`img[src="${thumbUrl(photoPath)}"]`).locator("visible=true");
+        await img.scrollIntoViewIfNeeded();
+        await until(async () => (await img.evaluate((el) => el.naturalWidth)) === 96, `${url} at ${width}px: no small photo`);
+        assert(!downloads.includes(`/api/photos/${photoPath}`), `${url} at ${width}px downloaded the original`);
+        const expected = width >= 1280 ? 42 : width >= 640 ? 28 : url === "/wishlist" ? 36 : null;
+        if (expected !== null) {
+          const box = await img.evaluate((el) => {
+            const { width: w, height: h } = el.parentElement.getBoundingClientRect();
+            return [w, h];
+          });
+          assert(box.every((side) => Math.abs(side - expected) < 0.5), `${url} at ${width}px: the box is ${box.join("×")}`);
+        }
+        const over = await sideways(p);
+        assert(over <= 0, `${url} scrolls sideways by ${over}px at ${width}px`);
+        await fresh.close();
+      }
+    }
+  });
+
+  await step("a wish and its photo", async () => {
+    const name = "Photo wish";
+    await page.goto(`${base}/wishlist`);
+    await openAddForm();
+    await addForm.locator('input[type="file"]').setInputFiles(picture);
+    await page.fill("#add-name", name);
+    await saveWish();
+    await addForm.waitFor({ state: "detached" });
+    await page.locator("#wishlist-q").fill(name);
+    const inRow = row(name).locator('img[src$="/thumb"]');
+    const isShown = async () => {
+      await inRow.waitFor();
+      await until(async () => (await inRow.evaluate((el) => el.naturalWidth)) === 96, "the row's photo did not load");
+    };
+    await isShown();
+    const saved = async () => (await listed("/api/wishlist")).find((wish) => wish.name === name).photoPath;
+
+    const sheet = page.getByRole("dialog");
+    const preview = sheet.locator('img[src^="/api/photos/"]');
+    await row(name).getByTitle("Click to edit item").click();
+    await preview.waitFor();
+    assert((await preview.getAttribute("src")) === `/api/photos/${await saved()}`, "the preview is not the full photo");
+    await sheet.getByRole("button", { name: "Remove", exact: true }).click();
+    await row(name).locator(".photo-empty").waitFor();
+    await preview.waitFor({ state: "detached" });
+    await sheet.locator('input[type="file"]').setInputFiles(picture);
+    await preview.waitFor();
+    await isShown();
+    const photoPath = await saved();
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+
+    await row(name).getByRole("button", { name: "Skip", exact: true }).click();
+    await until(async () => (await get(thumbUrl(photoPath))).status() === 404, "the skipped wish's photo is still served");
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await isShown();
+    await until(async () => (await saved()) === photoPath, "the undone wish lost its photo");
+    await isSmall(thumbUrl(photoPath));
+
+    await row(name).getByRole("button", { name: "Mark as bought" }).click();
+    await page.getByRole("button", { name: "Confirm purchase" }).click();
+    await row(name).waitFor({ state: "detached" });
+    const bought = async () => (await listed("/api/items")).find((item) => item.name === name);
+    await until(async () => Boolean(await bought()), "the bought wish is not an item");
+    assert((await bought()).photoPath === photoPath, "the new item has another photo");
+    await isSmall(thumbUrl(photoPath));
+  });
+
+  await step("an image the browser cannot read is saved without a small copy", async () => {
+    const id = await addItem("Unreadable photo");
+    const file = { name: "photo.heic", mimeType: "image/heic", buffer: Buffer.from("not an image") };
+    await searchFor(page, "/items", "Unreadable photo");
+    await openEditor("Unreadable photo");
+    const uploaded = page.waitForResponse((r) => r.request().method() === "POST" && /\/photo$/.test(r.url()));
+    await page.getByRole("dialog").locator('input[type="file"]').setInputFiles(file);
+    assert((await uploaded).status() === 200, "the upload failed");
+    await closeEditor();
+    const { photoPath } = await getItem(id);
+    assert(photoPath.endsWith(".heic") && !photoPath.includes("-t."), `the photo is named ${photoPath}`);
+    const stored = await (await get(`/api/photos/${photoPath}`)).body();
+    assert(stored.equals(file.buffer), "the stored photo differs from the file");
+  });
+
+  await step("a shared link opens the add form filled in", async () => {
+    const link = "https://shop.example.com/kettle";
+    await page.goto(`${base}/wishlist?title=Shared%20kettle&text=For%20tea&url=${encodeURIComponent(link)}`);
+    await addForm.waitFor();
+    await until(async () => (await page.inputValue("#add-name")) === "Shared kettle", "the name is not filled in");
+    assert((await page.inputValue("#add-notes")) === "For tea", "the notes are not filled in");
+    assert((await page.inputValue("#add-url")) === link, "the link is not filled in");
+    assert(page.url() === `${base}/wishlist`, `the address is ${page.url()}`);
+    const save = async (name) => {
+      await saveWish();
+      await addForm.waitFor({ state: "detached" });
+      await page.locator("#wishlist-q").fill(name);
+      await row(name).waitFor();
+      return (await listed("/api/wishlist")).find((wish) => wish.name === name);
+    };
+    const shared = await save("Shared kettle");
+    assert(shared.url === link && shared.notes === "For tea", `saved ${shared.url} and ${shared.notes}`);
+    assert(shared.price === null, `the price is ${shared.price}`);
+
+    await page.goto(`${base}/wishlist?add=1&name=Free%20kettle&price=0`);
+    await addForm.waitFor();
+    await until(async () => (await page.inputValue("#add-price")) === "0", "the price is not filled in");
+    const free = await save("Free kettle");
+    assert(free.price === 0, `the price is ${free.price}`);
+  });
+
+  await step("a failed photo upload keeps the wish", async () => {
+    const UPLOAD = /\/api\/wishlist\/\d+\/photo$/;
+    await page.route(UPLOAD, (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"Simulated failure."}' })
+    );
+    await page.goto(`${base}/wishlist`);
+    await openAddForm();
+    await addForm.locator('input[type="file"]').setInputFiles(picture);
+    await page.fill("#add-name", "Unlucky wish");
+    await saveWish();
+    await addForm.waitFor({ state: "detached" });
+    await page.getByText("“Unlucky wish” was added without its photo: Simulated failure.").waitFor();
+    await page.locator("#wishlist-q").fill("Unlucky wish");
+    await row("Unlucky wish").waitFor();
+    await page.getByRole("button", { name: "Dismiss error" }).click();
+    await page.unroute(UPLOAD);
+  });
+
+  await step("storage that is down answers 503", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "smpl-smoke-down-"));
+    let down;
+    try {
+      const live = new DatabaseSync(path.join(dataDir, "smpl.db"));
+      live.prepare("VACUUM INTO ?").run(path.join(dir, "smpl.db"));
+      live.close();
+      // An IP address keeps the bucket out of the host name, so nothing leaves the machine.
+      down = await startServer(dir, {
+        R2_ENDPOINT: `http://127.0.0.1:${await freePort()}`,
+        R2_ACCESS_KEY_ID: "smoke",
+        R2_SECRET_ACCESS_KEY: "smoke",
+        R2_BUCKET: "smoke",
+      });
+      await down.ready();
+      const { photoPath } = snapshots[0];
+      for (const url of [thumbUrl(photoPath), `/api/photos/${photoPath}`]) {
+        const answer = await page.request.get(`${down.base}${url}`);
+        assert(answer.status() === 503, `${url} returned ${answer.status()}`);
+        assert(answer.headers()["cache-control"] === "no-store", `${url} may be cached`);
+      }
+      await until(() => down.log().includes("[photos] Could not read a small copy"), "the failed read was not logged");
+    } finally {
+      await down?.stop();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   const snow = (p) =>
@@ -1367,14 +1693,10 @@ try {
 } catch (err) {
   failed = true;
   console.error(`  FAIL ${current}\n       ${err instanceof Error ? err.message : err}`);
-  console.error(`\nserver log (tail):\n${log.slice(-2000)}`);
+  console.error(`\nserver log (tail):\n${main.log().slice(-2000)}`);
 } finally {
   await browser?.close();
-  if (server.exitCode === null) {
-    const exited = new Promise((r) => server.once("exit", r));
-    server.kill("SIGTERM");
-    await exited;
-  }
+  await main.stop();
   fs.rmSync(dataDir, { recursive: true, force: true });
 }
 console.log(failed ? "\nSmoke test failed." : "\nSmoke test passed.");

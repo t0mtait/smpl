@@ -3,6 +3,7 @@ import { getAvoidedTotals, getWishlistItem, removeWishlistItem, parseWishlistPri
 import type { WishlistInput } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { sanitizeExternalUrl } from "@/lib/domain";
+import { trashPhoto } from "@/lib/storage";
 import { parseMoneyInput, parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -42,7 +43,7 @@ export async function PATCH(
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const body = await req.json().catch(() => ({}));
-  const patch: Partial<WishlistInput> = {};
+  const patch: Partial<WishlistInput> & { photoPath?: null } = {};
 
   if (body.name !== undefined) {
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -77,7 +78,13 @@ export async function PATCH(
     patch.cooldownDays = body.cooldownDays;
   }
 
+  // A photo can only be removed here; uploading has its own route.
+  if (body.photoPath === null) {
+    patch.photoPath = null;
+  }
+
   const updated = updateWishlistItem(user.id, numId, patch);
+  if (body.photoPath === null) await trashPhoto(existing.photoPath, user.id);
   return NextResponse.json({ item: updated });
 }
 
@@ -102,6 +109,7 @@ export async function DELETE(
   const removed = removeWishlistItem(user.id, numId, { avoided });
   if (!removed) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  await trashPhoto(removed.item.photoPath, user.id);
   if (avoided) trackEvent("wishlist_skip", { userId: user.id });
   return NextResponse.json({
     ok: true,

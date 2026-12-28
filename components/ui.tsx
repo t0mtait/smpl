@@ -1,7 +1,16 @@
 import { formatCategory, getCategoryStyle, getSubcategoryStyle } from "@/lib/format";
 import { listPhotoSrc } from "@/lib/photo-names";
 
-/** 28px thumbnail + name + location, used in table name cells. */
+/** The small photo in a table row: 28px, and 42px from a 1280px window up. */
+export function RowPhoto({ photoPath }: { photoPath?: string | null }) {
+  return (
+    <span className="h-7 w-7 shrink-0 overflow-hidden rounded-md border border-line-soft bg-wash xl:h-[42px] xl:w-[42px] [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-4 [&_svg]:w-4 xl:[&_svg]:h-6 xl:[&_svg]:w-6">
+      <ItemPhoto src={listPhotoSrc(photoPath)} alt="" size={42} />
+    </span>
+  );
+}
+
+/** Photo + name + location, used in table name cells. */
 export function ItemNameContent({
   item,
 }: {
@@ -9,9 +18,7 @@ export function ItemNameContent({
 }) {
   return (
     <span className="inline-flex max-w-full items-center gap-2 align-middle">
-      <span className="h-7 w-7 shrink-0 overflow-hidden rounded-md border border-line-soft bg-wash [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-4 [&_svg]:w-4">
-        <ItemPhoto src={listPhotoSrc(item.photoPath)} alt="" size={28} />
-      </span>
+      <RowPhoto photoPath={item.photoPath} />
       <span className="min-w-0">
         <span className="block truncate" title={item.name}>{item.name}</span>
         {item.location ? (
@@ -303,11 +310,11 @@ export function QualityIcon({ quality }: { quality?: string | null }) {
 }
 
 /* ------------------------------------------------------------------
-   Pagination component — 10 items per page with page numbers & arrows
+   Pagination component — 15 items per page with page numbers & arrows
    ------------------------------------------------------------------ */
 
-/** Rows on one page of every table: what fits on screen at once. */
-export const PAGE_SIZE = 10;
+/** Rows on one page of every list. */
+export const PAGE_SIZE = 15;
 
 export function Pagination({
   currentPage,
