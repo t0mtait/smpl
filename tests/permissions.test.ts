@@ -252,6 +252,23 @@ async function run(): Promise<void> {
     !db.listItems(bob.id).some((i) => i.id === aliceItem.id || i.id === alicePurgatory.id)
   );
 
+  // The command palette's list
+  check(
+    "SHOULD NOT list another account's items in search",
+    !db.listSearchItems(bob.id).some((i) => i.id === aliceItem.id)
+  );
+  const aliceSearch = db.listSearchItems(alice.id);
+  eq(
+    "search leaves out Purgatory and offloaded items",
+    aliceSearch.map((i) => i.id).join(","),
+    String(aliceItem.id)
+  );
+  eq(
+    "search returns only the fields the palette needs",
+    Object.keys(aliceSearch[0]).sort().join(","),
+    "brand,category,currentValue,id,location,name"
+  );
+
   // Item modifications
   const illegalUpdate = db.updateItem(bob.id, aliceItem.id, { name: "Bob Hacked Laptop", currentValue: 1 });
   check("User B SHOULD NOT be able to update User A's item", illegalUpdate === null);

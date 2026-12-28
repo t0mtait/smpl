@@ -10,7 +10,7 @@ import { CATEGORIES, formatCategory } from "@/lib/format";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { IconBox, IconExport, IconPlus } from "@/components/icons";
-import { ImportModal } from "@/components/ImportModal";
+import { ImportModal } from "@/components/dialogs";
 import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
 import { useItemActions, type BulkAction } from "@/components/useItemActions";
 import { useWrites } from "@/components/WritesProvider";
@@ -28,7 +28,7 @@ function InventoryInner({
   initialCategories,
 }: {
   initialItems: Item[];
-  initialCategories?: UserCategoryGroup[];
+  initialCategories: UserCategoryGroup[];
 }) {
   const tz = useTimezone();
   const writes = useWrites();
@@ -240,6 +240,7 @@ function InventoryInner({
         actions={actions}
         onClose={() => setEditingItem(null)}
         onReopen={setEditingItem}
+        initialCategories={initialCategories}
       />
 
       <ItemsDialogs
@@ -269,7 +270,7 @@ export default function ItemsClient({
   initialCategories,
 }: {
   initialItems: Item[];
-  initialCategories?: UserCategoryGroup[];
+  initialCategories: UserCategoryGroup[];
 }) {
   return (
     <Suspense fallback={null}>

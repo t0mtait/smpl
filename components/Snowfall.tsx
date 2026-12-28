@@ -1,89 +1,90 @@
-"use client";
+import type { CSSProperties } from "react";
 
-import { useEffect, useRef } from "react";
-
-interface Flake {
-  x: number;
-  y: number;
-  r: number;
-  speed: number;
-  phase: number;
-  alpha: number;
+interface SnowLayer {
+  /** Size of the repeating tile, in px. The layer falls by `height`. */
+  width: number;
+  height: number;
+  /** Seconds to fall one tile, and to sway one way. */
+  fall: number;
+  sway: number;
+  /** x, y, radius, opacity */
+  flakes: [number, number, number, number][];
 }
+
+const LAYERS: SnowLayer[] = [
+  {
+    width: 420,
+    height: 320,
+    fall: 27,
+    sway: 11,
+    flakes: [
+      [58, 42, 1, 0.2],
+      [232, 188, 1.3, 0.28],
+      [361, 97, 1.1, 0.24],
+    ],
+  },
+  {
+    width: 560,
+    height: 384,
+    fall: 20,
+    sway: 13,
+    flakes: [
+      [77, 301, 1.6, 0.3],
+      [190, 66, 1.9, 0.24],
+      [318, 226, 1.5, 0.36],
+      [431, 121, 2, 0.28],
+      [512, 344, 1.7, 0.32],
+    ],
+  },
+  {
+    width: 700,
+    height: 448,
+    fall: 17,
+    sway: 9,
+    flakes: [
+      [49, 130, 2.2, 0.3],
+      [151, 379, 2.6, 0.36],
+      [262, 38, 2.3, 0.42],
+      [367, 268, 2.8, 0.28],
+      [455, 412, 2.1, 0.44],
+      [571, 177, 2.5, 0.34],
+      [655, 316, 2.4, 0.4],
+    ],
+  },
+];
 
 /**
  * Faint drifting snow behind the app. It never takes a click, takes its colour
- * from the theme, and stays still for people who ask for reduced motion.
+ * from the theme, and is hidden from people who ask for reduced motion. The
+ * layers are moved by the browser's compositor, so no script runs for it.
  */
 export function Snowfall() {
-  const ref = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const root = document.documentElement;
-    let color = "";
-    const readColor = () => {
-      color = getComputedStyle(root).getPropertyValue("--c-muted").trim();
-    };
-    readColor();
-    const themeWatcher = new MutationObserver(readColor);
-    themeWatcher.observe(root, { attributes: true, attributeFilter: ["class"] });
-
-    let width = 0;
-    let height = 0;
-    let flakes: Flake[] = [];
-    const flake = (y: number): Flake => ({
-      x: Math.random() * width,
-      y,
-      r: 1 + Math.random() * 1.8,
-      speed: 10 + Math.random() * 22,
-      phase: Math.random() * Math.PI * 2,
-      alpha: 0.18 + Math.random() * 0.28,
-    });
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      const scale = window.devicePixelRatio || 1;
-      canvas.width = width * scale;
-      canvas.height = height * scale;
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      const count = Math.min(140, Math.round((width * height) / 11000));
-      flakes = Array.from({ length: count }, () => flake(Math.random() * height));
-    };
-    resize();
-    window.addEventListener("resize", resize);
-
-    let frame = 0;
-    let last = performance.now();
-    const draw = (now: number) => {
-      // Capped, so returning to a background tab does not jump.
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      ctx.clearRect(0, 0, width, height);
-      for (let i = 0; i < flakes.length; i++) {
-        const f = flakes[i];
-        f.y += f.speed * dt;
-        f.x += Math.sin(now / 1800 + f.phase) * 8 * dt;
-        if (f.y > height + f.r) flakes[i] = flake(-f.r);
-        ctx.fillStyle = `rgb(${color} / ${f.alpha})`;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      frame = requestAnimationFrame(draw);
-    };
-    frame = requestAnimationFrame(draw);
-
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", resize);
-      themeWatcher.disconnect();
-    };
-  }, []);
-
-  return <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 h-full w-full" />;
+  return (
+    <div aria-hidden="true" data-snow className="pointer-events-none fixed inset-0 -z-10 overflow-hidden text-muted motion-reduce:hidden">
+      {LAYERS.map((layer, i) => (
+        // Phones get two layers: fewer flakes and less memory.
+        <div
+          key={i}
+          className={i === 2 ? "snow-sway hidden sm:block" : "snow-sway"}
+          style={{ "--snow-sway": `${layer.sway}s` } as CSSProperties}
+        >
+          <div
+            className="snow-fall"
+            style={{ "--snow-fall": `${layer.fall}s`, "--snow-tile": `${layer.height}px` } as CSSProperties}
+          >
+            <svg width="100%" height="100%">
+              <defs>
+                <pattern id={`snow-${i}`} width={layer.width} height={layer.height} patternUnits="userSpaceOnUse">
+                  {layer.flakes.map(([x, y, r, opacity]) => (
+                    <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill="currentColor" fillOpacity={opacity} />
+                  ))}
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill={`url(#snow-${i})`} />
+            </svg>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }

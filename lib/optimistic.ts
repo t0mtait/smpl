@@ -41,6 +41,11 @@ export class WriteQueue {
     private delayMs = 250
   ) {}
 
+  /** Changes whenever something was written, so data read before that can be told apart. */
+  get dataVersion(): number {
+    return this.version;
+  }
+
   add<R>(keys: string[], send: () => Promise<R>): Promise<R> {
     const before = keys.map((key) => this.tails.get(key)).filter((p) => p !== undefined);
     this.pending++;

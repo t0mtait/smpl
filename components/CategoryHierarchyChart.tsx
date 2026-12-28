@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatCategory, formatMoney } from "@/lib/format";
 import type { CategoryHierarchy } from "@/lib/stats";
@@ -444,10 +445,10 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
       </div>
 
       {/* Responsive Sankey SVG */}
-      <div className="relative flex-1 min-h-0 w-full overflow-x-auto">
+      <div className="relative flex-1 min-h-0 w-full">
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full h-full min-w-[480px] select-none lg:absolute lg:inset-0"
+          className="w-full h-full select-none lg:absolute lg:inset-0"
           role="img"
           aria-label="Hierarchical category and subcategory distribution Sankey chart"
           onMouseLeave={() => {
@@ -666,8 +667,8 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
 }
 
 
-/** Mobile: proportional horizontal bars with tap-to-drill into subcategories. */
-function CategoryBarsMobile({ hierarchy, currency }: CategoryHierarchyChartProps) {
+/** Where space is short: proportional horizontal bars with tap-to-drill into subcategories. */
+function CategoryBars({ hierarchy, currency }: CategoryHierarchyChartProps) {
   const { totalCount, totalValue, categories } = hierarchy;
   const [mode, setMode] = useState<MetricMode>("count");
   const [selected, setSelected] = useState<string | null>(null);
@@ -681,9 +682,11 @@ function CategoryBarsMobile({ hierarchy, currency }: CategoryHierarchyChartProps
   const fmt = (n: { count: number; value: number }) =>
     byValue ? formatMoney(n.value, currency) : `${n.count} ${n.count === 1 ? "item" : "items"}`;
   const cat = selected ? categories.find((c) => c.category === selected) ?? null : null;
-  const rows = cat
-    ? cat.subcategories.map((s) => ({ key: s.subcategory || "none", label: s.subcategory || "No subcategory", n: s }))
-    : categories.map((c) => ({ key: c.category, label: formatCategory(c.category), n: c }));
+  const rows = (
+    cat
+      ? cat.subcategories.map((s) => ({ key: s.subcategory || "none", label: s.subcategory || "No subcategory", n: s }))
+      : categories.map((c) => ({ key: c.category, label: formatCategory(c.category), n: c }))
+  ).sort((a, b) => metric(b.n) - metric(a.n) || b.n.count - a.n.count);
   const parent = cat ? cat : { count: totalCount, value: totalValue };
   const denom = Math.max(1, metric(parent));
 
@@ -699,8 +702,15 @@ function CategoryBarsMobile({ hierarchy, currency }: CategoryHierarchyChartProps
           ) : (
             "Tap a category to drill in"
           )}
-          <div className="mt-0.5 text-ink font-medium truncate">
-            {cat ? formatCategory(cat.category) : "All items"} · {fmt(parent)}
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="text-ink font-medium truncate">
+              {cat ? formatCategory(cat.category) : "All items"} · {fmt(parent)}
+            </span>
+            {cat && (
+              <Link href={`/items?category=${encodeURIComponent(cat.category)}`} className="shrink-0 text-xs font-medium text-accent">
+                View items
+              </Link>
+            )}
           </div>
         </div>
         <div className="inline-flex rounded-lg border border-line p-0.5 text-xs shrink-0" role="group" aria-label="Metric">
@@ -736,13 +746,13 @@ function CategoryBarsMobile({ hierarchy, currency }: CategoryHierarchyChartProps
               {cat ? (
                 <button
                   type="button"
-                  className="block w-full text-left"
+                  className="block min-h-[44px] w-full text-left"
                   onClick={() => router.push(`/items?category=${encodeURIComponent(cat.category)}${r.key === "none" ? "" : `&subcategory=${encodeURIComponent(r.key)}`}`)}
                 >
                   {inner}
                 </button>
               ) : (
-                <button type="button" className="block w-full text-left" onClick={() => setSelected(r.key)}>
+                <button type="button" className="block min-h-[44px] w-full text-left" onClick={() => setSelected(r.key)}>
                   {inner}
                 </button>
               )}
@@ -755,14 +765,15 @@ function CategoryBarsMobile({ hierarchy, currency }: CategoryHierarchyChartProps
 }
 
 export function CategoryHierarchyChart(props: CategoryHierarchyChartProps) {
+  // The view depends on the space in the tile, not on the screen alone.
   return (
-    <>
-      <div className="sm:hidden">
-        <CategoryBarsMobile {...props} />
+    <div className="flex min-h-0 flex-1 flex-col [container-type:inline-size]">
+      <div className="min-h-0 overflow-y-auto sm:[@container(min-width:420px)]:hidden">
+        <CategoryBars {...props} />
       </div>
-      <div className="hidden sm:flex sm:flex-1 sm:flex-col sm:min-h-0">
+      <div className="hidden min-h-0 flex-1 flex-col sm:[@container(min-width:420px)]:flex">
         <CategorySankey {...props} />
       </div>
-    </>
+    </div>
   );
 }

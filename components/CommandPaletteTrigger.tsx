@@ -1,7 +1,13 @@
 "use client";
 
 import { IconSearch } from "@/components/icons";
-import { openCommandPalette } from "@/components/CommandPalette";
+
+/** Trigger helper component to open command palette from any button */
+export function openCommandPalette() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("open-command-palette"));
+  }
+}
 
 export function CommandPaletteIconButton() {
   return (

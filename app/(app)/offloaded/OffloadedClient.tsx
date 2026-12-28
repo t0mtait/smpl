@@ -11,7 +11,7 @@ import { BulkActionBar } from "@/components/BulkActionBar";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
-import { useUserCategories } from "@/components/useUserCategories";
+import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { IconBox, IconTag, IconTrash, IconUndo } from "@/components/icons";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { BulkCategoryModal } from "@/components/table/BulkCategoryModal";
@@ -22,12 +22,14 @@ import { OffloadedTable, type OffloadedSortKey } from "./OffloadedTable";
 
 export default function OffloadedClient({
   initialItems,
+  initialCategories,
   saleAmounts,
   disposalDates = {},
   currentQuarterLabel = "",
   initialQuarterFilter = "all",
 }: {
   initialItems: Item[];
+  initialCategories: UserCategoryGroup[];
   saleAmounts: Record<number, number>;
   disposalDates?: Record<number, string>;
   currentQuarterLabel?: string;
@@ -47,7 +49,7 @@ export default function OffloadedClient({
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [sort, setSort] = useState<{ key: OffloadedSortKey; direction: "asc" | "desc" }>({ key: "offloaded", direction: "desc" });
-  const { userCategories, subOptions } = useUserCategories();
+  const { userCategories, subOptions } = useUserCategories(initialCategories);
 
   useEffect(() => {
     setPage(1);
@@ -231,6 +233,7 @@ export default function OffloadedClient({
         actions={actions}
         onClose={() => setDrawerItem(null)}
         onReopen={setDrawerItem}
+        initialCategories={initialCategories}
       />
 
       <ConfirmDialog

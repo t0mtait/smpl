@@ -10,7 +10,7 @@ import { useSearchParams } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { daysSinceDateIn } from "@/lib/dates";
-import { useUserCategories } from "@/components/useUserCategories";
+import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { IconBox } from "@/components/icons";
 import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
@@ -26,7 +26,13 @@ type SortDirection = "asc" | "desc";
 
 const SORTABLE_KEYS: PurgatorySortKey[] = ["name", "brand", "category", "value", "acquired", "purgatoryDate"];
 
-export default function PurgatoryClient({ initialItems }: { initialItems: Item[] }) {
+export default function PurgatoryClient({
+  initialItems,
+  initialCategories,
+}: {
+  initialItems: Item[];
+  initialCategories: UserCategoryGroup[];
+}) {
   const tz = useTimezone();
   const currencySymbol = getCurrencySymbol();
   const searchParams = useSearchParams();
@@ -55,7 +61,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const { userCategories, subOptions } = useUserCategories();
+  const { userCategories, subOptions } = useUserCategories(initialCategories);
   const categoryChoices = useMemo(
     () => (userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES),
     [userCategories]
@@ -252,6 +258,8 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
         actions={actions}
         onClose={() => setEditingItem(null)}
         onReopen={setEditingItem}
+        initialCategories={initialCategories}
+        onOffload={setOffloadingItem}
       />
 
       <PurgatoryDialogs

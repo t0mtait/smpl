@@ -8,7 +8,7 @@ import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { useWrites } from "@/components/WritesProvider";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
-import { useUserCategories } from "@/components/useUserCategories";
+import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { IconHeart, IconPlus } from "@/components/icons";
 import WishlistAvoidedModal from "./WishlistAvoidedModal";
 import WishlistConvertModal from "./WishlistConvertModal";
@@ -32,11 +32,12 @@ export default function WishlistClient({
   currency,
   initialAvoided = NONE_AVOIDED,
   initialItems,
+  initialCategories,
 }: {
   currency?: string;
   initialAvoided?: { total: number; count: number };
   initialItems: WishlistItem[];
-  initialCategories?: unknown;
+  initialCategories: UserCategoryGroup[];
 }) {
   const tz = useTimezone();
   const currencySymbol = getCurrencySymbol(currency);
@@ -68,7 +69,7 @@ export default function WishlistClient({
   // Inline cell edit state
   const editing = useCellEditing((id, patch) => actions.save(id, patch));
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const { userCategories, subOptions } = useUserCategories();
+  const { userCategories, subOptions } = useUserCategories(initialCategories);
 
   // Multi-select bulk actions
   const [confirmBulkRemoval, setConfirmBulkRemoval] = useState<"skip" | "remove" | null>(null);

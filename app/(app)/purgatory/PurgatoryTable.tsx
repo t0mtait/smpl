@@ -27,16 +27,16 @@ const COLUMNS: { key: PurgatorySortKey; label: string; align?: "left" | "right" 
  * Column widths, and how wide the table must be before a column shows. The
  * table is `table-fixed`, so it never outgrows its container: Item takes the
  * space the other columns leave.
- * As space runs out, columns go in this order: Category, Brand, Value.
- * Actions always shows, because Offload is not in the editor.
+ * As space runs out, columns go in this order: Category, Brand, Actions.
+ * Everything hidden is still in the editor.
  */
 const COL: Record<Exclude<PurgatorySortKey, "name"> | "actions", string> = {
   brand: "hidden [@container(min-width:790px)]:table-cell w-[max(150px,15cqw)]",
   category: "hidden [@container(min-width:990px)]:table-cell w-[max(200px,20cqw)]",
-  value: "hidden [@container(min-width:640px)]:table-cell w-[96px]",
+  value: "w-[96px]",
   acquired: "w-[112px]",
   purgatoryDate: "w-[84px]",
-  actions: "w-[132px]",
+  actions: "hidden [@container(min-width:700px)]:table-cell w-[132px]",
 };
 
 const CHECKBOX = "h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer";
@@ -102,9 +102,12 @@ export function PurgatoryTable({
                 <input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => onToggleOne(item.id)} className={CHECKBOX} />
               </td>
               <th scope="row" className="px-3 py-1 align-middle text-left font-normal">
-                <span className="font-medium text-ink hover:text-accent transition-colors block max-w-full cursor-pointer">
-                  <ItemNameContent item={item} />
-                </span>
+                <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }}
+                  className="block max-w-full text-left group cursor-pointer" title="Click to edit item">
+                  <span className="block font-medium text-ink group-hover:text-accent group-hover:underline underline-offset-2 transition-colors">
+                    <ItemNameContent item={item} />
+                  </span>
+                </button>
               </th>
               <td className={`${COL.brand} px-3 py-1 align-middle text-[13px] text-ink-soft`}>
                 <InlineCell

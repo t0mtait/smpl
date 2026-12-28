@@ -8,7 +8,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { CurrencySync } from "@/components/CurrencySync";
 import { TimezoneProvider } from "@/components/TimezoneProvider";
 import { TimezoneSync } from "@/components/TimezoneSync";
-import { CommandPalette } from "@/components/CommandPalette";
+import { CommandPaletteHost } from "@/components/CommandPaletteHost";
 import { TopNavbar } from "@/components/TopNavbar";
 import {
   IconArchive,
@@ -40,6 +40,9 @@ const NAV = [
   { href: "/wishlist", label: "Wishlist", icon: <IconHeart width={17} height={17} /> },
 ];
 
+/** A new value each time the server renders the layout. */
+const renderStamp = () => Date.now();
+
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // Server-side gate: no account, no app. Every page in this group is
   // account-scoped, so this is the single choke point.
@@ -60,7 +63,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <CurrencySync currency={user.currency || "USD"} />
       <TimezoneSync saved={user.timezone} />
       <Snowfall />
-      <CommandPalette />
+      <CommandPaletteHost key={user.id} renderedAt={renderStamp()} />
       <GuestWishlistSync />
       <div className="flex min-h-screen flex-col lg:flex-row">
       {/* ---------------- Sidebar (desktop) ---------------- */}

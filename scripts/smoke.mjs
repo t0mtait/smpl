@@ -98,7 +98,8 @@ try {
   assert(res.status === 201, `fixture registration returned ${res.status}`);
 
   browser = await chromium.launch({ executablePath: process.env.SMOKE_CHROMIUM || undefined });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
@@ -502,6 +503,444 @@ try {
       }
     }
     await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  // ---- Lighter pages (docs/lighter-pages.md) ----
+
+  const api = async (url, data) => {
+    const r = await page.request.post(`${base}${url}`, { data });
+    assert(r.ok(), `${url} returned ${r.status()}`);
+    return r.json();
+  };
+  const addItem = async (name, extra = {}) =>
+    (await api("/api/items", { name, category: "furniture", ...extra })).item.id;
+  const addStaged = async (name) => {
+    const id = await addItem(name);
+    await api(`/api/items/${id}/purgatory`, {});
+    return id;
+  };
+  const drawerName = page.locator("#drawer-name");
+  const closeEditor = async () => {
+    await page.keyboard.press("Escape");
+    await drawerName.waitFor({ state: "detached" });
+  };
+  const openEditor = async (name) => {
+    await row(name).getByTitle("Click to edit item").click();
+    await drawerName.waitFor();
+  };
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const searchInput = (p) => p.getByLabel("Search possessions, jump to page, or run action");
+  const openPalette = async () => {
+    await page.keyboard.press("Control+k");
+    await palette.waitFor();
+  };
+  const closePalette = async () => {
+    await page.keyboard.press("Escape");
+    await palette.waitFor({ state: "detached" });
+  };
+  const found = (name) => palette.getByText(name, { exact: true });
+  const SEARCH = /\/api\/items\/search$/;
+  /** Hold the palette's list requests until the returned function is called. */
+  const holdSearch = async () => {
+    let open;
+    const gate = new Promise((resolve) => (open = resolve));
+    let held = 0;
+    const handler = async (route) => {
+      held++;
+      await gate;
+      await route.continue().catch(() => {});
+    };
+    await page.route(SEARCH, handler);
+    return {
+      held: () => held,
+      release: async () => {
+        open();
+        await page.unroute(SEARCH, handler);
+      },
+    };
+  };
+  /** A page where nothing is preloaded, because the browser is never idle. */
+  const pageWithoutIdle = async () => {
+    const other = await context.newPage();
+    other.setDefaultTimeout(10_000);
+    other.on("pageerror", (e) => pageErrors.push(e.message));
+    await other.addInitScript(() => {
+      window.requestIdleCallback = () => 0;
+    });
+    await other.goto(`${base}/items`);
+    await other.waitForLoadState("networkidle");
+    return other;
+  };
+
+  await step("no page asks for categories", async () => {
+    await addStaged("Category probe");
+    const asked = [];
+    const listen = (r) => {
+      if (r.method() === "GET" && new URL(r.url()).pathname === "/api/user/categories") asked.push(page.url());
+    };
+    page.on("request", listen);
+    for (const url of ["/items", "/purgatory", "/offloaded", "/wishlist", "/items/new"]) {
+      await page.goto(`${base}${url}`);
+      await page.waitForLoadState("networkidle");
+      if (url === "/wishlist" || url === "/items/new") continue;
+      await page.locator("tbody tr").first().locator("th").getByTitle("Click to edit item").click();
+      await drawerName.waitFor();
+      await closeEditor();
+    }
+    page.off("request", listen);
+    assert(asked.length === 0, `categories were requested from ${asked.join(", ")}`);
+  });
+
+  await step("a category renamed in Account shows on Inventory", async () => {
+    await page.goto(`${base}/items`);
+    await row("Instant two").waitFor();
+    await page.locator('aside a[href="/account"]').click();
+    await page.waitForURL(/\/account/);
+    const card = page.locator("div.rounded-lg.border", { has: page.getByText("Smoke-sixth", { exact: true }) }).last();
+    await card.getByRole("button", { name: "Rename", exact: true }).click();
+    await page.locator("input:focus").fill("smoke-renamed");
+    await page.keyboard.press("Enter");
+    await page.getByText("Smoke-renamed", { exact: true }).first().waitFor();
+    await nav("Inventory").click();
+    await page.waitForURL(/\/items$/);
+    await openEditor("Instant two");
+    await page.locator('#drawer-cat option[value="smoke-renamed"]').waitFor({ state: "attached" });
+    assert((await page.locator('#drawer-cat option[value="smoke-sixth"]').count()) === 0, "the old category is still offered");
+    await closeEditor();
+  });
+
+  await step("Ctrl+K works on the first press, before anything is preloaded", async () => {
+    const other = await pageWithoutIdle();
+    await other.keyboard.press("Control+k");
+    await other.getByRole("dialog", { name: "Command palette" }).waitFor();
+    await searchInput(other).and(other.locator(":focus")).waitFor();
+    await other.close();
+  });
+
+  await step("a dialog that cannot load says so", async () => {
+    const other = await pageWithoutIdle();
+    await other.route("**/_next/static/chunks/**", (route) => route.abort());
+    await other.keyboard.press("Control+k");
+    await other.getByText("Couldn't open that. Reload the page and try again.").waitFor();
+    assert((await other.getByRole("dialog").count()) === 0, "a dialog was left open");
+    await other.locator("tbody tr", { hasText: "Instant two" }).getByTitle("Click to edit item").click();
+    await other.locator("#drawer-name").waitFor();
+    await other.close();
+  });
+
+  await step("import and share still open", async () => {
+    await page.goto(`${base}/items/new`);
+    const open = () => page.getByRole("button", { name: "Import", exact: true }).click();
+    const text = page.locator("textarea.font-mono");
+    await open();
+    await page.getByRole("button", { name: "Paste CSV Text" }).click();
+    await text.fill("Name\nKept text");
+    await page.getByTitle("Close dialog").click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await open();
+    await text.waitFor();
+    assert((await text.inputValue()) === "Name\nKept text", "the pasted text was lost");
+    await page.goto(`${base}/account`);
+    await page.getByRole("button", { name: "Share win" }).click();
+    await page.getByRole("dialog", { name: "Share your declutter win" }).waitFor();
+  });
+
+  await step("the palette finds an item, and reopens without the network", async () => {
+    await addItem("Palette kettle");
+    await page.goto(`${base}/items`);
+    await page.waitForLoadState("networkidle");
+    const fullLists = [];
+    const listen = (r) => {
+      if (r.method() === "GET" && new URL(r.url()).pathname === "/api/items") fullLists.push(r.url());
+    };
+    page.on("request", listen);
+    await openPalette();
+    await searchInput(page).fill("Palette kettle");
+    await found("Palette kettle").waitFor();
+    await closePalette();
+    const search = await holdSearch();
+    await openPalette();
+    await searchInput(page).fill("Palette kettle");
+    await found("Palette kettle").waitFor();
+    assert(search.held() === 1, `the list was asked for ${search.held()} times on reopening`);
+    await search.release();
+    await closePalette();
+    page.off("request", listen);
+    assert(fullLists.length === 0, "the palette loaded the full item list");
+  });
+
+  await step("the palette never shows an old name or a deleted item", async () => {
+    for (const name of ["Palette toaster", "Palette blender", "Palette grinder"]) await addItem(name);
+    await page.goto(`${base}/items`);
+    await page.waitForLoadState("networkidle");
+    /** Searches the fixtures, waiting for `present` so the list is known to be loaded. */
+    const check = async (present, absent) => {
+      await openPalette();
+      await searchInput(page).fill("Palette");
+      await found(present).waitFor();
+      assert((await found(absent).count()) === 0, `the palette still shows ${absent}`);
+    };
+    await check("Palette toaster", "Palette oven");
+    await closePalette();
+
+    await openEditor("Palette toaster");
+    await page.fill("#drawer-name", "Palette oven");
+    const saved = page.waitForResponse((r) => r.request().method() === "PATCH" && ONE_ITEM.test(r.url()));
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await saved;
+    await check("Palette oven", "Palette toaster");
+    await closePalette();
+
+    await row("Palette blender").getByRole("button", { name: "Delete item", exact: true }).click();
+    const deleted = page.waitForResponse((r) => r.request().method() === "DELETE" && ONE_ITEM.test(r.url()));
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await deleted;
+    await check("Palette oven", "Palette blender");
+
+    // The item form saves outside the write queue. Get there without a page load.
+    await found("Palette grinder").click();
+    await page.waitForURL(/\/items\/\d+$/);
+    await page.locator('main a[href*="/edit"]').first().click();
+    await page.waitForURL(/\/edit/);
+    await page.fill("#name", "Palette mill");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await page.waitForURL(/\/items\/\d+$/);
+    await page.getByRole("heading", { name: "Palette mill" }).waitFor();
+    await check("Palette mill", "Palette grinder");
+    await closePalette();
+  });
+
+  const categorySection = page.locator("section", { has: page.getByRole("heading", { name: "Items by category" }) });
+  const flowChart = categorySection.locator('svg[aria-label^="Hierarchical"]');
+  const listHint = categorySection.getByText("Tap a category to drill in");
+
+  await step("the chart fits its tile at every width", async () => {
+    await page.goto(`${base}/`);
+    await categorySection.waitFor();
+    for (const width of [320, 390, 768, 1024, 1180, 1280, 1366, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      const list = width < 1280 && width !== 768;
+      await (list ? listHint : flowChart).waitFor();
+      assert((await (list ? flowChart : listHint).isVisible()) === false, `both views show at ${width}px`);
+      const problems = await categorySection.evaluate((section) => {
+        const bad = [];
+        const root = document.documentElement;
+        if (root.scrollWidth > root.clientWidth) bad.push("the page scrolls sideways");
+        for (const el of [section, ...section.querySelectorAll("*")]) {
+          if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) {
+            bad.push(`the tile scrolls sideways (${el.scrollWidth} in ${el.clientWidth})`);
+          }
+        }
+        return bad;
+      });
+      assert(problems.length === 0, `at ${width}px: ${problems.join("; ")}`);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  await step("each category opens from the list", async () => {
+    const rows = categorySection.locator("ul li button").locator("visible=true");
+    const back = categorySection.getByRole("button", { name: "All categories" });
+    const view = categorySection.getByRole("link", { name: "View items" });
+    const tallEnough = async (width) => {
+      for (const button of await rows.all()) {
+        const { height } = await button.boundingBox();
+        assert(height >= 44, `a row is ${height}px tall at ${width}px`);
+      }
+    };
+    for (const width of [390, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/`);
+      await listHint.waitFor();
+      const count = await rows.count();
+      assert(count > 1, "no categories to open");
+      await tallEnough(width);
+      for (let i = 0; i < count; i++) {
+        await rows.nth(i).click();
+        await back.waitFor();
+        await tallEnough(width);
+        assert((await view.getAttribute("href")).startsWith("/items?category="), "View items goes elsewhere");
+        if (i < count - 1) await back.click();
+      }
+      await view.click();
+      await page.waitForURL(/\/items\?category=/);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  const editorOffload = page.getByRole("dialog").getByRole("button", { name: "Offload", exact: true });
+  const offloadDialog = page.getByRole("dialog").filter({ hasText: "What happened to" });
+  const sell = async () => {
+    await editorOffload.click();
+    await offloadDialog.waitFor();
+    await drawerName.waitFor({ state: "detached" });
+    await page.fill("#offload-amount", "25");
+    await offloadDialog.getByRole("button", { name: "Confirm" }).click();
+  };
+  const earnings = async () => (await (await page.request.get(`${base}/api/stats`)).json()).lifetimeSalesEarnings;
+
+  await step("Offload from the editor", async () => {
+    for (const width of [1280, 390]) {
+      const name = `Offload at ${width}`;
+      await addStaged(name);
+      const before = await earnings();
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/purgatory`);
+      if (width < 640) await page.getByRole("button", { name: `Open ${name}` }).click();
+      else await openEditor(name);
+      const offloaded = page.waitForResponse((r) => r.request().method() === "POST" && /\/offload$/.test(r.url()));
+      await sell();
+      await page.getByText(name, { exact: true }).locator("visible=true").waitFor({ state: "detached" });
+      assert((await offloaded).ok(), "the offload was not saved");
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(`${base}/offloaded`);
+      await row(name).getByText("$25", { exact: true }).waitFor();
+      const gained = (await earnings()) - before;
+      assert(gained === 25, `lifetime sales went up by ${gained} at ${width}px`);
+    }
+  });
+
+  await step("a failed offload from the editor puts the row back", async () => {
+    await addStaged("Offload that fails");
+    await page.goto(`${base}/purgatory`);
+    const release = await holdSaves("POST", /\/api\/items\/\d+\/offload$/);
+    await openEditor("Offload that fails");
+    await sell();
+    await row("Offload that fails").waitFor({ state: "detached" });
+    await release("fail");
+    await row("Offload that fails").waitFor();
+    await failure.waitFor();
+  });
+
+  await step("Purgatory without its Actions column", async () => {
+    await page.setViewportSize({ width: 640, height: 900 });
+    await page.goto(`${base}/purgatory`);
+    await row("Offload that fails").waitFor();
+    assert((await page.locator("thead th", { hasText: "Actions" }).isVisible()) === false, "Actions still shows");
+    assert(await page.locator("thead th", { hasText: "Value" }).isVisible(), "Value is hidden");
+    await row("Offload that fails").getByTitle("Click to edit item").focus();
+    await page.keyboard.press("Enter");
+    await drawerName.waitFor();
+    await closeEditor();
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  const snow = (p) =>
+    p.locator("[data-snow]").evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
+
+  await step("the snow is nearly free, and still with reduced motion", async () => {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Performance.enable");
+    const metrics = async () =>
+      Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/account`);
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(2000);
+      assert((await snow(page)) > 0, `the snow is not moving at ${width}px`);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      // Other programs on the machine can only add to the figure, so one quiet sample is enough.
+      const samples = [];
+      while (samples.length < 5 && !samples.some((busy) => busy < 5)) {
+        const a = await metrics();
+        await page.waitForTimeout(2000);
+        const b = await metrics();
+        samples.push((100 * (b.TaskDuration - a.TaskDuration)) / (b.Timestamp - a.Timestamp));
+      }
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      assert(
+        samples.at(-1) < 5,
+        `the main thread is busy at ${width}px: ${samples.map((busy) => `${busy.toFixed(1)}%`).join(", ")}`
+      );
+    }
+    await cdp.detach();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const still = await browser.newContext({ reducedMotion: "reduce", storageState: await context.storageState() });
+    const other = await still.newPage();
+    await other.goto(`${base}/account`);
+    await other.locator("[data-snow]").waitFor({ state: "attached" });
+    assert((await other.locator("[data-snow]").isVisible()) === false, "the snow shows with reduced motion");
+    assert((await snow(other)) === 0, "the snow moves with reduced motion");
+    await still.close();
+  });
+
+  await step("the caret still follows typing, and rests without a field", async () => {
+    await page.goto(`${base}/items`);
+    await page.waitForLoadState("networkidle");
+    const field = page.locator("#q");
+    const caret = () =>
+      page.locator('div[class*="w-[1.5px]"]').evaluate((el) => ({
+        shown: el.style.opacity === "1",
+        x: new DOMMatrix(el.style.transform || "none").m41,
+      }));
+    const until = async (test, message) => {
+      for (let i = 0; i < 50; i++) {
+        if (test(await caret())) return;
+        await page.waitForTimeout(100);
+      }
+      throw new Error(message);
+    };
+    await field.focus();
+    await until((c) => c.shown, "no caret in the focused field");
+    const start = (await caret()).x;
+    await field.pressSequentially("lamp");
+    await until((c) => c.shown && c.x > start + 5, "the caret did not follow the typing");
+    await page.locator("main").click({ position: { x: 2, y: 2 } });
+    await until((c) => !c.shown, "the caret stayed after the field lost focus");
+    await field.focus();
+    await until((c) => c.shown, "the caret did not come back");
+    await field.blur();
+    await until((c) => !c.shown, "the caret stayed after blur");
+    await page.evaluate(() => {
+      window.__frames = 0;
+      const request = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (run) => {
+        window.__frames++;
+        return request(run);
+      };
+    });
+    await page.waitForTimeout(100);
+    const before = await page.evaluate(() => window.__frames);
+    await page.waitForTimeout(500);
+    const asked = (await page.evaluate(() => window.__frames)) - before;
+    assert(asked === 0, `${asked} frames were asked for with no field focused`);
+  });
+
+  await step("another account never sees the last one's items", async () => {
+    const other = { email: "smoke.two@example.com", password: "smoke-test-password-2" };
+    const registered = await fetch(`${base}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...other, name: "Second" }),
+    });
+    assert(registered.status === 201, `second registration returned ${registered.status}`);
+    await page.goto(`${base}/account`);
+    await page.waitForLoadState("networkidle");
+    await openPalette();
+    await searchInput(page).fill("Palette kettle");
+    await found("Palette kettle").waitFor();
+    await closePalette();
+    // No page load from here on, so anything kept in memory would still be there.
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL(/\/auth\/login/);
+    await page.fill("#email", other.email);
+    await page.fill("#password", other.password);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL(`${base}/`);
+    await page.getByRole("heading", { name: "Items by category" }).waitFor();
+    const search = await holdSearch();
+    await openPalette();
+    await searchInput(page).fill("Palette kettle");
+    await page.waitForTimeout(300);
+    assert(search.held() > 0, "the list was not asked for");
+    assert((await found("Palette kettle").count()) === 0, "another account's item shows");
+    await search.release();
+    await page.waitForLoadState("networkidle");
+    assert((await found("Palette kettle").count()) === 0, "another account's item shows after loading");
+    await closePalette();
+    const anonymous = await fetch(`${base}/api/items/search`);
+    assert(anonymous.status === 401, `signed out, search returned ${anonymous.status}`);
   });
 
   await step("no Content Security Policy violations", async () => {

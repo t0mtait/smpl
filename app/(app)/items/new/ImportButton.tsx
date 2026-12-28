@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImportModal } from "@/components/ImportModal";
+import { ImportModal } from "@/components/dialogs";
 import { IconExport } from "@/components/icons";
 
 /** Adding many things at once, offered where one thing is added. */

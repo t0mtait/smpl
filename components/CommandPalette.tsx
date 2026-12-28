@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   IconArchive,
@@ -18,6 +18,7 @@ import {
 import { formatCategory, formatMoney } from "@/lib/format";
 import { useWrites } from "@/components/WritesProvider";
 import { useTypewriter } from "@/components/useTypewriter";
+import type { SearchItem } from "@/lib/db";
 
 interface PaletteItem {
   id: string;
@@ -31,22 +32,19 @@ interface PaletteItem {
   onSelect?: () => void;
 }
 
-interface InventorySearchItem {
-  id: number;
-  name: string;
-  brand: string;
-  category: string;
-  currentValue: number | null;
-  location: string;
-}
-
-export function CommandPalette() {
+export function CommandPalette({
+  open,
+  onClose,
+  inventoryItems,
+}: {
+  open: boolean;
+  onClose: () => void;
+  inventoryItems: SearchItem[];
+}) {
   const router = useRouter();
   const writes = useWrites();
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [inventoryItems, setInventoryItems] = useState<InventorySearchItem[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const placeholder = useTypewriter(
@@ -54,60 +52,12 @@ export function CommandPalette() {
     open
   );
 
-  // Global keydown listener for Cmd+K / Ctrl+K
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Toggle on Cmd+K or Ctrl+K
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setOpen((prev) => !prev);
-        return;
-      }
-
-      // Close on Escape
-      if (e.key === "Escape" && open) {
-        e.preventDefault();
-        setOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open]);
-
-  // Listen to custom trigger event so buttons anywhere in the app can open it
-  useEffect(() => {
-    const handleTrigger = () => setOpen(true);
-    window.addEventListener("open-command-palette", handleTrigger);
-    return () => window.removeEventListener("open-command-palette", handleTrigger);
-  }, []);
-
-  // Fetch user inventory once when opened
-  useEffect(() => {
+  // Start afresh each time it opens. Before paint, so nothing typed is wiped.
+  useLayoutEffect(() => {
     if (open) {
       setQuery("");
       setSelectedIndex(0);
       setTimeout(() => inputRef.current?.focus(), 20);
-
-      fetch("/api/items")
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data?.items) {
-            setInventoryItems(
-              data.items
-                .filter((i: { status: string }) => i.status === "owned")
-                .map((i: { id: number; name: string; brand: string; category: string; currentValue: number | null; location: string }) => ({
-                  id: i.id,
-                  name: i.name,
-                  brand: i.brand,
-                  category: i.category,
-                  currentValue: i.currentValue,
-                  location: i.location,
-                }))
-            );
-          }
-        })
-        .catch(() => {});
     }
   }, [open]);
 
@@ -141,7 +91,7 @@ export function CommandPalette() {
         icon: <IconSparkles width={16} height={16} className="text-warn" />,
         onSelect: () => {
           toggleTheme();
-          setOpen(false);
+          onClose();
         },
       },
       {
@@ -193,7 +143,7 @@ export function CommandPalette() {
         href: "/account",
       },
     ],
-    []
+    [onClose]
   );
 
   // Filter items based on query
@@ -237,7 +187,7 @@ export function CommandPalette() {
 
   const choose = (item: PaletteItem) => {
     if (!item.href) return item.onSelect?.();
-    setOpen(false);
+    onClose();
     writes.beforeNavigate();
     router.push(item.href);
   };
@@ -279,7 +229,7 @@ export function CommandPalette() {
       aria-modal="true"
       aria-label="Command palette"
       className="fixed inset-0 z-50 flex items-start justify-center p-3 pt-16 sm:pt-24 bg-black/50 backdrop-blur-sm animate-fade"
-      onClick={() => setOpen(false)}
+      onClick={() => onClose()}
     >
       <div
         className="card w-full max-w-xl overflow-hidden border border-line bg-card shadow-2xl transition-all"
@@ -376,11 +326,4 @@ export function CommandPalette() {
       </div>
     </div>
   );
-}
-
-/** Trigger helper component to open command palette from any button */
-export function openCommandPalette() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("open-command-palette"));
-  }
 }

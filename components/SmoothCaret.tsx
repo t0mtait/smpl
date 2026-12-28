@@ -91,10 +91,11 @@ export function SmoothCaret() {
       caret.style.opacity = "0";
     };
 
-    // Polled once a frame: that also follows scrolling, animations, controlled
-    // value changes and fields removed while focused, with no listeners.
+    // Polled once a frame while a field has focus: that also follows scrolling,
+    // animations, controlled value changes and fields removed while focused.
+    // It stops otherwise, so an idle page asks for no frames.
     const tick = () => {
-      frame = requestAnimationFrame(tick);
+      frame = 0;
       const next = asField(document.activeElement);
       if (next !== field) {
         release();
@@ -102,6 +103,7 @@ export function SmoothCaret() {
         if (field) field.style.caretColor = "transparent";
       }
       if (!field) return;
+      frame = requestAnimationFrame(tick);
 
       const { selectionStart, selectionEnd, selectionDirection } = field;
       const rect = field.getBoundingClientRect();
@@ -129,9 +131,14 @@ export function SmoothCaret() {
       clearTimeout(idle);
       idle = setTimeout(() => caret.classList.add("smooth-caret-blink"), 500);
     };
-    frame = requestAnimationFrame(tick);
+    const wake = () => {
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+    document.addEventListener("focusin", wake);
+    wake();
 
     return () => {
+      document.removeEventListener("focusin", wake);
       cancelAnimationFrame(frame);
       clearTimeout(idle);
       release();
