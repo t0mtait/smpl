@@ -32,7 +32,7 @@ export function OffloadedFilterBar({
   names: string[];
 }) {
   return (
-    <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
+    <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
         <SearchField id="offload-q" inputRef={searchInputRef} value={query} onChange={onQueryChange} names={names} />
 

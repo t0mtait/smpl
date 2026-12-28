@@ -5,6 +5,7 @@ import { formatMoney, formatQuarter, getItemStatusInfo, getYearStyle } from "@/l
 import { CategoryTag, ItemNameContent, StatusTag } from "@/components/ui";
 import { IconTrash, IconUndo } from "@/components/icons";
 import { InlineCell, InlineEditor } from "@/components/table/InlineCells";
+import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { SortableTh } from "@/components/table/SortableTh";
 import type { SharedTableProps } from "@/components/table/useCellEditing";
 
@@ -62,7 +63,6 @@ export function OffloadedTable({
   onToggleAll,
   editing,
   saleAmounts,
-  busyId,
   optionsForCategory,
   optionsForSubcategory,
   onOpen,
@@ -70,7 +70,6 @@ export function OffloadedTable({
   onDelete,
 }: SharedTableProps<Item, OffloadedSortKey> & {
   saleAmounts: Record<number, number>;
-  busyId: number | null;
   optionsForCategory: (item: Item) => Options;
   optionsForSubcategory: (item: Item) => Options;
   onOpen: (item: Item) => void;
@@ -128,8 +127,8 @@ export function OffloadedTable({
                 </td>
                 <td className={`${CELL_R} ${COL.actions}`}>
                   <div className="inline-flex items-center justify-end gap-1">
-                    <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft disabled:opacity-50" onClick={(e) => { e.stopPropagation(); onRestore(item); }} disabled={busyId === item.id} title="Restore back to inventory"><IconUndo width={16} height={16} /><span className="sr-only">Restore back to inventory</span></button>
-                    <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft disabled:opacity-50" onClick={(e) => { e.stopPropagation(); onDelete(item); }} disabled={busyId === item.id} title="Delete item"><IconTrash width={16} height={16} /><span className="sr-only">Delete item</span></button>
+                    <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft" onClick={(e) => { e.stopPropagation(); if (!isRepeatClick(e)) onRestore(item); }} title="Restore back to inventory"><IconUndo width={16} height={16} /><span className="sr-only">Restore back to inventory</span></button>
+                    <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" onClick={(e) => { e.stopPropagation(); onDelete(item); }} title="Delete item"><IconTrash width={16} height={16} /><span className="sr-only">Delete item</span></button>
                   </div>
                 </td>
               </tr>

@@ -2,38 +2,47 @@
 
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useWrites } from "@/components/WritesProvider";
 
 export type NavSection = "dashboard" | "items" | "purgatory" | "offloaded" | "wishlist" | null;
 
 interface NavigationContextType {
   activeSectionOverride: NavSection;
   setActiveSectionOverride: (section: NavSection) => void;
+  /** The nav link just tapped, until its page shows. */
+  pendingHref: string | null;
+  setPendingHref: (href: string | null) => void;
 }
 
 const NavigationContext = createContext<NavigationContextType>({
   activeSectionOverride: null,
   setActiveSectionOverride: () => {},
+  pendingHref: null,
+  setPendingHref: () => {},
 });
 
 export function NavigationProvider({ children }: { children: React.ReactNode }) {
   const [activeSectionOverride, setActiveSectionOverride] = useState<NavSection>(null);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const pathname = usePathname();
 
   useEffect(() => {
+    setPendingHref(null);
     if (!pathname.startsWith("/items/")) {
       setActiveSectionOverride(null);
     }
   }, [pathname]);
 
   return (
-    <NavigationContext.Provider value={{ activeSectionOverride, setActiveSectionOverride }}>
+    <NavigationContext.Provider value={{ activeSectionOverride, setActiveSectionOverride, pendingHref, setPendingHref }}>
       {children}
     </NavigationContext.Provider>
   );
 }
 
 export function useActiveNav() {
-  const { activeSectionOverride } = useContext(NavigationContext);
+  const { activeSectionOverride, pendingHref, setPendingHref } = useContext(NavigationContext);
+  const writes = useWrites();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -42,7 +51,14 @@ export function useActiveNav() {
     returnTo = searchParams?.get("returnTo") ?? null;
   } catch {}
 
+  /** For a nav link's `onNavigate`. */
+  const onNavigate = (href: string) => {
+    writes.beforeNavigate();
+    if (href !== pathname) setPendingHref(href);
+  };
+
   const isNavActive = (href: string) => {
+    if (pendingHref) return href === pendingHref;
     if (activeSectionOverride) {
       if (href === "/purgatory") return activeSectionOverride === "purgatory";
       if (href === "/offloaded") return activeSectionOverride === "offloaded";
@@ -62,7 +78,7 @@ export function useActiveNav() {
     return pathname.startsWith(href);
   };
 
-  return { isNavActive };
+  return { isNavActive, onNavigate };
 }
 
 export function ActiveSectionSync({ section }: { section: NavSection }) {

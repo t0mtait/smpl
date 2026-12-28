@@ -50,7 +50,6 @@ export function PurgatoryTable({
   onToggleOne,
   onToggleAll,
   editing,
-  busyId,
   categoryChoices,
   subOptions,
   onOpen,
@@ -58,7 +57,6 @@ export function PurgatoryTable({
   onOffload,
   onDelete,
 }: SharedTableProps<Item, PurgatorySortKey> & {
-  busyId: number | null;
   categoryChoices: string[];
   subOptions: (category: string, current?: string) => string[];
   onOpen: (item: Item) => void;
@@ -191,7 +189,6 @@ export function PurgatoryTable({
               </td>
               <td className={`${COL.actions} px-3 py-1 align-middle text-right`}>
                 <PurgatoryRowActions
-                  busy={busyId === item.id}
                   onRestore={() => onRestore(item)}
                   onOffload={() => onOffload(item)}
                   onDelete={() => onDelete(item)}

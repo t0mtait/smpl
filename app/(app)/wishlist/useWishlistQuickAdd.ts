@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { WishlistItem } from "@/lib/db";
 import { sanitizeExternalUrl } from "@/lib/domain";
 import { shouldAutoSelectInput } from "@/lib/device";
 import type { WishlistQuickAddDetails } from "./WishlistQuickAdd";
@@ -16,7 +17,7 @@ const EMPTY_DETAILS: WishlistQuickAddDetails = {
 };
 
 /** Quick add: the one-line bar plus the collapsible "More details" panel. */
-export function useWishlistQuickAdd(onAdded: () => void) {
+export function useWishlistQuickAdd(onAdded: (item: WishlistItem) => void) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [addName, setAddName] = useState("");
   const [addPrice, setAddPrice] = useState("");
@@ -89,6 +90,7 @@ export function useWishlistQuickAdd(onAdded: () => void) {
         return;
       }
 
+      const data = await res.json();
       setAddName("");
       setAddPrice("");
       if (showAddForm) {
@@ -96,7 +98,7 @@ export function useWishlistQuickAdd(onAdded: () => void) {
         setShowAddForm(false);
       }
       setAddBusy(false);
-      onAdded();
+      onAdded(data.item as WishlistItem);
     } catch {
       setAddError("Network error. Try again.");
       setAddBusy(false);

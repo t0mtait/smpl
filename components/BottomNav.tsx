@@ -19,7 +19,7 @@ const NAV_ITEMS = [
 ];
 
 export function BottomNav() {
-  const { isNavActive } = useActiveNav();
+  const { isNavActive, onNavigate } = useActiveNav();
 
   return (
     <nav
@@ -33,6 +33,7 @@ export function BottomNav() {
           <Link
             key={item.href}
             href={item.href}
+            onNavigate={() => onNavigate(item.href)}
             aria-current={isActive ? "page" : undefined}
             className={`relative flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[10px] sm:text-[11px] transition-all ${
               isActive

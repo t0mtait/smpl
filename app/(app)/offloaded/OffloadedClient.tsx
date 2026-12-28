@@ -1,9 +1,9 @@
 "use client";
 
-import { useDeleteUndo } from "@/components/useDeleteUndo";
+import { useItemActions, type BulkAction } from "@/components/useItemActions";
+import { isOffloadedItem } from "@/lib/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
-import { useRouter } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { quarterToOrder } from "@/lib/dates";
 import { CATEGORIES, formatCategory } from "@/lib/format";
@@ -33,36 +33,27 @@ export default function OffloadedClient({
   currentQuarterLabel?: string;
   initialQuarterFilter?: "all" | "this_quarter";
 }) {
-  const router = useRouter();
-  const offerDeleteUndo = useDeleteUndo();
-  const [items, setItems] = useState<Item[]>(initialItems);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const actions = useItemActions(initialItems, isOffloadedItem, setSaveError);
+  const { items } = actions;
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [quarterFilter, setQuarterFilter] = useState<"all" | "this_quarter">(initialQuarterFilter);
   const [page, setPage] = useState(1);
-  const [busyId, setBusyId] = useState<number | null>(null);
   const [deletingItem, setDeletingItem] = useState<Item | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
   const [drawerItem, setDrawerItem] = useState<Item | null>(null);
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [bulkError, setBulkError] = useState<string | null>(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [sort, setSort] = useState<{ key: OffloadedSortKey; direction: "asc" | "desc" }>({ key: "offloaded", direction: "desc" });
   const { userCategories, subOptions } = useUserCategories();
 
   useEffect(() => {
-    setItems(initialItems);
-  }, [initialItems]);
-
-  useEffect(() => {
     setPage(1);
   }, [query, statusFilter, categoryFilter, quarterFilter]);
 
-  const editing = useCellEditing((id, patch) => saveInline(id, patch));
+  const editing = useCellEditing((id, patch) => void actions.save(id, patch));
   useTableShortcuts(searchInputRef, editing.cancel);
 
   const toggleSort = (key: OffloadedSortKey) => {
@@ -71,25 +62,6 @@ export default function OffloadedClient({
         ? { key, direction: curr.direction === "asc" ? "desc" : "asc" }
         : { key, direction: key === "return" || key === "acquired" || key === "offloaded" ? "desc" : "asc" }
     );
-  };
-
-  const saveInline = async (id: number, patch: Record<string, unknown>) => {
-    setSaveError(null);
-    try {
-      const res = await fetch(`/api/items/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...data.item } : it)));
-      } else {
-        setSaveError("Failed to save changes.");
-      }
-    } catch {
-      setSaveError("Network error while saving.");
-    }
   };
 
   const categories = useMemo(() => [...new Set(items.map((i) => i.category))].sort(), [items]);
@@ -147,7 +119,7 @@ export default function OffloadedClient({
   const safePage = Math.min(page, totalPages);
   const paginated = useMemo(() => sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE), [sorted, safePage]);
   const pageIds = useMemo(() => paginated.map((i) => i.id), [paginated]);
-  const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear, removeId } = useBulkSelection(pageIds);
+  const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear, setSelectedIds } = useBulkSelection(pageIds, items);
 
   const categoryChoices = useMemo(() => (userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES), [userCategories]);
   const categoryOptions = useMemo(() => categoryChoices.map((c) => ({ value: c, label: formatCategory(c) })), [categoryChoices]);
@@ -160,72 +132,19 @@ export default function OffloadedClient({
     ...subOptions(item.category, item.subcategory).map((s) => ({ value: s, label: s })),
   ];
 
-  const restore = async (item: Item) => {
-    setBusyId(item.id);
-    try {
-      const res = await fetch(`/api/items/${item.id}`, { method: "PUT" });
-      if (res.ok) {
-        setItems((prev) => prev.filter((i) => i.id !== item.id));
-        removeId(item.id);
-        router.refresh();
-      }
-    } finally {
-      setBusyId(null);
-    }
+  const deleteItem = (item: Item) => {
+    setDeletingItem(null);
+    actions.remove(item);
   };
 
-  const deleteItemPermanently = async (item: Item) => {
-    if (deleteBusy) return;
-    setDeleteBusy(true);
-    try {
-      const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
-      if (res.ok || res.status === 404) {
-        if (res.ok) offerDeleteUndo([item.id], item.name);
-        setItems((prev) => prev.filter((i) => i.id !== item.id));
-        removeId(item.id);
-        setDrawerItem(null);
-        setDeletingItem(null);
-        router.refresh();
-      } else {
-        setSaveError("Failed to delete item.");
-      }
-    } catch {
-      setSaveError("Failed to delete item.");
-    } finally {
-      setDeleteBusy(false);
-    }
-  };
-
-  const executeBulkAction = async (action: "restore" | "delete" | "category", extra: Record<string, unknown> = {}) => {
-    if (selectedIds.size === 0) return;
-    setBulkBusy(true);
-    setBulkError(null);
-    try {
-      const ids = Array.from(selectedIds);
-      const res = await fetch("/api/items/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, itemIds: ids, ...extra }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Bulk action failed");
-      }
-      if (action === "restore" || action === "delete") {
-        setItems((prev) => prev.filter((i) => !selectedIds.has(i.id)));
-      } else if (action === "category" && typeof extra.category === "string") {
-        setItems((prev) => prev.map((i) => (selectedIds.has(i.id) ? { ...i, category: extra.category as string, subcategory: "" } : i)));
-      }
-      if (action === "delete") offerDeleteUndo(ids);
-      clear();
-      setConfirmBulkDelete(false);
-      setShowBulkCategoryModal(false);
-      if (action === "restore") router.refresh();
-    } catch (err: unknown) {
-      setBulkError(err instanceof Error ? err.message : "Bulk action failed");
-    } finally {
-      setBulkBusy(false);
-    }
+  const executeBulkAction = async (action: BulkAction, category?: string) => {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    clear();
+    setConfirmBulkDelete(false);
+    setShowBulkCategoryModal(false);
+    // Select them again after a failure, so trying again is one tap.
+    if (!(await actions.bulk(action, ids, category))) setSelectedIds(new Set(ids));
   };
 
   return (
@@ -285,11 +204,10 @@ export default function OffloadedClient({
             onToggleAll={toggleAllPage}
             editing={editing}
             saleAmounts={saleAmounts}
-            busyId={busyId}
             optionsForCategory={optionsForCategory}
             optionsForSubcategory={optionsForSubcategory}
             onOpen={setDrawerItem}
-            onRestore={restore}
+            onRestore={actions.restore}
             onDelete={setDeletingItem}
           />
 
@@ -297,10 +215,9 @@ export default function OffloadedClient({
             items={paginated}
             selectedIds={selectedIds}
             saleAmounts={saleAmounts}
-            busyId={busyId}
             onToggle={toggleOne}
             onOpen={setDrawerItem}
-            onRestore={restore}
+            onRestore={actions.restore}
             onDelete={setDeletingItem}
           />
 
@@ -311,18 +228,9 @@ export default function OffloadedClient({
       {/* The same slide-over editor Inventory uses */}
       <ItemEditorDrawer
         item={drawerItem}
+        actions={actions}
         onClose={() => setDrawerItem(null)}
-        onSaved={(saved) => {
-          setItems((prev) => prev.map((it) => (it.id === saved.id ? { ...it, ...saved } : it)));
-          setDrawerItem((cur) => (cur && cur.id === saved.id ? { ...cur, ...saved } : cur));
-        }}
-        onRemoved={(id) => {
-          setItems((prev) => prev.filter((it) => it.id !== id));
-          removeId(id);
-          setDrawerItem(null);
-          router.refresh();
-        }}
-        onDuplicated={(dup) => setItems((prev) => [dup, ...prev])}
+        onReopen={setDrawerItem}
       />
 
       <ConfirmDialog
@@ -330,18 +238,15 @@ export default function OffloadedClient({
         title="Delete item?"
         message={deletingItem ? (<>Are you sure you want to delete <strong className="text-ink">{deletingItem.name}</strong>? It will be removed as if it was made by mistake, and won&apos;t count in your offloaded or sales history. You can restore it from Account for 30 days.</>) : ""}
         confirmLabel="Delete"
-        busy={deleteBusy}
-        onConfirm={() => { if (deletingItem) deleteItemPermanently(deletingItem); }}
+        onConfirm={() => { if (deletingItem) deleteItem(deletingItem); }}
         onCancel={() => setDeletingItem(null)}
       />
 
-      {bulkError && <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">{bulkError}</div>}
-
       {/* Floating bulk action bar */}
       <BulkActionBar selectedCount={selectedIds.size} onClear={clear}>
-        <button type="button" onClick={() => executeBulkAction("restore")} disabled={bulkBusy} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Restore selected items to inventory"><IconUndo width={14} height={14} className="shrink-0" /><span>Restore</span></button>
-        <button type="button" onClick={() => setShowBulkCategoryModal(true)} disabled={bulkBusy} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Change category for selected items"><IconTag width={14} height={14} className="shrink-0" /><span>Category</span></button>
-        <button type="button" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy} className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Delete selected items"><IconTrash width={14} height={14} className="shrink-0" /><span>Delete</span></button>
+        <button type="button" onClick={() => executeBulkAction("restore")} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Restore selected items to inventory"><IconUndo width={14} height={14} className="shrink-0" /><span>Restore</span></button>
+        <button type="button" onClick={() => setShowBulkCategoryModal(true)} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Change category for selected items"><IconTag width={14} height={14} className="shrink-0" /><span>Category</span></button>
+        <button type="button" onClick={() => setConfirmBulkDelete(true)} className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Delete selected items"><IconTrash width={14} height={14} className="shrink-0" /><span>Delete</span></button>
       </BulkActionBar>
 
       <ConfirmDialog
@@ -349,7 +254,6 @@ export default function OffloadedClient({
         title={`Delete ${selectedIds.size} item${selectedIds.size === 1 ? "" : "s"}?`}
         message={<>Are you sure you want to delete <strong>{selectedIds.size}</strong> selected item{selectedIds.size === 1 ? "" : "s"}? You can restore them from Account for 30 days.</>}
         confirmLabel="Delete selected"
-        busy={bulkBusy}
         onConfirm={() => executeBulkAction("delete")}
         onCancel={() => setConfirmBulkDelete(false)}
       />
@@ -358,8 +262,7 @@ export default function OffloadedClient({
         open={showBulkCategoryModal}
         count={selectedIds.size}
         categories={categoryChoices}
-        busy={bulkBusy}
-        onApply={(category) => executeBulkAction("category", { category })}
+        onApply={(category) => executeBulkAction("category", category)}
         onCancel={() => setShowBulkCategoryModal(false)}
       />
     </div>

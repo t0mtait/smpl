@@ -61,7 +61,7 @@ export function ItemsTable({
   categoryOptions: EditorOptions;
   subOptions: (category: string, current?: string) => string[];
   onOpen: (item: Item) => void;
-  onMoveToPurgatory: (id: number) => void;
+  onMoveToPurgatory: (item: Item) => void;
   onDelete: (item: Item) => void;
 }) {
   const { isEditing, start: startEdit, cancel: cancelEdit, save: saveInline } = editing;
@@ -211,7 +211,7 @@ export function ItemsTable({
                 {/* Actions */}
                 <td className={`${COL.actions} px-3 py-1 align-middle text-right`}>
                   <ItemQuickActions
-                    onMoveToPurgatory={() => onMoveToPurgatory(item.id)}
+                    onMoveToPurgatory={() => onMoveToPurgatory(item)}
                     onDelete={() => onDelete(item)}
                   />
                 </td>

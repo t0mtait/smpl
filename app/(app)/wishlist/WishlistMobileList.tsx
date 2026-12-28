@@ -6,6 +6,7 @@ import { sanitizeExternalUrl, wishlistDaysWaiting } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
 import { CategoryTag } from "@/components/ui";
 import { DEFAULT_COOLDOWN_DAYS } from "./wishlist-list";
+import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { IconCheck, IconExternalLink, IconPencil } from "@/components/icons";
 
 /**
@@ -117,7 +118,7 @@ export default function WishlistMobileList({
             <div className="flex shrink-0 flex-col gap-1">
               <button
                 type="button"
-                onClick={() => onSkip(item)}
+                onClick={(e) => { if (!isRepeatClick(e)) onSkip(item); }}
                 className="btn-secondary px-2 py-1 text-[11px] text-danger"
                 title="Skip — counts as money not spent"
               >

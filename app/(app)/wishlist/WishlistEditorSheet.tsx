@@ -6,6 +6,7 @@ import { shouldAutoSelectInput } from "@/lib/device";
 import { EditorSheet } from "@/components/EditorSheet";
 import { PriorityRing } from "@/components/ui";
 import { IconCheck, IconTrash } from "@/components/icons";
+import type { WishlistActions } from "./useWishlistActions";
 import { DEFAULT_COOLDOWN_DAYS } from "./wishlist-list";
 
 interface WishlistEditorSheetProps {
@@ -14,9 +15,8 @@ interface WishlistEditorSheetProps {
   categoryNames: string[];
   subOptions: (category: string, current?: string) => string[];
   onClose: () => void;
-  onSaved: (item: WishlistItem) => void;
-  onSkip: (item: WishlistItem) => void; // counts as money not spent
-  onRemove: (item: WishlistItem) => void; // does not count
+  onReopen: (item: WishlistItem) => void; // after a failed save, with what was typed
+  actions: WishlistActions;
   onConvert: (item: WishlistItem) => void; // opens the existing convert modal
 }
 
@@ -26,9 +26,8 @@ export function WishlistEditorSheet({
   categoryNames,
   subOptions,
   onClose,
-  onSaved,
-  onSkip,
-  onRemove,
+  onReopen,
+  actions,
   onConvert,
 }: WishlistEditorSheetProps) {
   const nameRef = useRef<HTMLInputElement>(null);
@@ -40,13 +39,21 @@ export function WishlistEditorSheet({
   const [editNotes, setEditNotes] = useState("");
   const [editPriority, setEditPriority] = useState<number>(50);
   const [editCooldown, setEditCooldown] = useState("30");
-  const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const itemId = item?.id ?? null;
+  // Same approach as ItemEditorDrawer: the fields survive closing.
+  const fieldsFor = useRef<number | null>(null);
+  const openId = useRef<number | null>(null);
+  const failedSave = useRef<string | null>(null);
 
   // Load the item's fields whenever a different item is opened.
   useEffect(() => {
+    openId.current = itemId;
     if (!item) return;
+    const failure = failedSave.current;
+    failedSave.current = null;
+    if (failure) return setEditError(failure);
+    fieldsFor.current = item.id;
     setEditName(item.name);
     setEditCategory(item.category);
     setEditSubcategory(item.subcategory || "");
@@ -55,7 +62,6 @@ export function WishlistEditorSheet({
     setEditNotes(item.notes);
     setEditPriority(item.priority);
     setEditCooldown(String(item.cooldownDays ?? DEFAULT_COOLDOWN_DAYS));
-    setEditBusy(false);
     setEditError(null);
     // Only re-seed when the opened item changes, not on every parent re-render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,43 +81,31 @@ export function WishlistEditorSheet({
 
   if (!item) return null;
 
-  const save = async (e: React.FormEvent) => {
+  const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editName.trim()) return;
-    setEditBusy(true);
-    setEditError(null);
-
-    try {
-      const res = await fetch(`/api/wishlist/${item.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: editName.trim(),
-          category: editCategory.trim() || "misc",
-          subcategory: editSubcategory.trim(),
-          price: editPrice.trim() === "" ? null : Number(editPrice),
-          url: editUrl.trim(),
-          notes: editNotes.trim(),
-          priority: editPriority,
-          cooldownDays: Number(editCooldown) || DEFAULT_COOLDOWN_DAYS,
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setEditError(data.error ?? "Failed to update item.");
-        setEditBusy(false);
-        return;
+    const saving = item;
+    actions.save(
+      saving.id,
+      {
+        name: editName.trim(),
+        category: editCategory.trim() || "misc",
+        subcategory: editSubcategory.trim(),
+        price: editPrice.trim() === "" ? null : Number(editPrice),
+        url: editUrl.trim(),
+        notes: editNotes.trim(),
+        priority: editPriority,
+        cooldownDays: Number(editCooldown) || DEFAULT_COOLDOWN_DAYS,
+      },
+      (message) => {
+        if (openId.current !== null || fieldsFor.current !== saving.id) {
+          return actions.report(`“${saving.name}”: ${message}`);
+        }
+        failedSave.current = message;
+        onReopen(saving);
       }
-
-      const data = await res.json();
-      onSaved(data.item as WishlistItem);
-      setEditBusy(false);
-      onClose();
-    } catch {
-      setEditError("Network error. Try again.");
-      setEditBusy(false);
-    }
+    );
+    onClose();
   };
 
   // Close first, so the undo toast is not hidden behind the sheet.
@@ -124,16 +118,15 @@ export function WishlistEditorSheet({
     <EditorSheet
       title="Edit wishlist item"
       error={editError}
-      busy={editBusy}
       onClose={onClose}
       onSubmit={save}
       actions={
         <>
-          <button type="button" onClick={closeThen(onSkip)} className="btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs" title="Skip (counts as money not spent)">
+          <button type="button" onClick={closeThen((wish) => actions.skip(wish))} className="btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs" title="Skip (counts as money not spent)">
             <IconTrash width={14} height={14} />
             Skip (count as saved)
           </button>
-          <button type="button" onClick={closeThen(onRemove)} className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs" title="Remove without counting it as money not spent">
+          <button type="button" onClick={closeThen((wish) => actions.skip(wish, false))} className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs" title="Remove without counting it as money not spent">
             Remove without counting
           </button>
           <button type="button" onClick={closeThen(onConvert)} className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-accent hover:bg-accent-soft" title="Mark as bought and move to inventory">

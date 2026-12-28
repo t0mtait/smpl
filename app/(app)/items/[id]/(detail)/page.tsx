@@ -11,8 +11,8 @@ import { PhotoCredit } from "@/components/PhotoCredit";
 import { ActiveSectionSync } from "@/components/NavigationContext";
 import { StatusTag, CategoryTag } from "@/components/ui";
 import { IconArrowLeft, IconPencil } from "@/components/icons";
-import ItemActions from "./ItemActions";
-import { DuplicateButton } from "./DuplicateButton";
+import ItemActions from "../ItemActions";
+import { DuplicateButton } from "../DuplicateButton";
 
 export const dynamic = "force-dynamic";
 
@@ -101,7 +101,7 @@ export default async function ItemPage({
       <div className="grid gap-6 lg:gap-8">
         {/* ---------------- Main ---------------- */}
         <div className="space-y-6">
-          <header className="animate-rise flex flex-col gap-5 sm:flex-row sm:items-start">
+          <header className="flex flex-col gap-5 sm:flex-row sm:items-start">
             <div className="space-y-1.5">
               <PhotoLightbox
                 src={item.photoPath ? `/api/photos/${item.photoPath}` : null}

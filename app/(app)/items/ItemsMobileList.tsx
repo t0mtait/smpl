@@ -3,6 +3,7 @@
 import type { Item } from "@/lib/db";
 import { formatMoney, getItemStatusInfo } from "@/lib/format";
 import { CategoryTag, ItemPhoto } from "@/components/ui";
+import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { IconFlame, IconTrash } from "@/components/icons";
 
 /**
@@ -43,7 +44,7 @@ export function ItemQuickActions({
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          onMoveToPurgatory();
+          if (!isRepeatClick(e)) onMoveToPurgatory();
         }}
         title="Move to Purgatory"
         className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-clay transition-colors hover:bg-clay-soft"
@@ -83,7 +84,7 @@ export function ItemsMobileList({
   selectedIds: Set<number>;
   onToggleSelect: (id: number) => void;
   onOpen: (item: Item) => void;
-  onMoveToPurgatory: (id: number) => void;
+  onMoveToPurgatory: (item: Item) => void;
   onDelete: (item: Item) => void;
 }) {
   if (items.length === 0) return null;
@@ -148,7 +149,7 @@ export function ItemsMobileList({
             </div>
 
             <ItemQuickActions
-              onMoveToPurgatory={() => onMoveToPurgatory(item.id)}
+              onMoveToPurgatory={() => onMoveToPurgatory(item)}
               onDelete={() => onDelete(item)}
               className="flex-col items-center"
             />

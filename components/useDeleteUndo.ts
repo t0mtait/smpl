@@ -1,35 +1,38 @@
 "use client";
 
 import { useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { sendJson, type SaveResult } from "@/lib/save-client";
 import { useUndoToast } from "@/components/UndoToast";
+import { useWrites } from "@/components/WritesProvider";
 
-/** After a delete: a 10-second toast that puts the items back. */
+type PutBack = () => Promise<SaveResult>;
+
+/**
+ * After a delete: a 10-second toast that puts the items back. A list passes
+ * `undo` to show them again at once. Returns a function that closes the toast.
+ */
 export function useDeleteUndo() {
   const { showUndoToast } = useUndoToast();
-  const router = useRouter();
+  const writes = useWrites();
 
   return useCallback(
-    (ids: number[], name?: string) => {
+    (ids: number[], name?: string, undo?: (putBack: PutBack) => Promise<SaveResult>) => {
       const label = ids.length === 1 ? (name ? `“${name}”` : "1 item") : `${ids.length} items`;
-      const offer = (message: string) =>
+      const putBack: PutBack = () =>
+        sendJson("POST", "/api/items/deleted", { itemIds: ids }, "Could not undo.");
+      const offer = (message: string): (() => void) =>
         showUndoToast({
           message,
           durationMs: 10_000,
-          onUndo: async () => {
-            const res = await fetch("/api/items/deleted", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ itemIds: ids }),
-            }).catch(() => null);
-            // The toast closes when this returns, so offer again afterwards.
-            if (!res?.ok) return void setTimeout(() => offer("Could not undo. Try again."), 0);
-            // Re-renders whichever page is open now; lists reset from the new data.
-            router.refresh();
+          onUndo: () => {
+            const undoing = undo ? undo(putBack) : writes.add(ids.map((id) => `item:${id}`), putBack);
+            void undoing.then((result) => {
+              if (!result.ok) offer("Could not undo. Try again.");
+            });
           },
         });
-      offer(`Deleted ${label}`);
+      return offer(`Deleted ${label}`);
     },
-    [showUndoToast, router]
+    [showUndoToast, writes]
   );
 }

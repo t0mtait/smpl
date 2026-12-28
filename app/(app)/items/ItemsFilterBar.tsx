@@ -51,7 +51,7 @@ export function ItemsFilterBar({
   const tz = useTimezone();
   return (
     <>
-      <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         {/* Controls: Search, filters & Add Item */}
         <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
           <SearchField id="q" inputRef={searchInputRef} value={query} onChange={onQueryChange} names={names} />

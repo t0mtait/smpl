@@ -30,6 +30,11 @@ const nextConfig: NextConfig = {
   // standalone output. Local `npm start` uses plain `next start`, which warns
   // if standalone is enabled — so it is opt-in via the build environment.
   ...(process.env.BUILD_STANDALONE === "1" ? { output: "standalone" as const } : {}),
+  experimental: {
+    // Reuse a page visited in the last 30 seconds. Changes made in the browser
+    // drop these copies: see docs/instant-ui.md before adding a new write.
+    staleTimes: { dynamic: 30 },
+  },
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },

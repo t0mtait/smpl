@@ -45,7 +45,7 @@ export function WishlistToolbar({
   names: string[];
 }) {
   return (
-    <header className="animate-rise">
+    <header>
       <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
         <SearchField id="wishlist-q" inputRef={searchInputRef} value={query} onChange={onQueryChange} names={names} />
 
