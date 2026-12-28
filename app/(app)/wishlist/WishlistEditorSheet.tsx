@@ -7,10 +7,9 @@ import { EditorSheet } from "@/components/EditorSheet";
 import { PriorityRing } from "@/components/ui";
 import { PhotoField } from "@/components/PhotoField";
 import { useImagePaste } from "@/components/useImagePaste";
-import { sendJson } from "@/lib/save-client";
+import { useEditorPhoto } from "@/components/useEditorPhoto";
 import { IconCheck, IconTrash } from "@/components/icons";
 import type { WishlistActions } from "./useWishlistActions";
-import { uploadWishPhoto } from "./wish-photo";
 import { DEFAULT_COOLDOWN_DAYS } from "./wishlist-list";
 
 interface WishlistEditorSheetProps {
@@ -45,18 +44,21 @@ export function WishlistEditorSheet({
   const [editCooldown, setEditCooldown] = useState("30");
   const [editError, setEditError] = useState<string | null>(null);
   const [photoPath, setPhotoPath] = useState<string | null>(null);
-  /** The wish whose photo is being saved. */
-  const [busyId, setBusyId] = useState<number | null>(null);
   const itemId = item?.id ?? null;
-  const photoBusy = itemId !== null && busyId === itemId;
   // Same approach as ItemEditorDrawer: the fields survive closing.
   const fieldsFor = useRef<number | null>(null);
   const openId = useRef<number | null>(null);
   const failedSave = useRef<string | null>(null);
 
-  // Load the item's fields whenever a different item is opened.
   useEffect(() => {
     openId.current = itemId;
+    return () => {
+      openId.current = null;
+    };
+  }, [itemId]);
+
+  // Load the item's fields whenever a different item is opened.
+  useEffect(() => {
     if (!item) return;
     const failure = failedSave.current;
     failedSave.current = null;
@@ -88,37 +90,21 @@ export function WishlistEditorSheet({
     return () => clearTimeout(timer);
   }, [itemId]);
 
-  // uploadPhoto needs a loaded item, so the paste hook reaches it through a ref.
-  const uploadRef = useRef<(file: File) => void>(() => {});
-  useImagePaste(Boolean(item) && !photoBusy, (file) => uploadRef.current(file));
+  const photo = useEditorPhoto<WishlistItem>({
+    path: "/api/wishlist",
+    openId,
+    fieldsFor,
+    merge: actions.merge,
+    report: actions.report,
+    onPhoto: (wish) => setPhotoPath(wish.photoPath),
+    onError: setEditError,
+  });
+  const photoBusy = photo.isBusy(itemId);
+  useImagePaste(Boolean(item) && !photoBusy, (file) => {
+    if (item) void photo.upload(item, file);
+  });
 
   if (!item) return null;
-
-  /** Saves a photo change at once. The sheet may show another wish, or none, by the time it is done. */
-  const changePhoto = async (send: () => Promise<{ item: WishlistItem } | { error: string }>) => {
-    const { id, name } = item;
-    setBusyId(id);
-    setEditError(null);
-    const result = await send();
-    setBusyId((current) => (current === id ? null : current));
-    const stillOpen = openId.current === id;
-    if ("error" in result) {
-      if (stillOpen) setEditError(result.error);
-      else actions.report(`“${name}”: ${result.error}`);
-      return;
-    }
-    actions.merge(result.item);
-    if (stillOpen) setPhotoPath(result.item.photoPath);
-  };
-
-  const uploadPhoto = (file: File) => void changePhoto(() => uploadWishPhoto(item.id, file));
-  uploadRef.current = uploadPhoto;
-
-  const removePhoto = () =>
-    void changePhoto(async () => {
-      const result = await sendJson("PATCH", `/api/wishlist/${item.id}`, { photoPath: null }, "Could not remove the photo.");
-      return result.ok ? { item: result.data.item as WishlistItem } : { error: result.error };
-    });
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -179,8 +165,8 @@ export function WishlistEditorSheet({
         src={photoPath ? `/api/photos/${photoPath}` : null}
         alt={item.name}
         busy={photoBusy}
-        onFile={uploadPhoto}
-        onRemove={removePhoto}
+        onFile={(file) => void photo.upload(item, file)}
+        onRemove={() => void photo.remove(item)}
         onError={setEditError}
       />
 

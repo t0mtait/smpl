@@ -21,6 +21,7 @@ import {
   TERMINAL_STATUSES,
 } from "../lib/format.ts";
 import { computeStats } from "../lib/stats.ts";
+import { priceFieldText } from "../lib/validation.ts";
 import * as db from "../lib/db.ts";
 import type { Item, Disposal } from "../lib/db.ts";
 
@@ -141,6 +142,17 @@ check("a real amount is known", !isUnknownMoney(5));
   eq("only known values are summed", stats.totalValueOwned, 100);
   eq("only known sale proceeds are summed", stats.lifetimeSalesEarnings, 40);
 
+}
+
+/* ------------------------------------------------------- a price from a link */
+
+{
+  for (const raw of [null, "", "abc", "Infinity", "-5", "0.001"]) {
+    eq(`a price from a link: ${JSON.stringify(raw)} is not one`, priceFieldText(raw), "");
+  }
+  eq("a price from a link: 0 stays 0", priceFieldText("0"), "0");
+  eq("a price from a link: spaces are trimmed", priceFieldText(" 12.5 "), "12.5");
+  eq("a price from a link: rounded to cents", priceFieldText("12.999"), "13");
 }
 
 /* ------------------------------------------------------------------ search */

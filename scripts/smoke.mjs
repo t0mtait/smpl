@@ -1323,6 +1323,14 @@ try {
     assert(r.status() === 200, `wish photo upload returned ${r.status()}`);
     return r.json();
   };
+  const inTrash = (photoPath) => {
+    const db = new DatabaseSync(path.join(dataDir, "smpl.db"), { readOnly: true });
+    try {
+      return Boolean(db.prepare("SELECT 1 FROM photo_trash WHERE path = ?").get(photoPath));
+    } finally {
+      db.close();
+    }
+  };
   const sellItem = (id) => api(`/api/items/${id}/offload`, { disposition: "sold", amount: 1, date: "2025-01-01" });
 
   await step("every list shows 15 rows a page", async () => {
@@ -1453,7 +1461,19 @@ try {
     await sheet.locator('input[type="file"]').setInputFiles(picture);
     await preview.waitFor();
     await isShown();
+    const replaced = await saved();
+    await sheet.locator('input[type="file"]').setInputFiles(picture);
+    await until(async () => (await saved()) !== replaced, "the photo was not replaced");
     const photoPath = await saved();
+    await until(
+      async () => (await preview.getAttribute("src")) === `/api/photos/${photoPath}`,
+      "the preview does not show the new photo"
+    );
+    await row(name).locator(`img[src="${thumbUrl(photoPath)}"]`).waitFor();
+    await isShown();
+    await status(`/api/photos/${replaced}`, 404);
+    await status(thumbUrl(replaced), 404);
+    assert(inTrash(replaced), "the replaced photo is not in the trash");
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
 
@@ -1512,6 +1532,12 @@ try {
     await until(async () => (await page.inputValue("#add-price")) === "0", "the price is not filled in");
     const free = await save("Free kettle");
     assert(free.price === 0, `the price is ${free.price}`);
+
+    await page.goto(`${base}/wishlist?add=1&name=Round%20kettle&price=12.999`);
+    await addForm.waitFor();
+    await until(async () => (await page.inputValue("#add-price")) === "13", "the price is not rounded to cents");
+    const round = await save("Round kettle");
+    assert(round.price === 13, `the price is ${round.price}`);
   });
 
   await step("a failed photo upload keeps the wish", async () => {
@@ -1530,6 +1556,289 @@ try {
     await row("Unlucky wish").waitFor();
     await page.getByRole("button", { name: "Dismiss error" }).click();
     await page.unroute(UPLOAD);
+  });
+
+  // ---- Late photo uploads (docs/late-photos.md) ----
+
+  const sheet = page.getByRole("dialog");
+  const preview = sheet.locator('img[src^="/api/photos/"]');
+  const sheetButton = (name) => sheet.getByRole("button", { name, exact: true });
+  const choose = () => sheet.locator('input[type="file"]').setInputFiles(picture);
+  const previewShows = async (photoPath, message) => {
+    await until(
+      async () => (await preview.count()) === 1 && (await preview.getAttribute("src")) === `/api/photos/${photoPath}`,
+      message
+    );
+  };
+  const rowPhoto = (name) => row(name).locator('img[src$="/thumb"]');
+  const UPLOADS = (kind, id) => new RegExp(`/api/${kind}/${id}/photo$`);
+  const dismissError = () => page.getByRole("button", { name: "Dismiss error" }).click();
+  const toast = (text) => page.getByRole("status").filter({ hasText: text });
+  const dismissToast = async (text) => {
+    await toast(text).getByRole("button", { name: "Dismiss", exact: true }).click();
+    await toast(text).waitFor({ state: "detached" });
+  };
+
+  let one; // "Latecomer one"
+  let two; // "Latecomer two", with a photo
+
+  await step("a late photo stays out of another item's editor", async () => {
+    one = await addItem("Latecomer one");
+    two = await addItem("Latecomer two");
+    const { photoPath: photoTwo } = await upload(two, { photo: picture, thumb: small });
+    await searchFor(page, "/items", "Latecomer");
+
+    let release = await holdSaves("POST", UPLOADS("items", one));
+    await openEditor("Latecomer one");
+    await choose();
+    await sheetButton("Working…").waitFor();
+    await closeEditor();
+    await openEditor("Latecomer two");
+    await previewShows(photoTwo, "the second item does not show its own photo");
+    assert(await sheetButton("Replace photo").isEnabled(), "the second item's photo button is disabled");
+    await release("save");
+    await rowPhoto("Latecomer one").waitFor();
+    await previewShows(photoTwo, "a late upload changed another item's preview");
+
+    release = await holdSaves("PATCH", new RegExp(`/api/items/${two}$`));
+    await sheetButton("Remove").click();
+    await closeEditor();
+    await openEditor("Latecomer one");
+    const { photoPath: photoOne } = await getItem(one);
+    await previewShows(photoOne, "the first item does not show its own photo");
+    assert(await sheetButton("Remove").isEnabled(), "the first item's Remove is disabled");
+    await release("save");
+    await row("Latecomer two").locator(".photo-empty").waitFor();
+    await previewShows(photoOne, "a late removal changed another item's preview");
+    assert((await getItem(one)).photoPath === photoOne, "the first item lost its photo");
+    await closeEditor();
+  });
+
+  await step("a late photo failure is reported on the page", async () => {
+    const message = "“Latecomer one”: Simulated failure.";
+    let release = await holdSaves("POST", UPLOADS("items", one));
+    await openEditor("Latecomer one");
+    await choose();
+    await sheetButton("Working…").waitFor();
+    await closeEditor();
+    await openEditor("Latecomer two");
+    await release("fail");
+    await page.getByText(message).waitFor();
+    assert((await sheet.getByText("Simulated failure.").count()) === 0, "the failure shows in another item's editor");
+    await closeEditor();
+    await dismissError();
+
+    release = await holdSaves("POST", UPLOADS("items", one));
+    await openEditor("Latecomer one");
+    await choose();
+    await sheetButton("Working…").waitFor();
+    // The editor covers the links.
+    await nav("Purgatory").dispatchEvent("click");
+    await page.waitForURL(/\/purgatory$/);
+    await release("fail");
+    await toast(message).waitFor();
+    await dismissToast(message);
+  });
+
+  await step("a late duplicate leaves another item's editor open", async () => {
+    await searchFor(page, "/items", "Latecomer");
+    const release = await holdSaves("POST", new RegExp(`/api/items/${one}/duplicate$`));
+    await openEditor("Latecomer one");
+    await sheetButton("Duplicate").click();
+    await closeEditor();
+    await openEditor("Latecomer two");
+    await drawerName.fill("Typed name");
+    assert(await sheetButton("Duplicate").isEnabled(), "Duplicate is disabled for another item");
+    await release("save");
+    await row("Latecomer one (Copy)").waitFor();
+    assert((await drawerName.count()) === 1, "a late duplicate closed another item's editor");
+    assert((await drawerName.inputValue()) === "Typed name", "the typed name was lost");
+    await closeEditor();
+  });
+
+  const openWish = async (name) => {
+    await row(name).getByTitle("Click to edit item").click();
+    await sheet.waitFor();
+  };
+  const closeWish = async () => {
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+  };
+  const savedWish = async (name) => (await listed("/api/wishlist")).find((wish) => wish.name === name);
+
+  await step("late wish photos stay with their wishes", async () => {
+    const [first, second] = ["Latecomer wish one", "Latecomer wish two"];
+    const { item: wishOne } = await api("/api/wishlist", { name: first });
+    const { item: wishTwo } = await api("/api/wishlist", { name: second });
+    const { photoPath: photoTwo } = await uploadWish(wishTwo.id, { photo: picture, thumb: small });
+    await searchFor(page, "/wishlist", "Latecomer wish");
+
+    let releaseOne = await holdSaves("POST", UPLOADS("wishlist", wishOne.id));
+    await openWish(first);
+    await choose();
+    await sheetButton("Working…").waitFor();
+    await closeWish();
+    await openWish(second);
+    await previewShows(photoTwo, "the second wish does not show its own photo");
+    assert(await sheetButton("Replace photo").isEnabled(), "the second wish's photo button is disabled");
+    assert(await sheetButton("Remove").isEnabled(), "the second wish's Remove is disabled");
+    await releaseOne("save");
+    await rowPhoto(first).waitFor();
+    await previewShows(photoTwo, "a late upload changed another wish's preview");
+    await closeWish();
+
+    // Two at once: each is busy until its own save is done.
+    const { photoPath: photoOne } = await savedWish(first);
+    releaseOne = await holdSaves("POST", UPLOADS("wishlist", wishOne.id));
+    const releaseTwo = await holdSaves("POST", UPLOADS("wishlist", wishTwo.id));
+    for (const name of [first, second]) {
+      await openWish(name);
+      await choose();
+      await sheetButton("Working…").waitFor();
+      await closeWish();
+    }
+    await openWish(first);
+    await sheetButton("Working…").waitFor();
+    await releaseTwo("save");
+    await until(async () => {
+      const src = await rowPhoto(second).getAttribute("src");
+      return src !== thumbUrl(photoTwo);
+    }, "the second wish's row kept its old photo");
+    assert(await sheetButton("Working…").isDisabled(), "the first wish is no longer busy");
+    await releaseOne("save");
+    await until(async () => (await savedWish(first)).photoPath !== photoOne, "the first wish kept its old photo");
+    await previewShows((await savedWish(first)).photoPath, "the preview does not show the new photo");
+    await closeWish();
+  });
+
+  await step("bulk skip and remove keep wish photos for Undo", async () => {
+    const names = ["Bulk wish one", "Bulk wish two"];
+    const paths = [];
+    for (const name of names) {
+      const { item } = await api("/api/wishlist", { name });
+      paths.push((await uploadWish(item.id, { photo: picture, thumb: small })).photoPath);
+    }
+    for (const [title, confirm] of [
+      ["Skip selected items: counts as money not spent", "Skip selected"],
+      ["Remove selected items without counting them", "Remove selected"],
+    ]) {
+      await searchFor(page, "/wishlist", "Bulk wish");
+      for (const name of names) await page.getByLabel(`Select ${name}`).locator("visible=true").check();
+      await page.getByTitle(title).click();
+      await sheet.getByRole("button", { name: confirm, exact: true }).click();
+      for (const [i, name] of names.entries()) {
+        await row(name).waitFor({ state: "detached" });
+        await until(async () => (await get(thumbUrl(paths[i]))).status() === 404, `${name}'s photo is still served`);
+        assert(inTrash(paths[i]), `${name}'s photo is not in the trash`);
+      }
+      await undo.click();
+      await until(async () => {
+        const wishes = await listed("/api/wishlist");
+        return names.every((name, i) => wishes.find((wish) => wish.name === name)?.photoPath === paths[i]);
+      }, `${confirm}: Undo did not bring the wishes back with their photos`);
+      for (const photoPath of paths) {
+        await isSmall(thumbUrl(photoPath));
+        assert(!inTrash(photoPath), `${photoPath} is still in the trash`);
+      }
+    }
+  });
+
+  const addName = page.locator("#add-name");
+  const addNotes = page.locator("#add-notes");
+  const adding = addForm.getByRole("button", { name: /^Adding…/ });
+  const cancelAdd = async () => {
+    await addForm.getByRole("button", { name: "Cancel", exact: true }).click();
+    await addForm.waitFor({ state: "detached" });
+  };
+  const WISHES = /\/api\/wishlist$/;
+  const wishesNamed = async (name) => (await listed("/api/wishlist")).filter((wish) => wish.name === name);
+
+  await step("the add form waits for its save", async () => {
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/wishlist`);
+      await openAddForm();
+      const over = await sideways(page);
+      assert(over <= 0, `the add form scrolls the page sideways by ${over}px at ${width}px`);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`${base}/wishlist`);
+    await openAddForm();
+    await addName.fill("Patient wish");
+    const release = await holdSaves("POST", WISHES);
+    await addNotes.press("Control+Enter");
+    await adding.waitFor();
+    assert(await adding.isDisabled(), "the Adding button is enabled");
+    assert(await addName.isDisabled(), "the name is enabled during the save");
+    assert(await addNotes.isDisabled(), "the notes are enabled during the save");
+    await cancelAdd();
+    await openAddForm();
+    await adding.waitFor();
+    assert(await addName.isDisabled(), "the reopened name is enabled");
+    assert((await addName.inputValue()) === "Patient wish", "the reopened form lost the name");
+    await release("save");
+    await addForm.waitFor({ state: "detached" });
+    assert((await wishesNamed("Patient wish")).length === 1, "the wish was not saved once");
+
+    await openAddForm();
+    assert((await addName.inputValue()) === "" && (await addName.isEnabled()), "the form did not start again");
+    await addName.fill("Meta wish");
+    await addName.press("Meta+Enter");
+    await addForm.waitFor({ state: "detached" });
+    assert((await wishesNamed("Meta wish")).length === 1, "Meta+Enter did not save once");
+  });
+
+  await step("a failed add is always reported", async () => {
+    await page.goto(`${base}/wishlist`);
+    await openAddForm();
+    await addName.fill("Doomed wish");
+    let release = await holdSaves("POST", WISHES);
+    await saveWish();
+    await adding.waitFor();
+    await release("fail");
+    await addForm.getByRole("alert").filter({ hasText: "Simulated failure." }).waitFor();
+    assert((await addName.isEnabled()) && (await addNotes.isEnabled()), "the fields stayed disabled");
+    assert((await addName.inputValue()) === "Doomed wish", "the name was lost");
+
+    release = await holdSaves("POST", WISHES);
+    await saveWish();
+    await adding.waitFor();
+    await cancelAdd();
+    await release("fail");
+    await page.getByText("“Doomed wish” was not added: Simulated failure.").waitFor();
+    await openAddForm();
+    assert((await addName.inputValue()) === "Doomed wish", "the name was lost after closing");
+    await dismissError();
+    await addName.fill("");
+
+    release = await holdSaves("POST", /\/api\/wishlist\/\d+\/photo$/);
+    await addForm.locator('input[type="file"]').setInputFiles(picture);
+    await addName.fill("Left wish");
+    await saveWish();
+    await until(async () => (await wishesNamed("Left wish")).length === 1, "the wish was not saved");
+    await nav("Inventory").click();
+    await page.waitForURL(/\/items$/);
+    await release("fail");
+    const message = "“Left wish” was added without its photo: Simulated failure.";
+    await toast(message).waitFor();
+    await dismissToast(message);
+  });
+
+  await step("a duplicate survives an unreadable small copy", async () => {
+    const id = await addItem("Unreadable copy");
+    const { photoPath } = await upload(id, { photo: picture, thumb: small });
+    const copyFile = path.join(dataDir, "uploads", `${photoPath}.thumb.jpg`);
+    fs.unlinkSync(copyFile);
+    fs.mkdirSync(copyFile);
+    try {
+      const { item: copy } = await api(`/api/items/${id}/duplicate`, {});
+      assert(copy.photoPath && copy.photoPath !== photoPath, "the duplicate has no photo of its own");
+      assert(!copy.photoPath.includes("-t."), `${copy.photoPath} says it has a small copy`);
+      await status(`/api/photos/${copy.photoPath}`, 200);
+      await until(() => main.log().includes("[photos] Could not copy a small copy"), "the failed copy was not logged");
+    } finally {
+      fs.rmdirSync(copyFile);
+    }
   });
 
   await step("storage that is down answers 503", async () => {

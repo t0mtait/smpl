@@ -21,7 +21,7 @@ export function useItemActions(
   belongs: (item: Item) => boolean,
   onError: (message: string) => void
 ) {
-  const { rows, write, commit } = useOptimisticList<Item>(initial, "item", onError);
+  const { rows, report, write, commit } = useOptimisticList<Item>(initial, "item", onError);
   const { showUndoToast } = useUndoToast();
   const offerDeleteUndo = useDeleteUndo();
 
@@ -64,7 +64,7 @@ export function useItemActions(
   return {
     items: rows,
     merge,
-    report: onError,
+    report,
 
     /** A new item from the server, if it belongs on this page. */
     add: (item: Item) => commit(belongs(item) ? { kind: "insert", items: [item] } : { kind: "remove", ids: [item.id] }),

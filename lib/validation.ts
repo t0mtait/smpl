@@ -14,6 +14,18 @@ export function parseMoneyInput(v: unknown): number | null {
   return n;
 }
 
+/** A price from a link, as text for a price field: in cents, or "" if it is not a price. */
+export function priceFieldText(raw: string | null): string {
+  const text = raw?.trim();
+  if (!text) return "";
+  const price = Number(text);
+  if (!Number.isFinite(price) || price < 0) return "";
+  const rounded = Number(price.toFixed(2));
+  // A tiny price must not become "free".
+  if (rounded === 0 && price > 0) return "";
+  return String(rounded);
+}
+
 /**
  * Normalize a date input (quarter like "Q4 2026" or ISO "YYYY-MM-DD") to
  * "YYYY-MM-DD", or null if empty/invalid.

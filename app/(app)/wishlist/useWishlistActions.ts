@@ -22,7 +22,7 @@ export function useWishlistActions(
   currency: string | undefined,
   onError: (message: string) => void
 ) {
-  const { rows, write, commit } = useOptimisticList<WishlistItem>(initial, "wish", onError);
+  const { rows, report, write, commit } = useOptimisticList<WishlistItem>(initial, "wish", onError);
   const writes = useWrites();
   const { showUndoToast } = useUndoToast();
   const [avoided, setAvoided] = useState(initialAvoided);
@@ -93,7 +93,7 @@ export function useWishlistActions(
     items: rows,
     avoided: { total: avoided.total + unsaved.total, count: avoided.count + unsaved.count },
     setAvoided,
-    report: onError,
+    report,
     add: (item: WishlistItem) => commit({ kind: "insert", items: [item] }),
     /** Show the server's copy after a change it has already made. */
     merge: (item: WishlistItem) => commit({ kind: "patch", ids: [item.id], patch: item }),

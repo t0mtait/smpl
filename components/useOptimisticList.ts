@@ -52,6 +52,15 @@ export function useOptimisticList<T extends { id: number }>(
     [state]
   );
 
+  /** Show an error on the page, or as a toast once the person has left it. */
+  const report = useCallback(
+    (message: string) => {
+      if (!mounted.current) showUndoToast({ message });
+      else onError(message);
+    },
+    [onError, showUndoToast]
+  );
+
   const write = useCallback(
     async ({ change, send, saved, failed }: Write<T>): Promise<SaveResult> => {
       const key = nextKey.current++;
@@ -70,12 +79,12 @@ export function useOptimisticList<T extends { id: number }>(
         return { base: [change, ...extra].reduce(applyChange, s.base), unsaved };
       });
       if (!result.ok) {
-        if (!mounted.current) showUndoToast({ message: result.error });
-        else (failed ?? onError)(result.error);
+        if (failed && mounted.current) failed(result.error);
+        else report(result.error);
       }
       return result;
     },
-    [writes, scope, onError, showUndoToast]
+    [writes, scope, report]
   );
 
   /** Show a change the server has already made. */
@@ -87,5 +96,5 @@ export function useOptimisticList<T extends { id: number }>(
     [writes]
   );
 
-  return { rows, write, commit };
+  return { rows, report, write, commit };
 }
