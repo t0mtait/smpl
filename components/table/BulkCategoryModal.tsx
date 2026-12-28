@@ -8,14 +8,12 @@ export function BulkCategoryModal({
   open,
   count,
   categories,
-  busy,
   onApply,
   onCancel,
 }: {
   open: boolean;
   count: number;
   categories?: string[];
-  busy: boolean;
   onApply: (category: string) => void;
   onCancel: () => void;
 }) {
@@ -77,8 +75,8 @@ export function BulkCategoryModal({
           <button type="button" onClick={onCancel} className="btn border border-line text-xs">
             Cancel
           </button>
-          <button type="button" disabled={busy} onClick={() => onApply(category)} className="btn-primary text-xs">
-            {busy ? "Updating…" : "Apply Category"}
+          <button type="button" onClick={() => onApply(category)} className="btn-primary text-xs">
+            Apply Category
           </button>
         </div>
       </div>

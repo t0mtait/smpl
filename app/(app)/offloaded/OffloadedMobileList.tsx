@@ -3,6 +3,7 @@
 import type { Item } from "@/lib/db";
 import { formatMoney, getItemStatusInfo } from "@/lib/format";
 import { CategoryTag, ItemPhoto, StatusTag } from "@/components/ui";
+import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { IconTrash, IconUndo } from "@/components/icons";
 
 export interface OffloadedMobileListProps {
@@ -11,7 +12,6 @@ export interface OffloadedMobileListProps {
   selectedIds: Set<number>;
   saleAmounts: Record<number, number>;
   /** The item whose row action is currently running. */
-  busyId: number | null;
   onToggle: (id: number) => void;
   onOpen: (item: Item) => void;
   onRestore: (item: Item) => void;
@@ -27,7 +27,6 @@ export function OffloadedMobileList({
   items,
   selectedIds,
   saleAmounts,
-  busyId,
   onToggle,
   onOpen,
   onRestore,
@@ -96,8 +95,7 @@ export function OffloadedMobileList({
             <div className="flex shrink-0 flex-col items-end gap-1.5">
               <button
                 type="button"
-                onClick={() => onRestore(item)}
-                disabled={busyId === item.id}
+                onClick={(e) => { if (!isRepeatClick(e)) onRestore(item); }}
                 className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[12px]"
                 title="Restore back to inventory"
               >
@@ -107,7 +105,6 @@ export function OffloadedMobileList({
               <button
                 type="button"
                 onClick={() => onDelete(item)}
-                disabled={busyId === item.id}
                 className="btn inline-flex items-center gap-1 border border-line px-2.5 py-1 text-[12px] text-muted transition-colors hover:border-danger hover:bg-danger-soft hover:text-danger"
                 title="Delete item"
               >

@@ -1,12 +1,12 @@
 "use client";
 
-import { useDeleteUndo } from "@/components/useDeleteUndo";
 import { useTimezone } from "@/components/TimezoneProvider";
-import { useUndoToast } from "@/components/UndoToast";
+import { useItemActions, type BulkAction } from "@/components/useItemActions";
+import { isPurgatoryItem } from "@/lib/domain";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { daysSinceDateIn } from "@/lib/dates";
@@ -29,10 +29,7 @@ const SORTABLE_KEYS: PurgatorySortKey[] = ["name", "brand", "category", "value",
 export default function PurgatoryClient({ initialItems }: { initialItems: Item[] }) {
   const tz = useTimezone();
   const currencySymbol = getCurrencySymbol();
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const { showUndoToast } = useUndoToast();
-  const offerDeleteUndo = useDeleteUndo();
 
   const initialQuery = searchParams.get("q") ?? "";
   const initialCategory = searchParams.get("category") ?? "all";
@@ -42,26 +39,20 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   const rawSortDir = searchParams.get("sortDir") as SortDirection | null;
   const initialSortDir: SortDirection = rawSortDir === "asc" ? "asc" : "desc";
 
-  const [items, setItems] = useState<Item[]>(initialItems);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const actions = useItemActions(initialItems, isPurgatoryItem, setSaveError);
+  const { items } = actions;
   const [query, setQuery] = useState(initialQuery);
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
   const [page, setPage] = useState(initialPage);
   const [sort, setSort] = useState<{ key: PurgatorySortKey; direction: SortDirection }>({ key: initialSortKey, direction: initialSortDir });
   const [offloadingItem, setOffloadingItem] = useState<Item | null>(null);
-  const [busyId, setBusyId] = useState<number | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [deletingItem, setDeletingItem] = useState<Item | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
   // The unified editor drawer — the same one Inventory opens.
   const [editingItem, setEditingItem] = useState<Item | null>(null);
-  const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [confirmBulkOffload, setConfirmBulkOffload] = useState(false);
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
-
-  useEffect(() => {
-    setItems(initialItems);
-  }, [initialItems]);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const { userCategories, subOptions } = useUserCategories();
@@ -71,7 +62,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   );
   const categories = useMemo(() => [...new Set(items.map((i) => i.category))].sort(), [items]);
 
-  const editing = useCellEditing((id, patch) => saveInline(id, patch));
+  const editing = useCellEditing((id, patch) => void actions.save(id, patch));
   useTableShortcuts(searchInputRef, editing.cancel);
 
   const filteredItems = useMemo(() => {
@@ -110,7 +101,7 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
   );
 
   const pageIds = useMemo(() => paginatedItems.map((i) => i.id), [paginatedItems]);
-  const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear: clearSelection, removeId } = useBulkSelection(pageIds);
+  const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear: clearSelection, setSelectedIds } = useBulkSelection(pageIds, items);
 
   const toggleSort = (key: PurgatorySortKey) => {
     setSort((curr) => {
@@ -128,7 +119,10 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
     if (sort.key !== "purgatoryDate") sp.set("sortKey", sort.key);
     if (sort.direction !== "desc") sp.set("sortDir", sort.direction);
     const qs = sp.toString();
-    window.history.replaceState(null, "", `/purgatory${qs ? `?${qs}` : ""}`);
+    const url = `/purgatory${qs ? `?${qs}` : ""}`;
+    // Next treats this call as a page change, even to the same address. Making it
+    // while the page opens can cancel the person's next tap on another page.
+    if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", url);
   }, [page, query, categoryFilter, sort]);
 
   const isInitialMount = useRef(true);
@@ -140,118 +134,30 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
     setPage(1);
   }, [query, categoryFilter]);
 
-  const saveInline = async (id: number, patch: Record<string, unknown>) => {
-    setSaveError(null);
-    try {
-      const res = await fetch(`/api/items/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...data.item } : it)));
-      } else {
-        setSaveError("Failed to save changes.");
-      }
-    } catch {
-      setSaveError("Network error while saving.");
-    }
+  const deleteItem = (item: Item) => {
+    setDeletingItem(null);
+    actions.remove(item);
   };
 
-  const deleteItemPermanently = async (item: Item) => {
-    if (deleteBusy) return;
-    setDeleteBusy(true);
-    try {
-      const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
-      if (res.ok || res.status === 404) {
-        if (res.ok) offerDeleteUndo([item.id], item.name);
-        setItems((prev) => prev.filter((i) => i.id !== item.id));
-        removeId(item.id);
-        setEditingItem(null);
-        setDeletingItem(null);
-        router.refresh();
-      } else {
-        setSaveError("Failed to delete item.");
-      }
-    } catch {
-      setSaveError("Failed to delete item.");
-    } finally {
-      setDeleteBusy(false);
-    }
+  const executeBulkAction = async (action: BulkAction, category?: string) => {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    clearSelection();
+    setConfirmBulkDelete(false);
+    setConfirmBulkOffload(false);
+    setShowBulkCategoryModal(false);
+    // Select them again after a failure, so trying again is one tap.
+    if (!(await actions.bulk(action, ids, category))) setSelectedIds(new Set(ids));
   };
 
-  const executeBulkAction = async (action: "restore" | "offload" | "delete" | "category", extra: Record<string, unknown> = {}) => {
-    if (selectedIds.size === 0) return;
-    setBulkBusy(true);
-    setSaveError(null);
-    try {
-      const ids = Array.from(selectedIds);
-      const res = await fetch("/api/items/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, itemIds: ids, ...extra }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Bulk action failed");
-      }
-      if (action === "restore" || action === "offload" || action === "delete") {
-        setItems((prev) => prev.filter((i) => !selectedIds.has(i.id)));
-      } else if (action === "category" && typeof extra.category === "string") {
-        setItems((prev) =>
-          prev.map((i) => (selectedIds.has(i.id) ? { ...i, category: extra.category as string, subcategory: "" } : i))
-        );
-      }
-      if (action === "delete") offerDeleteUndo(ids);
-      clearSelection();
-      setConfirmBulkDelete(false);
-      setConfirmBulkOffload(false);
-      setShowBulkCategoryModal(false);
-      if (action === "restore" || action === "offload") router.refresh();
-    } catch (err: unknown) {
-      setSaveError(err instanceof Error ? err.message : "Bulk action failed");
-    } finally {
-      setBulkBusy(false);
-    }
-  };
-
-  const restore = async (item: Item) => {
-    setBusyId(item.id);
-    try {
-      const res = await fetch(`/api/items/${item.id}/purgatory`, { method: "DELETE" });
-      if (res.ok) {
-        setItems((prev) => prev.filter((i) => i.id !== item.id));
-        removeId(item.id);
-        showUndoToast({
-          message: `Restored “${item.name}” to inventory`,
-          onUndo: async () => {
-            const r = await fetch(`/api/items/${item.id}`, {
-              method: "PATCH",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ status: "purgatory", purgatoryDate: item.purgatoryDate }),
-            });
-            if (r.ok) {
-              const data = await r.json().catch(() => ({}));
-              setItems((prev) => [data.item ?? item, ...prev]);
-            }
-          },
-        });
-      }
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  const handleOffloaded = (updated: Item) => {
-    setItems((prev) => prev.filter((i) => i.id !== updated.id));
-    removeId(updated.id);
+  const offload = (item: Item, details: Record<string, unknown>) => {
     setOffloadingItem(null);
+    actions.offload(item, details);
   };
 
   return (
     <div className="space-y-5">
-      <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
           <SearchField id="purgatory-q" inputRef={searchInputRef} value={query} onChange={setQuery} names={items.map((i) => i.name)} />
           <div className="w-full sm:w-40 shrink-0">
@@ -305,10 +211,9 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
           <PurgatoryMobileList
             items={paginatedItems}
             selectedIds={selectedIds}
-            busyId={busyId}
             onToggle={toggleOne}
             onOpen={setEditingItem}
-            onRestore={restore}
+            onRestore={actions.restore}
             onOffload={setOffloadingItem}
             onDelete={setDeletingItem}
           />
@@ -322,11 +227,10 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
             onToggleOne={toggleOne}
             onToggleAll={toggleAllPage}
             editing={editing}
-            busyId={busyId}
             categoryChoices={categoryChoices}
             subOptions={subOptions}
             onOpen={setEditingItem}
-            onRestore={restore}
+            onRestore={actions.restore}
             onOffload={setOffloadingItem}
             onDelete={setDeletingItem}
           />
@@ -339,37 +243,24 @@ export default function PurgatoryClient({ initialItems }: { initialItems: Item[]
       )}
 
       {offloadingItem && (
-        <OffloadModal item={offloadingItem} onClose={() => setOffloadingItem(null)} onSuccess={handleOffloaded} />
+        <OffloadModal item={offloadingItem} onClose={() => setOffloadingItem(null)} onOffload={offload} />
       )}
 
       {/* The unified editor drawer — the same one Inventory opens. */}
       <ItemEditorDrawer
         item={editingItem}
+        actions={actions}
         onClose={() => setEditingItem(null)}
-        onSaved={(saved) => setItems((prev) => prev.map((it) => (it.id === saved.id ? { ...it, ...saved } : it)))}
-        onRemoved={(id, reason) => {
-          setItems((prev) => prev.filter((it) => it.id !== id));
-          removeId(id);
-          setEditingItem(null);
-          if (reason === "restored") router.refresh();
-        }}
-        onDuplicated={(dup) => {
-          // A copy of a purgatory item comes back as "owned", so it belongs to
-          // the inventory rather than to this list.
-          if (dup.status === "purgatory") setItems((prev) => [dup, ...prev]);
-          else router.refresh();
-        }}
+        onReopen={setEditingItem}
       />
 
       <PurgatoryDialogs
         selectedCount={selectedIds.size}
         onClearSelection={clearSelection}
-        bulkBusy={bulkBusy}
         onBulkAction={executeBulkAction}
         deletingItem={deletingItem}
         setDeletingItem={setDeletingItem}
-        deleteBusy={deleteBusy}
-        onDeleteItem={deleteItemPermanently}
+        onDeleteItem={deleteItem}
         confirmBulkDelete={confirmBulkDelete}
         setConfirmBulkDelete={setConfirmBulkDelete}
         confirmBulkOffload={confirmBulkOffload}

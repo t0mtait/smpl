@@ -15,6 +15,7 @@ export function DuplicateButton({ itemId }: { itemId: number }) {
       if (res.ok) {
         const data = await res.json();
         if (data.item?.id) {
+          router.refresh();
           router.push(`/items/${data.item.id}`);
         }
       }

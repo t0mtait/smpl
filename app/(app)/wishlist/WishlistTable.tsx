@@ -6,6 +6,7 @@ import { sanitizeExternalUrl, wishlistDaysWaiting } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
 import { CategoryTag, PriorityRing } from "@/components/ui";
 import { InlineCell, InlineEditor } from "@/components/table/InlineCells";
+import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { SortableTh } from "@/components/table/SortableTh";
 import type { SharedTableProps } from "@/components/table/useCellEditing";
 import { IconCheck, IconExternalLink, IconPlus, IconTrash } from "@/components/icons";
@@ -178,7 +179,7 @@ export function WishlistTable({
                       <IconCheck width={16} height={16} />
                       <span className="sr-only">Mark as bought</span>
                     </button>
-                    <button type="button" onClick={(e) => { e.stopPropagation(); onSkip(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" title="Skip — counts as money not spent">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); if (!isRepeatClick(e)) onSkip(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" title="Skip — counts as money not spent">
                       <IconTrash width={16} height={16} />
                       <span className="sr-only">Skip</span>
                     </button>

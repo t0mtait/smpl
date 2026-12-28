@@ -108,8 +108,9 @@ export default function ItemActions({ item }: { item: Item }) {
       const res = await fetch(`/api/items/${item.id}`, { method: "DELETE" });
       if (res.ok || res.status === 404) {
         if (res.ok) offerDeleteUndo([item.id], item.name);
-        router.push("/items");
+        // Refresh first, so the next page is not an old copy.
         router.refresh();
+        router.push("/items");
       } else {
         const data = await res.json().catch(() => ({}));
         setError(data.error ?? "Failed to delete item.");

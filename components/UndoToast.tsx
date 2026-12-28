@@ -15,7 +15,8 @@ import { IconUndo, IconX } from "@/components/icons";
 export interface UndoToastOptions {
   /** e.g. 'Moved "Espresso machine" to Purgatory' */
   message: string;
-  onUndo: () => Promise<void> | void;
+  /** Leave out for a plain message. */
+  onUndo?: () => Promise<void> | void;
   /** How long the toast stays up. Defaults to 5000ms. */
   durationMs?: number;
 }
@@ -26,7 +27,8 @@ interface ActiveToast extends UndoToastOptions {
 }
 
 interface UndoToastContextValue {
-  showUndoToast: (options: UndoToastOptions) => void;
+  /** Returns a function that closes this toast if it is still showing. */
+  showUndoToast: (options: UndoToastOptions) => () => void;
 }
 
 const UndoToastContext = createContext<UndoToastContextValue | null>(null);
@@ -52,7 +54,9 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
     setUndoing(false);
     setPaused(false);
     setRemaining(durationMs);
-    setToast({ ...options, id: idRef.current, durationMs });
+    const id = idRef.current;
+    setToast({ ...options, id, durationMs });
+    return () => setToast((current) => (current?.id === id ? null : current));
   }, []);
 
   // Countdown — ticks while visible and not paused.
@@ -72,10 +76,13 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback(() => setToast(null), []);
 
   const handleUndo = useCallback(async () => {
-    if (!toast || undoing) return;
+    if (!toast?.onUndo || undoing) return;
+    const undone = toast.onUndo();
+    // Nothing to wait for: the page already shows the result.
+    if (!undone) return setToast(null);
     setUndoing(true);
     try {
-      await toast.onUndo();
+      await undone;
     } finally {
       setUndoing(false);
       setToast(null);
@@ -104,15 +111,17 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
           >
             <div className="flex items-center gap-3 px-4 py-3">
               <p className="min-w-0 flex-1 text-[13px] leading-snug">{toast.message}</p>
-              <button
-                type="button"
-                onClick={handleUndo}
-                disabled={undoing}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-fg/30 px-2.5 py-1 text-[12px] font-semibold transition-colors hover:bg-brand-fg/10 disabled:opacity-60"
-              >
-                <IconUndo width={13} height={13} />
-                {undoing ? "Undoing…" : "Undo"}
-              </button>
+              {toast.onUndo ? (
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={undoing}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-fg/30 px-2.5 py-1 text-[12px] font-semibold transition-colors hover:bg-brand-fg/10 disabled:opacity-60"
+                >
+                  <IconUndo width={13} height={13} />
+                  {undoing ? "Undoing…" : "Undo"}
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={dismiss}
@@ -138,5 +147,5 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
 /** Show a toast with an Undo button. Safe no-op outside the provider. */
 export function useUndoToast(): UndoToastContextValue {
   const ctx = useContext(UndoToastContext);
-  return ctx ?? { showUndoToast: () => {} };
+  return ctx ?? { showUndoToast: () => () => {} };
 }

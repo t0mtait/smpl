@@ -6,6 +6,7 @@ import type { Item } from "@/lib/db";
 import { daysSinceDateIn } from "@/lib/dates";
 import { FREQUENCY_LABELS, STATUS_STYLES, formatMoney } from "@/lib/format";
 import { CategoryTag, ItemPhoto } from "@/components/ui";
+import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { IconCheck, IconTrash, IconUndo } from "@/components/icons";
 import DaysRing from "./DaysRing";
 
@@ -22,12 +23,10 @@ type RowAction = {
  * both views offer exactly the same thing.
  */
 export function PurgatoryRowActions({
-  busy,
   onRestore,
   onOffload,
   onDelete,
 }: {
-  busy: boolean;
   onRestore: () => void;
   onOffload: () => void;
   onDelete: () => void;
@@ -45,11 +44,10 @@ export function PurgatoryRowActions({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            run();
+            if (!isRepeatClick(e)) run();
           }}
           title={title}
-          disabled={busy}
-          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50 ${tone}`}
+          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${tone}`}
         >
           <Icon width={16} height={16} />
           <span className="sr-only">{title}</span>
@@ -77,7 +75,6 @@ function usageInfo(item: Item): { key: string; label: string; style: string } {
 export default function PurgatoryMobileList({
   items,
   selectedIds,
-  busyId,
   onToggle,
   onOpen,
   onRestore,
@@ -86,7 +83,6 @@ export default function PurgatoryMobileList({
 }: {
   items: Item[];
   selectedIds: Set<number>;
-  busyId: number | null;
   onToggle: (id: number) => void;
   onOpen: (item: Item) => void;
   onRestore: (item: Item) => void;
@@ -148,7 +144,6 @@ export default function PurgatoryMobileList({
             </div>
 
             <PurgatoryRowActions
-              busy={busyId === item.id}
               onRestore={() => onRestore(item)}
               onOffload={() => onOffload(item)}
               onDelete={() => onDelete(item)}

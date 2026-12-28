@@ -9,11 +9,9 @@ import { IconFlame, IconTag, IconTrash } from "@/components/icons";
 export function ItemsDialogs({
   selectedCount,
   onClearSelection,
-  bulkBusy,
   onBulkAction,
   deletingItem,
   setDeletingItem,
-  deleteBusy,
   onDeleteItem,
   confirmBulkDelete,
   setConfirmBulkDelete,
@@ -25,12 +23,10 @@ export function ItemsDialogs({
 }: {
   selectedCount: number;
   onClearSelection: () => void;
-  bulkBusy: boolean;
-  onBulkAction: (action: "purgatory" | "delete" | "category", extra?: Record<string, unknown>) => void;
+  onBulkAction: (action: "purgatory" | "delete" | "category", category?: string) => void;
   deletingItem: Item | null;
   setDeletingItem: (item: Item | null) => void;
-  deleteBusy: boolean;
-  onDeleteItem: (id: number) => void;
+  onDeleteItem: (item: Item) => void;
   confirmBulkDelete: boolean;
   setConfirmBulkDelete: (open: boolean) => void;
   confirmBulkPurgatory: boolean;
@@ -43,21 +39,21 @@ export function ItemsDialogs({
     <>
     {/* ---------------- Floating Bulk Action Bar ---------------- */}
     <BulkActionBar selectedCount={selectedCount} onClear={onClearSelection}>
-      <button type="button" onClick={() => setConfirmBulkPurgatory(true)} disabled={bulkBusy}
+      <button type="button" onClick={() => setConfirmBulkPurgatory(true)}
         className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-clay hover:bg-clay-soft whitespace-nowrap"
         title="Move selected items to Purgatory">
         <IconFlame width={14} height={14} className="shrink-0" />
         <span>Purgatory</span>
       </button>
 
-      <button type="button" onClick={() => setShowBulkCategoryModal(true)} disabled={bulkBusy}
+      <button type="button" onClick={() => setShowBulkCategoryModal(true)}
         className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
         title="Change category for selected items">
         <IconTag width={14} height={14} className="shrink-0" />
         <span>Category</span>
       </button>
 
-      <button type="button" onClick={() => setConfirmBulkDelete(true)} disabled={bulkBusy}
+      <button type="button" onClick={() => setConfirmBulkDelete(true)}
         className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
         title="Delete selected items">
         <IconTrash width={14} height={14} className="shrink-0" />
@@ -70,7 +66,7 @@ export function ItemsDialogs({
       open={confirmBulkDelete}
       title={`Delete ${selectedCount} item${selectedCount === 1 ? "" : "s"}?`}
       message={<>Are you sure you want to delete <strong>{selectedCount}</strong> selected item{selectedCount === 1 ? "" : "s"}? You can restore them from Account for 30 days.</>}
-      confirmLabel="Delete selected" busy={bulkBusy}
+      confirmLabel="Delete selected"
       onConfirm={() => onBulkAction("delete")} onCancel={() => setConfirmBulkDelete(false)}
     />
 
@@ -79,7 +75,7 @@ export function ItemsDialogs({
       open={confirmBulkPurgatory}
       title={`Move ${selectedCount} item${selectedCount === 1 ? "" : "s"} to Purgatory?`}
       message={<>Move <strong>{selectedCount}</strong> selected item{selectedCount === 1 ? "" : "s"} to Purgatory? They will be removed from active inventory to test living without them.</>}
-      confirmLabel="Move to Purgatory" busy={bulkBusy}
+      confirmLabel="Move to Purgatory"
       onConfirm={() => onBulkAction("purgatory")} onCancel={() => setConfirmBulkPurgatory(false)}
     />
 
@@ -88,15 +84,15 @@ export function ItemsDialogs({
       open={deletingItem !== null}
       title={`Delete “${deletingItem?.name ?? "item"}”?`}
       message={<>Are you sure you want to delete <strong>{deletingItem?.name}</strong>? You can restore it from Account for 30 days.</>}
-      confirmLabel="Delete" busy={deleteBusy}
-      onConfirm={() => deletingItem && onDeleteItem(deletingItem.id)}
+      confirmLabel="Delete"
+      onConfirm={() => deletingItem && onDeleteItem(deletingItem)}
       onCancel={() => setDeletingItem(null)}
     />
 
     {/* Bulk Category Change Modal */}
     <BulkCategoryModal
-      open={showBulkCategoryModal} count={selectedCount} categories={categoryChoices} busy={bulkBusy}
-      onApply={(value) => onBulkAction("category", { category: value })}
+      open={showBulkCategoryModal} count={selectedCount} categories={categoryChoices}
+      onApply={(value) => onBulkAction("category", value)}
       onCancel={() => setShowBulkCategoryModal(false)}
     />
     </>

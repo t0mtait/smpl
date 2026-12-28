@@ -13,11 +13,9 @@ export const metadata = {
 export default async function WishlistPage() {
   const user = await requireUser("/wishlist");
   const wishlistItems = getCachedWishlist(user.id);
-  const initialSumCost = wishlistItems.reduce((acc, i) => acc + (i.price ?? 0), 0);
   return (
     <WishlistClient
       currency={user.currency || "USD"}
-      initialSumCost={initialSumCost}
       initialAvoided={getCachedAvoided(user.id)}
       initialItems={wishlistItems}
       initialCategories={listUserCategories(user.id)}

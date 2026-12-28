@@ -1,20 +1,20 @@
 "use client";
 
-import { useDeleteUndo } from "@/components/useDeleteUndo";
 import { useTimezone } from "@/components/TimezoneProvider";
 import { useEffect, useMemo, useRef, useState, Suspense } from "react";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { Item } from "@/lib/db";
-import { requestAutoPhoto } from "@/lib/auto-photo-client";
 import { CATEGORIES, formatCategory } from "@/lib/format";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { IconBox, IconExport, IconPlus } from "@/components/icons";
 import { ImportModal } from "@/components/ImportModal";
 import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
-import { useUndoToast } from "@/components/UndoToast";
+import { useItemActions, type BulkAction } from "@/components/useItemActions";
+import { useWrites } from "@/components/WritesProvider";
+import { isActiveOwnedItem } from "@/lib/domain";
 import { DEFAULT_SORT, filterItems, sortItems, toggleSort, type SortDirection, type SortKey, type SortState } from "@/lib/sort";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { ItemsFilterBar } from "./ItemsFilterBar";
@@ -31,15 +31,11 @@ function InventoryInner({
   initialCategories?: UserCategoryGroup[];
 }) {
   const tz = useTimezone();
-  const router = useRouter();
+  const writes = useWrites();
   const params = useSearchParams();
-  const { showUndoToast } = useUndoToast();
-  const offerDeleteUndo = useDeleteUndo();
-  const [items, setItems] = useState<Item[] | null>(initialItems);
-
-  useEffect(() => {
-    setItems(initialItems);
-  }, [initialItems]);
+  const [error, setError] = useState<string | null>(null);
+  const actions = useItemActions(initialItems, isActiveOwnedItem, setError);
+  const { items } = actions;
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -52,7 +48,6 @@ function InventoryInner({
   const initialSortKey = (params.get("sort") as SortKey) ?? DEFAULT_SORT.key;
   const initialSortDir = (params.get("direction") as SortDirection) ?? DEFAULT_SORT.direction;
   const [sort, setSort] = useState<SortState>({ key: initialSortKey, direction: initialSortDir });
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const acq = params.get("acquired");
@@ -70,9 +65,7 @@ function InventoryInner({
   const [editingItem, setEditingItem] = useState<Item | null>(null);
   // Deletion state
   const [deletingItem, setDeletingItem] = useState<Item | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
   // Bulk action state
-  const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [confirmBulkPurgatory, setConfirmBulkPurgatory] = useState(false);
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
@@ -80,42 +73,21 @@ function InventoryInner({
   const { userCategories, subOptions } = useUserCategories(initialCategories);
 
   // Inline cell edit state: clicking on individual column values
-  const editing = useCellEditing((id, patch) => saveInline(id, patch));
+  const editing = useCellEditing((id, patch) =>
+    // A new brand can turn up a photo.
+    void actions.save(id, patch, { findPhoto: "brand" in patch })
+  );
   useTableShortcuts(searchInputRef, editing.cancel);
 
-  const load = async () => {
-    try {
-      const res = await fetch("/api/items");
-      if (res.status === 401) {
-        window.location.href = "/auth/login?next=/items";
-        return;
-      }
-      const data = await res.json();
-      // Offloaded items or items in purgatory should not appear in the items table (inventory)
-      const activeItems = (data.items ?? []).filter((item: Item) => {
-        const isOffloaded =
-          item.status === "sold" || item.status === "donated" || item.status === "disposed" ||
-          item.status === "closed" || item.status === "offloaded" ||
-          Boolean(item.offloadedDate && item.status !== "owned");
-        const isPurgatory = item.status === "purgatory" || Boolean(item.purgatoryDate && item.status !== "owned");
-        return !isOffloaded && !isPurgatory && item.status === "owned";
-      });
-      setItems(activeItems);
-      setError(null);
-    } catch {
-      setError("Could not load items.");
-    }
-  };
-
   const categories = useMemo(() => {
-    const set = new Set((items ?? []).map((i) => i.category));
+    const set = new Set(items.map((i) => i.category));
     return [...set].sort();
   }, [items]);
 
   const subcategories = useMemo(() => {
     if (category === "all") return [];
     const set = new Set(
-      (items ?? []).filter((i) => i.category === category && i.subcategory?.trim()).map((i) => i.subcategory.trim())
+      items.filter((i) => i.category === category && i.subcategory?.trim()).map((i) => i.subcategory.trim())
     );
     return [...set].sort();
   }, [items, category]);
@@ -131,7 +103,7 @@ function InventoryInner({
   );
 
   const filtered = useMemo(
-    () => filterItems(items ?? [], { query, status, category, subcategory, acquired }, tz),
+    () => filterItems(items, { query, status, category, subcategory, acquired }, tz),
     [items, status, category, subcategory, acquired, query, tz]
   );
 
@@ -145,94 +117,25 @@ function InventoryInner({
   const safePage = Math.min(page, totalPages);
   const paginatedItems = sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-  const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear, removeId } =
-    useBulkSelection(paginatedItems.map((i) => i.id));
+  const { selectedIds, toggleOne, toggleAllPage, allPageSelected, clear, setSelectedIds } =
+    useBulkSelection(paginatedItems.map((i) => i.id), items);
 
   const onSort = (key: SortKey) => setSort((current) => toggleSort(current, key));
 
-  const executeBulkAction = async (
-    action: "purgatory" | "delete" | "category" | "priority",
-    extra: Record<string, unknown> = {}
-  ) => {
-    if (selectedIds.size === 0) return;
-    setBulkBusy(true);
-    setError(null);
-    try {
-      const ids = Array.from(selectedIds);
-      const res = await fetch("/api/items/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, itemIds: ids, ...extra }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Bulk action failed");
-      }
-      if (action === "purgatory" || action === "delete") {
-        setItems((prev) => (prev ? prev.filter((i) => !selectedIds.has(i.id)) : null));
-      } else if (action === "category" && typeof extra.category === "string") {
-        setItems((prev) => prev
-          ? prev.map((i) => selectedIds.has(i.id) ? { ...i, category: extra.category as string, subcategory: "" } : i)
-          : null);
-      } else if (action === "priority" && typeof extra.priority === "string") {
-        setItems((prev) => prev
-          ? prev.map((i) => selectedIds.has(i.id) ? { ...i, priority: extra.priority as any } : i)
-          : null);
-      }
-      if (action === "delete") offerDeleteUndo(ids);
-      clear();
-      setConfirmBulkDelete(false);
-      setConfirmBulkPurgatory(false);
-      setShowBulkCategoryModal(false);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Bulk action failed");
-    } finally {
-      setBulkBusy(false);
-    }
+  const executeBulkAction = async (action: BulkAction, category?: string) => {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    clear();
+    setConfirmBulkDelete(false);
+    setConfirmBulkPurgatory(false);
+    setShowBulkCategoryModal(false);
+    // Select them again after a failure, so trying again is one tap.
+    if (!(await actions.bulk(action, ids, category))) setSelectedIds(new Set(ids));
   };
 
-  const moveToPurgatory = async (id: number) => {
-    try {
-      const res = await fetch(`/api/items/${id}/purgatory`, { method: "POST" });
-      if (res.ok) {
-        // Remove immediately from active inventory
-        const moved = items?.find((item) => item.id === id);
-        setItems((prev) => (prev ? prev.filter((item) => item.id !== id) : null));
-        showUndoToast({
-          message: `Moved “${moved?.name ?? "item"}” to Purgatory`,
-          onUndo: async () => {
-            const r = await fetch(`/api/items/${id}/purgatory`, { method: "DELETE" });
-            if (r.ok && moved) setItems((prev) => (prev ? [moved, ...prev] : [moved]));
-          },
-        });
-      } else {
-        setError("Failed to move item to Purgatory.");
-      }
-    } catch {
-      setError("Failed to move item to Purgatory.");
-    }
-  };
-
-  const deleteItemPermanently = async (id: number) => {
-    if (deleteBusy) return;
-    setDeleteBusy(true);
-    try {
-      const res = await fetch(`/api/items/${id}`, { method: "DELETE" });
-      if (res.ok || res.status === 404) {
-        if (res.ok) offerDeleteUndo([id], items?.find((item) => item.id === id)?.name);
-        setItems((prev) => (prev ? prev.filter((item) => item.id !== id) : null));
-        removeId(id);
-        setEditingItem(null);
-        setDeletingItem(null);
-        router.refresh();
-      } else {
-        setError("Failed to delete item.");
-      }
-    } catch {
-      setError("Failed to delete item.");
-    } finally {
-      setDeleteBusy(false);
-    }
+  const deleteItem = (item: Item) => {
+    setDeletingItem(null);
+    actions.remove(item);
   };
 
   useEffect(() => {
@@ -249,28 +152,6 @@ function InventoryInner({
 
   const openEditModal = (item: Item) => setEditingItem(item);
 
-  // Inline cell save helper
-  const saveInline = async (id: number, patch: Record<string, unknown>) => {
-    try {
-      const res = await fetch(`/api/items/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const merge = (next: Item) =>
-          setItems((prev) => prev ? prev.map((it) => (it.id === id ? { ...it, ...next } : it)) : null);
-        merge(data.item);
-        if ("brand" in patch) void requestAutoPhoto(id).then((updated) => updated && merge(updated));
-      } else {
-        setError("Failed to save changes.");
-      }
-    } catch {
-      setError("Network error while saving.");
-    }
-  };
-
   return (
     <div className="space-y-5">
       <ItemsFilterBar
@@ -281,7 +162,7 @@ function InventoryInner({
         subcategory={subcategory} onSubcategoryChange={setSubcategory}
         acquired={acquired} onAcquiredChange={setAcquired}
         categories={categories} subcategories={subcategories}
-        names={(items ?? []).map((i) => i.name)}
+        names={items.map((i) => i.name)}
       />
 
       {error && (
@@ -295,7 +176,7 @@ function InventoryInner({
       )}
 
       {/* ---------------- Empty state ---------------- */}
-      {items !== null && filtered.length === 0 ? (
+      {filtered.length === 0 ? (
         <div className="card">
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
             <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-paper text-ink-faint">
@@ -328,7 +209,7 @@ function InventoryInner({
         <div className="card overflow-hidden">
           <ItemsMobileList
             items={paginatedItems} selectedIds={selectedIds} onToggleSelect={toggleOne}
-            onOpen={openEditModal} onMoveToPurgatory={moveToPurgatory}
+            onOpen={openEditModal} onMoveToPurgatory={actions.toPurgatory}
             onDelete={setDeletingItem}
           />
 
@@ -345,7 +226,7 @@ function InventoryInner({
             categoryOptions={categoryOptions}
             subOptions={subOptions}
             onOpen={openEditModal}
-            onMoveToPurgatory={moveToPurgatory}
+            onMoveToPurgatory={actions.toPurgatory}
             onDelete={setDeletingItem}
           />
 
@@ -356,27 +237,18 @@ function InventoryInner({
 
       <ItemEditorDrawer
         item={editingItem}
+        actions={actions}
         onClose={() => setEditingItem(null)}
-        onSaved={(saved) => {
-          setItems((prev) => (prev ? prev.map((it) => (it.id === saved.id ? { ...it, ...saved } : it)) : prev));
-          setEditingItem((cur) => (cur && cur.id === saved.id ? { ...cur, ...saved } : cur));
-        }}
-        onRemoved={(id) => {
-          setItems((prev) => (prev ? prev.filter((it) => it.id !== id) : prev));
-          setEditingItem(null);
-        }}
-        onDuplicated={(dup) => setItems((prev) => (prev ? [dup, ...prev] : [dup]))}
+        onReopen={setEditingItem}
       />
 
       <ItemsDialogs
         selectedCount={selectedIds.size}
         onClearSelection={clear}
-        bulkBusy={bulkBusy}
         onBulkAction={executeBulkAction}
         deletingItem={deletingItem}
         setDeletingItem={setDeletingItem}
-        deleteBusy={deleteBusy}
-        onDeleteItem={deleteItemPermanently}
+        onDeleteItem={deleteItem}
         confirmBulkDelete={confirmBulkDelete}
         setConfirmBulkDelete={setConfirmBulkDelete}
         confirmBulkPurgatory={confirmBulkPurgatory}
@@ -387,7 +259,7 @@ function InventoryInner({
       />
 
       {/* Spreadsheet Import Modal */}
-      <ImportModal isOpen={showImportModal} onClose={() => setShowImportModal(false)} onSuccess={load} />
+      <ImportModal isOpen={showImportModal} onClose={() => setShowImportModal(false)} onSuccess={() => writes.invalidate()} />
     </div>
   );
 }

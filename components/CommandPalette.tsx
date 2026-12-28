@@ -16,6 +16,7 @@ import {
   IconArrowUp,
 } from "@/components/icons";
 import { formatCategory, formatMoney } from "@/lib/format";
+import { useWrites } from "@/components/WritesProvider";
 import { useTypewriter } from "@/components/useTypewriter";
 
 interface PaletteItem {
@@ -25,7 +26,9 @@ interface PaletteItem {
   badge?: string;
   icon: React.ReactNode;
   category: "Actions" | "Navigation" | "Items";
-  onSelect: () => void;
+  /** The page it opens. Without one, `onSelect` runs. */
+  href?: string;
+  onSelect?: () => void;
 }
 
 interface InventorySearchItem {
@@ -39,6 +42,7 @@ interface InventorySearchItem {
 
 export function CommandPalette() {
   const router = useRouter();
+  const writes = useWrites();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -127,10 +131,7 @@ export function CommandPalette() {
         badge: "C",
         category: "Actions",
         icon: <IconPlus width={16} height={16} className="text-accent" />,
-        onSelect: () => {
-          setOpen(false);
-          router.push("/items/new");
-        },
+        href: "/items/new",
       },
       {
         id: "theme-toggle",
@@ -149,10 +150,7 @@ export function CommandPalette() {
         subtitle: "Possessions summary, charts & net quarter stats",
         category: "Navigation",
         icon: <IconHouse width={16} height={16} />,
-        onSelect: () => {
-          setOpen(false);
-          router.push("/");
-        },
+        href: "/",
       },
       {
         id: "nav-inventory",
@@ -160,10 +158,7 @@ export function CommandPalette() {
         subtitle: "Search, filter, and manage all owned possessions",
         category: "Navigation",
         icon: <IconBox width={16} height={16} />,
-        onSelect: () => {
-          setOpen(false);
-          router.push("/items");
-        },
+        href: "/items",
       },
       {
         id: "nav-purgatory",
@@ -171,10 +166,7 @@ export function CommandPalette() {
         subtitle: "Staging area for items you are testing living without",
         category: "Navigation",
         icon: <IconFlame width={16} height={16} className="text-clay" />,
-        onSelect: () => {
-          setOpen(false);
-          router.push("/purgatory");
-        },
+        href: "/purgatory",
       },
       {
         id: "nav-offloaded",
@@ -182,10 +174,7 @@ export function CommandPalette() {
         subtitle: "Historical record of sold, donated, and disposed items",
         category: "Navigation",
         icon: <IconArchive width={16} height={16} />,
-        onSelect: () => {
-          setOpen(false);
-          router.push("/offloaded");
-        },
+        href: "/offloaded",
       },
       {
         id: "nav-wishlist",
@@ -193,10 +182,7 @@ export function CommandPalette() {
         subtitle: "30-day impulse buffer & cooling-off tracker",
         category: "Navigation",
         icon: <IconHeart width={16} height={16} className="text-accent" />,
-        onSelect: () => {
-          setOpen(false);
-          router.push("/wishlist");
-        },
+        href: "/wishlist",
       },
       {
         id: "nav-account",
@@ -204,13 +190,10 @@ export function CommandPalette() {
         subtitle: "Custom categories, profile, backup export & storage",
         category: "Navigation",
         icon: <IconTag width={16} height={16} />,
-        onSelect: () => {
-          setOpen(false);
-          router.push("/account");
-        },
+        href: "/account",
       },
     ],
-    [router]
+    []
   );
 
   // Filter items based on query
@@ -246,14 +229,24 @@ export function CommandPalette() {
         badge: formatCategory(inv.category),
         category: "Items",
         icon: <IconBox width={15} height={15} className="text-muted" />,
-        onSelect: () => {
-          setOpen(false);
-          router.push(`/items/${inv.id}`);
-        },
+        href: `/items/${inv.id}`,
       }));
 
     return [...staticMatches, ...itemMatches];
-  }, [query, staticItems, inventoryItems, router]);
+  }, [query, staticItems, inventoryItems]);
+
+  const choose = (item: PaletteItem) => {
+    if (!item.href) return item.onSelect?.();
+    setOpen(false);
+    writes.beforeNavigate();
+    router.push(item.href);
+  };
+
+  // Load the highlighted result's skeleton, so choosing it shows something at once.
+  const selectedHref = open ? filteredItems[selectedIndex]?.href : undefined;
+  useEffect(() => {
+    if (selectedHref) router.prefetch(selectedHref);
+  }, [selectedHref, router]);
 
   // Adjust selectedIndex when list shrinks
   useEffect(() => {
@@ -273,7 +266,7 @@ export function CommandPalette() {
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (filteredItems[selectedIndex]) {
-        filteredItems[selectedIndex].onSelect();
+        choose(filteredItems[selectedIndex]);
       }
     }
   };
@@ -325,7 +318,7 @@ export function CommandPalette() {
               return (
                 <div
                   key={item.id}
-                  onClick={item.onSelect}
+                  onClick={() => choose(item)}
                   onMouseEnter={() => setSelectedIndex(index)}
                   className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition-colors ${
                     selected ? "bg-wash text-ink" : "text-ink-soft hover:bg-wash/60"
