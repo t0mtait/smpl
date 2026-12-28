@@ -10,7 +10,7 @@ import { quarterToIso, todayIn } from "@/lib/dates";
 import { isOffloadedItem } from "@/lib/domain";
 import { IconTrash } from "@/components/icons";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { compressImage } from "@/lib/image-compression";
+import { itemPhotoForm } from "@/lib/image-compression";
 import { requestAutoPhoto } from "@/lib/auto-photo-client";
 import { PasteImageButton } from "@/components/PasteImageButton";
 import { useImagePaste } from "@/components/useImagePaste";
@@ -71,7 +71,6 @@ export default function ItemForm({ item, initialCategories }: Props) {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
-  const userCategories = initialCategories;
 
   // Window-level shortcut listener for Command+Enter or Ctrl+Enter
   useEffect(() => {
@@ -264,13 +263,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
       // If a photo was selected, compress and upload it to /api/items/[id]/photo
       if (photoFile) {
         try {
-          const compressed = await compressImage(photoFile, {
-            maxWidth: 1600,
-            maxHeight: 1600,
-            quality: 0.82,
-          });
-          const fd = new FormData();
-          fd.append("photo", compressed);
+          const fd = await itemPhotoForm(photoFile);
           await fetch(`/api/items/${savedItemId}/photo`, {
             method: "POST",
             body: fd,
@@ -338,7 +331,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
               value={form.category}
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value, subcategory: "" }))}
             >
-              {(userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES).map((c) => (
+              {(initialCategories.length > 0 ? initialCategories.map((u) => u.category) : CATEGORIES).map((c) => (
                 <option key={c} value={c}>
                   {formatCategory(c)}
                 </option>
@@ -353,7 +346,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
               <option value="">None</option>
               {(() => {
                 const currentCat = (form.category || "").toLowerCase().trim();
-                const matched = userCategories.find(
+                const matched = initialCategories.find(
                   (u) => (u.category || "").toLowerCase().trim() === currentCat
                 );
                 const opts = matched?.subcategories || [];

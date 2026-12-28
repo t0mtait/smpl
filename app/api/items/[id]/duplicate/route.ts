@@ -2,7 +2,8 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { getItem, duplicateItem, setItemPhotoFile } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
-import { getFile, saveFile } from "@/lib/storage";
+import { getFile, saveItemPhoto } from "@/lib/storage";
+import { thumbName } from "@/lib/photo-names";
 import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -25,14 +26,19 @@ export async function POST(_req: Request, { params }: Ctx) {
   // (Reference-counted deletion still protects us if the copy fails.)
   if (original.photoPath) {
     try {
-      const file = await getFile(path.basename(original.photoPath));
+      const source = path.basename(original.photoPath);
+      const file = await getFile(source);
       if (file) {
         const ext = path.extname(original.photoPath).replace(".", "") || "jpg";
-        const filename = `u${user.id}-item-${item.id}-${Date.now()}.${ext}`;
-        await saveFile({
-          filename,
+        const thumbKey = thumbName(source);
+        const thumb = thumbKey ? await getFile(thumbKey).catch(() => null) : null;
+        const filename = await saveItemPhoto({
+          ownerId: user.id,
+          itemId: item.id,
+          ext,
           buffer: file.buffer,
           contentType: file.contentType || "application/octet-stream",
+          thumb: thumb?.buffer ?? null,
         });
         item = setItemPhotoFile(user.id, item.id, filename) ?? item;
       }

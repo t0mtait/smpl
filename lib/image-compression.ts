@@ -3,6 +3,7 @@
  * Compresses smartphone photos (often 5-15MB) down to ~150-350KB before upload,
  * conserving client bandwidth and VPS / S3 storage space.
  */
+import { THUMB_SIZE } from "./photo-names.ts";
 
 export interface CompressionOptions {
   maxWidth?: number;
@@ -103,6 +104,59 @@ export async function compressImage(
 
     reader.readAsDataURL(file);
   });
+}
+
+/** A square JPEG for lists, or null when this browser cannot read the image. */
+export async function createThumbnail(file: Blob): Promise<Blob | null> {
+  if (typeof window === "undefined" || typeof document === "undefined") return null;
+  if (file.type === "image/svg+xml") return null;
+  let url: string | null = null;
+  try {
+    url = URL.createObjectURL(file);
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    if (side === 0) return null;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = THUMB_SIZE;
+    canvas.height = THUMB_SIZE;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    // JPEG has no transparency.
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, THUMB_SIZE, THUMB_SIZE);
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(
+      img,
+      (img.naturalWidth - side) / 2,
+      (img.naturalHeight - side) / 2,
+      side,
+      side,
+      0,
+      0,
+      THUMB_SIZE,
+      THUMB_SIZE
+    );
+
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+    return blob?.type === "image/jpeg" ? blob : null;
+  } catch {
+    return null;
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
+/** The upload form for an item photo: the compressed photo and, if possible, its small copy. */
+export async function itemPhotoForm(file: File): Promise<FormData> {
+  const compressed = await compressImage(file, { maxWidth: 1600, maxHeight: 1600, quality: 0.82 });
+  const form = new FormData();
+  form.append("photo", compressed);
+  const thumb = await createThumbnail(compressed);
+  if (thumb) form.append("thumb", thumb, "thumb.jpg");
+  return form;
 }
 
 export function formatFileSize(bytes: number): string {

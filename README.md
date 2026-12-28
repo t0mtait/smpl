@@ -105,6 +105,7 @@ With R2/S3 configured, database snapshots are uploaded under `backups/`.
 
 - **Kept:** the 14 newest snapshots, plus the newest snapshot of each UTC day for 30 days.
 - **Deleted photos** stay in storage for 30 days, so restoring an older database does not leave broken images. Deleting an account removes its photos at once.
+- **Small copies** of new photos, used in lists, are kept, copied and deleted with their photo. If one is missing, the app shows the photo itself.
 - **Startup:** with no local database, the app restores the latest snapshot. If R2 cannot be read, it stops instead of starting empty, so existing backups are not overwritten.
 - **Snapshots contain the database only.** For a second copy of the photos, set up a backup bucket.
 

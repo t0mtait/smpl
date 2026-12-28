@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import type { Item } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
 import { isOffloadedItem } from "@/lib/domain";
-import { compressImage } from "@/lib/image-compression";
+import { itemPhotoForm } from "@/lib/image-compression";
 import { shouldAutoSelectInput } from "@/lib/device";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -194,9 +194,7 @@ export function ItemEditorDrawer({
     setPhotoBusy(true);
     setError(null);
     try {
-      const compressed = await compressImage(file, { maxWidth: 1600, maxHeight: 1600, quality: 0.82 });
-      const fd = new FormData();
-      fd.append("photo", compressed);
+      const fd = await itemPhotoForm(file);
       const res = await call(`/api/items/${item.id}/photo`, { method: "POST", body: fd });
       if (!res) return;
       if (!res.ok) {
@@ -354,7 +352,7 @@ export function ItemEditorDrawer({
       {/* Photo */}
       <div className="flex items-center gap-3">
         <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-line bg-wash">
-          <ItemPhoto src={photoPath ? `/api/photos/${photoPath}` : null} alt={item.name} />
+          <ItemPhoto src={photoPath ? `/api/photos/${photoPath}` : null} alt={item.name} size={80} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <input

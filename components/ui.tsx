@@ -1,4 +1,5 @@
 import { formatCategory, getCategoryStyle, getSubcategoryStyle } from "@/lib/format";
+import { listPhotoSrc } from "@/lib/photo-names";
 
 /** 28px thumbnail + name + location, used in table name cells. */
 export function ItemNameContent({
@@ -9,7 +10,7 @@ export function ItemNameContent({
   return (
     <span className="inline-flex max-w-full items-center gap-2 align-middle">
       <span className="h-7 w-7 shrink-0 overflow-hidden rounded-md border border-line-soft bg-wash [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-4 [&_svg]:w-4">
-        <ItemPhoto src={item.photoPath ? `/api/photos/${item.photoPath}` : null} alt="" />
+        <ItemPhoto src={listPhotoSrc(item.photoPath)} alt="" size={28} />
       </span>
       <span className="min-w-0">
         <span className="block truncate" title={item.name}>{item.name}</span>
@@ -106,10 +107,12 @@ export function ItemPhoto({
   src,
   alt,
   className = "",
+  size,
 }: {
   src?: string | null;
   alt: string;
   className?: string;
+  size?: number;
 }) {
   if (!src) {
     return (
@@ -123,7 +126,15 @@ export function ItemPhoto({
   }
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={alt} className={`h-full w-full object-cover ${className}`} />
+    <img
+      src={src}
+      alt={alt}
+      width={size}
+      height={size}
+      loading="lazy"
+      decoding="async"
+      className={`h-full w-full object-cover ${className}`}
+    />
   );
 }
 

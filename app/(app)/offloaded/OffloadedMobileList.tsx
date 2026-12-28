@@ -3,6 +3,7 @@
 import type { Item } from "@/lib/db";
 import { formatMoney, getItemStatusInfo } from "@/lib/format";
 import { CategoryTag, ItemPhoto, StatusTag } from "@/components/ui";
+import { listPhotoSrc } from "@/lib/photo-names";
 import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { IconTrash, IconUndo } from "@/components/icons";
 
@@ -60,8 +61,9 @@ export function OffloadedMobileList({
               className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line-soft bg-wash [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-5 [&_svg]:w-5"
             >
               <ItemPhoto
-                src={item.photoPath ? `/api/photos/${item.photoPath}` : null}
+                src={listPhotoSrc(item.photoPath)}
                 alt={item.name}
+                size={48}
               />
             </button>
 
