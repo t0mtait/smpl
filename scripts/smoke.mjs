@@ -1263,6 +1263,201 @@ try {
     await page.reload();
   });
 
+  // ---- Chart states (docs/chart-states.md) ----
+
+  // An account with nothing in it, for the empty states.
+  const bare = await browser.newContext({ viewport: DESKTOP });
+  const barePage = await bare.newPage();
+  barePage.setDefaultTimeout(10_000);
+  barePage.on("pageerror", (e) => pageErrors.push(e.message));
+  const bareTile = (name) => barePage.locator("section", { has: barePage.getByRole("heading", { name }) });
+  const bareQuarter = bareTile("Possessions by quarter");
+  const bareCategory = bareTile("Items by category");
+  const bareButton = (name) => bareQuarter.getByRole("button", { name, exact: true });
+
+  await step("an account without items says so in both charts", async () => {
+    const registered = await bare.request.post(`${base}/api/auth/register`, {
+      data: { email: "smoke.four@example.com", password: "smoke-test-password-4", name: "Fourth" },
+    });
+    assert(registered.status() === 201, `registration returned ${registered.status()}`);
+    const noCount = bareQuarter.getByText("No possession history yet.");
+    const noValue = bareQuarter.getByText("No valuation history yet.");
+    const heading = bareQuarter.getByRole("heading", { name: "Possessions by quarter" });
+    const pressed = async (name) => (await bareButton(name).getAttribute("aria-pressed")) === "true";
+    for (const width of [1440, 1024, 390]) {
+      const at = `at ${width}px`;
+      await barePage.setViewportSize({ width, height: 900 });
+      await barePage.goto(`${base}/`);
+      await barePage.waitForLoadState("networkidle");
+      await noCount.waitFor();
+      assert((await bareQuarter.locator("svg").count()) === 0, `${at}: the empty tile has a chart`);
+      assert(await heading.isVisible(), `${at}: no heading`);
+      assert(await pressed("Count"), `${at}: Count is not chosen`);
+      for (const [what, found] of [
+        ["heading", bareCategory.getByRole("heading", { name: "Items by category" })],
+        ["message", bareCategory.getByText("No items tracked yet.")],
+      ]) {
+        const shown = await found.locator("visible=true").count();
+        assert(shown === 1, `${at}: the category ${what} shows ${shown} times`);
+      }
+      const { height } = await bareQuarter.boundingBox();
+      await bareButton("Value").click();
+      await noValue.waitFor();
+      assert((await noCount.count()) === 0, `${at}: the count message stays`);
+      for (const part of [heading, bareButton("Count"), bareButton("Value")]) {
+        assert(await part.isVisible(), `${at}: the title or switch is gone`);
+      }
+      assert(await pressed("Value"), `${at}: Value is not chosen`);
+      const after = (await bareQuarter.boundingBox()).height;
+      assert(Math.abs(after - height) <= 1, `${at}: the tile was ${height}px tall, then ${after}px`);
+      await bareButton("Count").click();
+      await noCount.waitFor();
+      assert((await sideways(barePage)) <= 0, `${at}: the page scrolls sideways`);
+    }
+  });
+
+  await step("an empty Value view keeps the size of the tile", async () => {
+    const added = await bare.request.post(`${base}/api/items`, {
+      data: { name: "Unpriced chair", category: "furniture" },
+    });
+    assert(added.ok(), `adding an item returned ${added.status()}`);
+    const chart = bareQuarter.getByRole("img", { name: "Quarterly possession count", exact: true });
+    const message = bareQuarter.getByText("No valuation history yet.");
+    const same = (at, what, before, after, sides) => {
+      for (const side of sides) {
+        assert(Math.abs(after[side] - before[side]) <= 1, `${at}: ${what} ${side} was ${before[side]}, then ${after[side]}`);
+      }
+    };
+    for (const width of [1440, 1024, 768, 390]) {
+      const at = `at ${width}px`;
+      await barePage.setViewportSize({ width, height: 900 });
+      await barePage.goto(`${base}/`);
+      await barePage.waitForLoadState("networkidle");
+      await chart.waitFor();
+      const boxes = async () => ({
+        quarter: await bareQuarter.boundingBox(),
+        category: await bareCategory.boundingBox(),
+        value: await bareButton("Value").boundingBox(),
+      });
+      const before = await boxes();
+      await bareButton("Value").click();
+      await message.waitFor();
+      assert(await bareQuarter.getByRole("heading", { name: "Possessions by quarter" }).isVisible(), `${at}: no heading`);
+      const after = await boxes();
+      for (const tile of ["quarter", "category"]) {
+        same(at, `the ${tile} tile's`, before[tile], after[tile], ["x", "y", "width", "height"]);
+      }
+      same(at, "the Value button's", before.value, after.value, ["x", "y"]);
+      const tile = after.quarter;
+      const text = await message.boundingBox();
+      const [middle, centre] = [text.x + text.width / 2, tile.x + tile.width / 2];
+      assert(Math.abs(middle - centre) <= 2, `${at}: the message's centre is ${middle}, the tile's ${centre}`);
+      assert(text.x >= tile.x && text.x + text.width <= tile.x + tile.width, `${at}: the message is ${text.width}px wide in ${tile.width}px`);
+      assert(text.y >= tile.y && text.y + text.height <= tile.y + tile.height, `${at}: the message ends at ${text.y + text.height}, the tile at ${tile.y + tile.height}`);
+      await bareButton("Count").click();
+      await chart.waitFor();
+      const { height } = await bareQuarter.boundingBox();
+      assert(Math.abs(height - before.quarter.height) <= 1, `${at}: the tile was ${before.quarter.height}px tall, then ${height}px`);
+    }
+    await bare.close();
+  });
+
+  await step("a reload chooses Count again", async () => {
+    for (const width of [1440, 1024, 390]) {
+      const at = `at ${width}px`;
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/`);
+      await page.waitForLoadState("networkidle");
+      const button = (name) => quarterSection.getByRole("button", { name, exact: true });
+      await button("Value").click();
+      await quarterSvg("Quarterly total value").waitFor();
+      await page.reload();
+      await page.waitForLoadState("networkidle");
+      await quarterSvg("Quarterly possession count").waitFor();
+      assert((await button("Count").getAttribute("aria-pressed")) === "true", `${at}: Count is not chosen`);
+      assert((await button("Value").getAttribute("aria-pressed")) === "false", `${at}: Value is still chosen`);
+      assert((await quarterSvg("Quarterly total value").count()) === 0, `${at}: the value chart shows`);
+    }
+    await page.setViewportSize(DESKTOP);
+  });
+
+  await step("touching a quarter shows that quarter", async () => {
+    const data = await quarters();
+    const touch = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      storageState: await context.storageState(),
+    });
+    const p = await touch.newPage();
+    p.setDefaultTimeout(10_000);
+    p.on("pageerror", (e) => pageErrors.push(e.message));
+    await p.goto(`${base}/`);
+    await p.waitForLoadState("networkidle");
+    // A tap would also send mouse events, so send the touch alone and look before it ends.
+    await p.evaluate(() => {
+      window.mouseMoves = 0;
+      document.addEventListener("mousemove", () => window.mouseMoves++, true);
+    });
+    const cdp = await touch.newCDPSession(p);
+    const send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const tile = p.locator("section", { has: p.getByRole("heading", { name: "Possessions by quarter" }) });
+    const label = (i) => tile.getByText(`${data[i].quarter}:`, { exact: true });
+    const point = async (i) => {
+      const circle = tile.locator("circle").nth(i);
+      await circle.scrollIntoViewIfNeeded();
+      const box = await circle.boundingBox();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    await send("touchStart", [await point(1)]);
+    await label(1).waitFor();
+    await send("touchMove", [await point(5)]);
+    await label(5).waitFor();
+    await label(1).waitFor({ state: "detached" });
+    const moves = await p.evaluate(() => window.mouseMoves);
+    assert(moves === 0, `${moves} mouse moves came with the touch`);
+    await send("touchEnd", []);
+    await touch.close();
+    await page.setViewportSize(DESKTOP);
+  });
+
+  await step("the list scrolls under its title", async () => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(`${base}/`);
+    await listHint.waitFor();
+    const heading = categorySection.getByRole("heading", { name: "Items by category" }).locator("visible=true");
+    const row = categorySection.locator("ul li button").locator("visible=true").first();
+    const [title, first] = [await heading.boundingBox(), await row.boundingBox()];
+    const scrolled = await row.evaluate((el) => {
+      let box = el.parentElement;
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      box.scrollTop = box.scrollHeight;
+      return { by: box.scrollTop, top: box.getBoundingClientRect().top };
+    });
+    assert(scrolled.by > 0, "the list does not scroll");
+    const [after, moved] = [await heading.boundingBox(), await row.boundingBox()];
+    assert(moved.y < first.y, `the first row was at ${first.y}, then ${moved.y}`);
+    assert(Math.abs(after.x - title.x) <= 1 && Math.abs(after.y - title.y) <= 1, `the heading moved from ${title.y} to ${after.y}`);
+    assert(scrolled.top >= after.y + after.height - 1, `the list starts at ${scrolled.top}, the heading ends at ${after.y + after.height}`);
+    const onTop = await heading.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+    assert(onTop, "something covers the heading");
+    await page.setViewportSize(DESKTOP);
+  });
+
+  await step("the hint fits in the narrowest flow chart", async () => {
+    const hint = categorySection.getByText("Hover to inspect · Click a category to drill down or a subcategory to filter");
+    for (const width of [1260, 640]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/`);
+      await flowChart.waitFor();
+      assert(await hint.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), `the hint is cut at ${width}px`);
+      assert((await sideways(page)) <= 0, `the page scrolls sideways at ${width}px`);
+    }
+    await page.setViewportSize(DESKTOP);
+  });
+
   await step("a new item starts in the first category", async () => {
     await api("/api/user/categories", { action: "add_category", category: "aaa-smoke-first" });
     await page.goto(`${base}/items/new`);
