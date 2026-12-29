@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  # Three jobs side by side, so the slowest one sets the time.
+  # The jobs run side by side, so the slowest one sets the time.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -30,6 +30,10 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/2", "2/2"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,7 +48,7 @@ jobs:
       # No --with-deps: the runner has the libraries Chromium needs, and apt has
       # stalled for over ten minutes.
       - run: npx playwright install chromium
-      - run: npm run smoke
+      - run: npm run smoke -- ${{ matrix.part }}
 
   # The tables in WebKit, which needs system libraries: the image has them.
   # Keep its version the same as playwright in package.json.

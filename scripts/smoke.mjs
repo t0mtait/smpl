@@ -3,6 +3,7 @@
  *
  *   npm run smoke              # builds, then runs every area, several at once
  *   npm run smoke -- tiles     # builds, then runs one area (or more, by name)
+ *   npm run smoke -- 1/2       # builds, then runs the first half of the areas, as CI does
  *
  * The steps are grouped in areas (see AREAS). Each area runs in its own process,
  * with its own server, data directory and account, so areas never depend on each
@@ -77,7 +78,13 @@ const runAreas = async (names) => {
 
 const only = process.env.SMOKE_AREA;
 if (!only) {
-  const asked = process.argv.slice(2);
+  let asked = process.argv.slice(2);
+  const [, part, parts] = /^(\d+)\/(\d+)$/.exec(asked.join(" ")) ?? [];
+  if (part) asked = AREAS.filter((_, i) => i % Number(parts) === Number(part) - 1);
+  if (part && asked.length === 0) {
+    console.error(`${part}/${parts} has no areas.`);
+    process.exit(1);
+  }
   const unknown = asked.filter((name) => !AREAS.includes(name));
   if (unknown.length > 0) {
     console.error(`No such area: ${unknown.join(", ")}. The areas are: ${AREAS.join(", ")}.`);
