@@ -137,11 +137,29 @@ function ChartBone({ title }: { title: string }) {
   );
 }
 
+function TileBone({ title }: { title: string }) {
+  return (
+    <div className="card p-4">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <h2 className="display truncate text-[15px] leading-6">{title}</h2>
+      </div>
+      <Bone className="h-[72px]" />
+    </div>
+  );
+}
+
 export function DashboardSkeleton() {
   return (
-    <Skeleton className="grid items-stretch gap-4 lg:h-[calc(100dvh-6rem)] lg:min-h-[440px] lg:grid-cols-2 lg:grid-rows-[minmax(0,560px)] lg:content-center">
-      <ChartBone title="Possessions by quarter" />
-      <ChartBone title="Items by category" />
+    <Skeleton className="grid gap-4 lg:h-[calc(100dvh-6rem)] lg:min-h-[440px] lg:grid-rows-[auto_minmax(0,560px)] lg:content-center">
+      <div className="grid gap-4 md:grid-cols-3">
+        <TileBone title="End of life this quarter" />
+        <TileBone title="Wishlist" />
+        <TileBone title="Longest in Purgatory" />
+      </div>
+      <div className="grid min-h-0 items-stretch gap-4 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
+        <ChartBone title="Possessions by quarter" />
+        <ChartBone title="Items by category" />
+      </div>
     </Skeleton>
   );
 }

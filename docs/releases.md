@@ -207,4 +207,4 @@ There is no UI, so nothing to check at 1440px, 1024px or 390px. The existing smo
 
 ## Commit
 
-One commit: `feat: tag and release every push to master (GOSMPL-34)`. In the pull request text, say that merging it creates `v1.0.0`, and that someone who wants another starting version should push that tag to `master`'s current head before merging.
+One commit: `feat: tag and release every push to master (GOSMPL-34)`. In the pull request text, say that merging it creates `v1.0.0`, and that someone who wants another starting version should push the tag one step below it to `master`'s current head before merging (`v0.1.0` gives `v0.2.0` for a `feat:` commit).

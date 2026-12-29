@@ -1,6 +1,6 @@
 import { getUserById, listDisposals, listItems } from "./db.ts";
-import type { Item, Disposal } from "./db/types.ts";
-import { TERMINAL_STATUSES, isActiveOwnedItem } from "./domain.ts";
+import type { Item, Disposal, WishlistItem } from "./db/types.ts";
+import { TERMINAL_STATUSES, isActiveOwnedItem, isPurgatoryItem } from "./domain.ts";
 import { currentQuarterIn, daysSinceDateIn, quarterToOrder, orderToQuarter } from "./dates.ts";
 
 export interface Stats {
@@ -256,5 +256,57 @@ export function buildCategoryHierarchy(items: Item[]): CategoryHierarchy {
     totalCount,
     totalValue,
     categories,
+  };
+}
+
+export interface DashboardTiles {
+  /** Owned items whose Est. EOL is in the current quarter: the first 3, and how many there are. */
+  endOfLife: { total: number; items: { id: number; name: string; currentValue: number | null }[] };
+  /** `value` adds up the known prices. It is null when no price is known: that is not $0. */
+  wishlist: { count: number; value: number | null; unpriced: number };
+  /** The 3 items longest in Purgatory, and how many are there. */
+  purgatory: { total: number; items: { id: number; name: string; days: number | null }[] };
+}
+
+export function computeDashboardTiles(
+  items: Item[],
+  wishlist: WishlistItem[],
+  tz: string = "UTC",
+  now: Date = new Date()
+): DashboardTiles {
+  const thisQuarter = quarterToOrder(currentQuarterIn(tz, now));
+  // filter() copies, so sorting leaves the arrays passed in alone.
+  const due = items
+    .filter((i) => isActiveOwnedItem(i) && quarterToOrder(i.offloadedDate) === thisQuarter)
+    .sort(
+      (a, b) =>
+        (a.offloadedDate ?? "").localeCompare(b.offloadedDate ?? "") || a.name.localeCompare(b.name) || a.id - b.id
+    );
+  const prices = wishlist.map((w) => w.price).filter((price): price is number => price !== null);
+  const staged = items.filter(isPurgatoryItem).sort((a, b) => {
+    const [x, y] = [a.purgatoryDate ?? null, b.purgatoryDate ?? null];
+    if (x === y) return a.id - b.id;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return x.localeCompare(y) || a.id - b.id;
+  });
+
+  return {
+    endOfLife: {
+      total: due.length,
+      items: due.slice(0, 3).map((i) => ({ id: i.id, name: i.name, currentValue: i.currentValue })),
+    },
+    wishlist: {
+      count: wishlist.length,
+      value: prices.length === 0 ? null : prices.reduce((sum, price) => sum + price, 0),
+      unpriced: wishlist.length - prices.length,
+    },
+    purgatory: {
+      total: staged.length,
+      items: staged.slice(0, 3).map((i) => {
+        const days = daysSinceDateIn(i.purgatoryDate, tz, now);
+        return { id: i.id, name: i.name, days: days === null ? null : Math.max(0, days) };
+      }),
+    },
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatCategory, formatMoney } from "@/lib/format";
@@ -56,6 +56,28 @@ function TileHeader({ children }: { children?: ReactNode }) {
   );
 }
 
+/** Screen pixels per chart unit, so labels can keep one size. */
+function useChartScale(width: number, height: number): [RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [scale, setScale] = useState(0.75);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const box = entry.contentRect;
+      // Hidden in narrow tiles, where the size is 0.
+      if (box.width > 0 && box.height > 0) setScale(Math.min(box.width / width, box.height / height));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [width, height]);
+
+  return [ref, scale];
+}
+
+const shortLabel = (label: string) => (label.length > 14 ? `${label.slice(0, 13).trimEnd()}…` : label);
+
 /**
  * 2-level Sankey distribution chart:
  * Categories -> Subcategories, with proportional node/ribbon sizes,
@@ -86,7 +108,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
   const H = Math.max(480, Math.min(680, totalSubs * 26 + sortedCats.length * 14 + padY * 2));
   const barW = 14;
   const leftBarW = 28;
-  const x0 = 10; // Left bar x (Categories in overview, Selected Category in drill-down)
+  const x0 = 128; // Left bar x, with room for names beside it (Categories in overview, Selected Category in drill-down)
   const x2 = W - 10 - barW; // Right bar x (Subcategories)
 
   const catGap = sortedCats.length > 1 ? Math.min(10, Math.max(4, Math.floor(60 / sortedCats.length))) : 0;
@@ -223,6 +245,31 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
       subs,
     });
   });
+
+  const [chartRef, scale] = useChartScale(W, H);
+
+  // Names go top to bottom, and one that would overlap the last one shown is left out.
+  const named = new Set<string>();
+  let lastNameY = -Infinity;
+  for (const cat of catLayouts) {
+    const midY = (cat.yTop + cat.yBot) / 2;
+    if (midY - lastNameY >= 14 / scale) {
+      named.add(cat.category);
+      lastNameY = midY;
+    }
+  }
+  const nameBeside = (label: string, y: number) => (
+    <text
+      x={x0 - 8}
+      y={y}
+      textAnchor="end"
+      dominantBaseline="central"
+      fontSize={11 / scale}
+      className="pointer-events-none fill-chart-ink"
+    >
+      {shortLabel(label)}
+    </text>
+  );
 
   // Active inspection info for the top summary bar
   const selectedCatIdx = selectedCategory
@@ -379,10 +426,10 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
       )}
 
       {/* Responsive Sankey SVG */}
-      <div className="relative flex-1 min-h-0 w-full">
+      <div ref={chartRef} className="relative flex-1 min-h-0 w-full">
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full h-full select-none lg:absolute lg:inset-0"
+          className="w-full h-full select-none overflow-visible lg:absolute lg:inset-0"
           role="img"
           aria-label="Hierarchical category and subcategory distribution Sankey chart"
           onMouseLeave={() => {
@@ -440,6 +487,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                   setHoveredSub(null);
                 }}
               >
+                <rect x={0} y={rootYTop} width={x0 + leftBarW} height={rootH} fill="transparent" />
                 <rect
                   x={x0}
                   y={rootYTop}
@@ -451,6 +499,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                   className="stroke-card"
                   strokeWidth="1"
                 />
+                {nameBeside(drilledLayout.label, rootYTop + rootH / 2)}
               </g>
 
               {/* Right Node Bars: Subcategories */}
@@ -541,6 +590,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                     }}
                     onClick={() => handleDrillCategory(cat.category, midY)}
                   >
+                    <rect x={0} y={cat.yTop} width={x0 + leftBarW} height={h} fill="transparent" />
                     <rect
                       x={x0}
                       y={cat.yTop}
@@ -552,6 +602,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                       className="stroke-card transition-opacity duration-200"
                       strokeWidth="1"
                     />
+                    {named.has(cat.category) && nameBeside(cat.label, midY)}
                   </g>
                 );
               })}

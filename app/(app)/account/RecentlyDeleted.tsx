@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { IconChevronDown } from "@/components/icons";
 
 export interface DeletedEntry {
   id: number;
@@ -12,6 +13,7 @@ export interface DeletedEntry {
 
 export default function RecentlyDeleted({ items }: { items: DeletedEntry[] }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,28 +39,44 @@ export default function RecentlyDeleted({ items }: { items: DeletedEntry[] }) {
 
   return (
     <section className="mt-4" aria-labelledby="recently-deleted">
-      <h3 id="recently-deleted" className="text-sm font-medium text-ink">
-        Recently deleted
+      <h3 className="text-sm font-medium text-ink">
+        <button
+          type="button"
+          id="recently-deleted"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="inline-flex min-h-[44px] items-center gap-1.5 sm:min-h-0"
+        >
+          <IconChevronDown
+            aria-hidden="true"
+            width={14}
+            height={14}
+            className={`transition-transform ${open ? "rotate-180" : ""}`}
+          />
+          Recently deleted ({items.length})
+        </button>
       </h3>
-      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
-      <ul className="mt-2 max-h-64 divide-y divide-line-soft overflow-y-auto rounded-lg border border-line">
-        {items.map((item) => (
-          <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm text-ink">{item.name}</p>
-              <p className="text-xs text-muted">Deleted {item.deletedOn}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void restore(item.id)}
-              disabled={busyId !== null}
-              className="btn-secondary shrink-0 px-3 py-1 text-xs"
-            >
-              {busyId === item.id ? "Restoring…" : "Restore"}
-            </button>
-          </li>
-        ))}
-      </ul>
+      {open && error && <p className="mt-1 text-xs text-danger">{error}</p>}
+      {open && (
+        <ul className="mt-2 max-h-64 divide-y divide-line-soft overflow-y-auto rounded-lg border border-line">
+          {items.map((item) => (
+            <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm text-ink">{item.name}</p>
+                <p className="text-xs text-muted">Deleted {item.deletedOn}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void restore(item.id)}
+                disabled={busyId !== null}
+                className="btn-secondary shrink-0 px-3 py-1 text-xs"
+              >
+                {busyId === item.id ? "Restoring…" : "Restore"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
