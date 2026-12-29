@@ -1,7 +1,7 @@
 "use client";
 
 import type { User } from "@/lib/db";
-import { IconCloud, IconExport, IconHierarchy, IconSparkles } from "@/components/icons";
+import { IconExport, IconHierarchy, IconSparkles } from "@/components/icons";
 
 type Interval = "trial" | "monthly" | "yearly";
 
@@ -32,7 +32,7 @@ export default function SubscriptionSection({
     return (
       <section id="subscription" className="card p-4 sm:p-5 scroll-mt-6 h-full">
         <h2 className="display text-lg">Membership & plan</h2>
-        <p className="mt-1 text-xs text-muted">Everything is included on your own server.</p>
+        <p className="mt-1 text-xs text-muted">Billing is unavailable in this environment.</p>
       </section>
     );
   }
@@ -241,19 +241,6 @@ export default function SubscriptionSection({
             </div>
           </div>
         )}
-
-        {/* Self-Hosting note */}
-        <div className="mt-2.5 border-t border-line-soft pt-2.5 shrink-0">
-          <div className="flex items-start gap-2 text-[11px] text-muted leading-relaxed">
-            <span className="font-semibold text-accent shrink-0 flex items-center gap-1">
-              <IconCloud width={12} height={12} />
-              Self-Hosting:
-            </span>
-            <span>
-              Self-hostable with Docker (MIT) — see the README for the one-command setup.
-            </span>
-          </div>
-        </div>
       </section>
   );
 }

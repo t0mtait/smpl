@@ -16,6 +16,7 @@ import {
   restoreWishlistItem,
 } from "../lib/db.ts";
 import { parseGuestAvoided } from "../lib/guest-wishlist.ts";
+import { fitTextFontSize } from "../lib/share-types.ts";
 import { cleanupOrphanedPhotos, purgeExpiredPhotos } from "../lib/storage.ts";
 import { formatFileSize } from "../lib/image-compression.ts";
 import { createZip } from "../lib/zip.ts";
@@ -203,6 +204,13 @@ async function run() {
   check("analytics counted guest_cooldown_add", summary.counts.guest_cooldown_add >= 1);
   check("analytics counted signup", summary.counts.signup >= 1);
   eq("analytics ignored unknown event", summary.counts.unknown_ignored_event, undefined);
+
+  // 7. Share card metric font sizing
+  const measure = (text: string) => (px: number) => text.length * px * 0.58;
+  eq("fitTextFontSize keeps 44px when text fits", fitTextFontSize(measure("$420"), 194, 44, 20), 44);
+  const longSize = fitTextFontSize(measure("$1,250,000"), 194, 44, 20);
+  check("fitTextFontSize shrinks long currency to fit 194px", longSize < 44 && measure("$1,250,000")(longSize) <= 194);
+  eq("fitTextFontSize clamps at minPx", fitTextFontSize(measure("$123,456,789,012"), 194, 44, 20), 20);
 
   console.log(`\nFeatures tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) process.exit(1);

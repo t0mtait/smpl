@@ -29,11 +29,11 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "smpl. — stop impulse buys. Wait 30 days.",
   description:
-    "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Free, open-source and ad-free.",
+    "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Private and ad-free.",
   openGraph: {
     title: "smpl. — stop impulse buys. Wait 30 days.",
     description:
-      "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Free, open-source and ad-free.",
+      "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Private and ad-free.",
     url: "https://gosmpl.app",
     siteName: "smpl.",
     images: [
@@ -51,7 +51,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "smpl. — stop impulse buys. Wait 30 days.",
     description:
-      "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Free, open-source and ad-free.",
+      "Stop impulse buying with a 30-day wishlist cooldown — and keep a calm, private home for everything you already own. Private and ad-free.",
     images: ["/og-image.png"],
   },
 };
@@ -187,10 +187,6 @@ export default async function WelcomePage() {
               <span className="inline-flex items-center gap-1.5 font-medium text-ink-soft">
                 <span className="font-bold text-accent">✓</span> 100% private &amp; ad-free
               </span>
-              <span className="hidden text-line-strong sm:inline">•</span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-ink-soft">
-                <span className="font-bold text-accent">✓</span> Self-hostable with Docker (MIT)
-              </span>
             </div>
           </div>
           <GuestCooldown />
@@ -322,15 +318,9 @@ export default async function WelcomePage() {
                   </tr>
                   <tr>
                     <td className="break-words px-2.5 py-3.5 sm:px-4 font-semibold text-ink">Data Ownership</td>
-                    <td className="bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">1-click JSON export on every plan, CSV on Pro. Downgrades never delete your data</td>
+                    <td className="rounded-b-lg bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">1-click JSON export on every plan, CSV on Pro. Downgrades never delete your data</td>
                     <td className="break-words px-2.5 py-3.5 sm:px-4 text-muted">Manual local files</td>
                     <td className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 text-muted">Proprietary exports with broken images</td>
-                  </tr>
-                  <tr>
-                    <td className="break-words px-2.5 py-3.5 sm:px-4 font-semibold text-ink">Self-Hosting</td>
-                    <td className="rounded-b-lg bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">Self-hostable with Docker (MIT), your data stays on your machine</td>
-                    <td className="break-words px-2.5 py-3.5 sm:px-4 text-muted">Local files only, no sync or web UI</td>
-                    <td className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 text-muted">Proprietary cloud only, no self-hosting</td>
                   </tr>
                 </tbody>
               </table>
@@ -367,7 +357,6 @@ export default async function WelcomePage() {
                     <Check>Money-not-spent counter</Check>
                     <Check>Limited custom categories</Check>
                     <Check>Download your data as JSON</Check>
-                    <Check>Self-hostable with Docker (MIT)</Check>
                   </ul>
                 </div>
                 <div className="mt-7">

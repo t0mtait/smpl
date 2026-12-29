@@ -145,20 +145,20 @@ async function syncChecks(): Promise<void> {
   check("a Stripe error propagates", threw);
 }
 
-/* ---------------------------------------------------------- self-hosted */
-async function selfHostedChecks(): Promise<void> {
-  const host = db.createUser("self@example.com", "Self", "x");
+/* ------------------------------------------------- unconfigured billing */
+async function noBillingBypassChecks(): Promise<void> {
+  const user = db.createUser("free-no-stripe@example.com", "FreeUser", "x");
   const key = process.env.STRIPE_SECRET_KEY;
   delete process.env.STRIPE_SECRET_KEY;
-  const open = db.getUserById(host.id)!;
-  eq("without billing a Free user reads as premium", open.plan, "premium");
-  check("and may export CSV", canDownloadExport(open.plan, "csv"));
+  const loaded = db.getUserById(user.id)!;
+  eq("without Stripe key a Free user stays free", loaded.plan, "free");
+  check("and cannot export CSV", !canDownloadExport(loaded.plan, "csv"));
   process.env.STRIPE_SECRET_KEY = key;
-  eq("with billing back they read as Free", db.getUserById(host.id)!.plan, "free");
+  eq("with Stripe key they remain free", db.getUserById(user.id)!.plan, "free");
 }
 
 syncChecks()
-  .then(selfHostedChecks)
+  .then(noBillingBypassChecks)
   .then(() => {
     console.log(`\nBilling tests: ${passed} passed, ${failed} failed.`);
     if (failed > 0) process.exit(1);

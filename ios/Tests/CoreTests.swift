@@ -211,6 +211,8 @@ final class SharingTests: XCTestCase {
     func testListsUseTheSmallCopyOnlyWhenThereIsOne() {
         XCTAssertEqual(PhotoPath.list("u1-item-2-170-t.jpg"), "/api/photos/u1-item-2-170-t.jpg/thumb")
         XCTAssertEqual(PhotoPath.list("u1-item-w2-170-t.webp"), "/api/photos/u1-item-w2-170-t.webp/thumb")
+        XCTAssertEqual(PhotoPath.list("u1-item-2-170-tw.webp"), "/api/photos/u1-item-2-170-tw.webp/thumb")
+        XCTAssertEqual(PhotoPath.list("u1-item-w2-170-tw.webp"), "/api/photos/u1-item-w2-170-tw.webp/thumb")
         XCTAssertEqual(PhotoPath.list("u1-item-2-170.jpg"), "/api/photos/u1-item-2-170.jpg")
     }
 }
@@ -270,6 +272,41 @@ final class ThemeTokensTests: XCTestCase {
         XCTAssertEqual(actual.r, expected.0, label)
         XCTAssertEqual(actual.g, expected.1, label)
         XCTAssertEqual(actual.b, expected.2, label)
+    }
+
+    func testLightPaletteMatchesGlobalsCss() {
+        assertRGB(ThemeTokens.paper.light, (241, 238, 230))
+        assertRGB(ThemeTokens.card.light, (255, 255, 255))
+        assertRGB(ThemeTokens.wash.light, (232, 228, 219))
+        assertRGB(ThemeTokens.line.light, (206, 200, 189))
+        assertRGB(ThemeTokens.lineSoft.light, (222, 217, 207))
+        assertRGB(ThemeTokens.ink.light, (22, 21, 18))
+        assertRGB(ThemeTokens.inkSoft.light, (52, 51, 45))
+        assertRGB(ThemeTokens.muted.light, (82, 79, 71))
+        assertRGB(ThemeTokens.brand.light, (22, 21, 18))
+        assertRGB(ThemeTokens.brandFg.light, (247, 245, 240))
+        assertRGB(ThemeTokens.accent.light, (53, 84, 47))
+        assertRGB(ThemeTokens.accentSoft.light, (226, 237, 221))
+        assertRGB(ThemeTokens.clay.light, (130, 66, 40))
+        assertRGB(ThemeTokens.claySoft.light, (248, 233, 225))
+        assertRGB(ThemeTokens.danger.light, (160, 20, 20))
+        assertRGB(ThemeTokens.dangerSoft.light, (252, 236, 234))
+
+        let expected: [((Int, Int, Int), (Int, Int, Int))] = [
+            ((53, 84, 47), (226, 237, 221)),
+            ((130, 66, 40), (248, 233, 225)),
+            ((48, 73, 102), (228, 236, 244)),
+            ((102, 78, 8), (249, 239, 210)),
+            ((94, 62, 100), (238, 231, 241)),
+            ((29, 86, 82), (224, 239, 238)),
+            ((118, 56, 65), (245, 229, 231)),
+            ((82, 79, 71), (232, 228, 219)),
+        ]
+        for (idx, pair) in expected.enumerated() {
+            let chip = ThemeTokens.chip(idx + 1)
+            assertRGB(chip.fg.light, pair.0, "light chip \(idx + 1) fg")
+            assertRGB(chip.bg.light, pair.1, "light chip \(idx + 1) bg")
+        }
     }
 
     func testDarkPaletteMatchesGlobalsCss() {

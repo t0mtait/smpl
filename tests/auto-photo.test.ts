@@ -1,4 +1,9 @@
 /** Photo matching and the Openverse client. No network: fetch is injected. */
+import fs from "node:fs";
+import path from "node:path";
+import sharp from "sharp";
+import { UPLOAD_DIR } from "../lib/db.ts";
+import { thumbName } from "../lib/photo-names.ts";
 import {
   autoPhotoConfig,
   downloadPhoto,
@@ -7,6 +12,7 @@ import {
   photoQueryKey,
   pickPhoto,
   resetAutoPhotoState,
+  storeAutoPhoto,
 } from "../lib/auto-photo.ts";
 
 let failed = 0;
@@ -74,6 +80,59 @@ async function main() {
   check("jpeg is accepted", (await downloadPhoto(ID, bytes("image/jpeg")))?.ext === "jpg");
   check("html is refused", (await downloadPhoto(ID, bytes("text/html"))) === null);
   check("bad id is never fetched", (await downloadPhoto("../x", bytes("image/jpeg"))) === null);
+
+  // storeAutoPhoto: white-bg produces -tw.webp + .thumb.webp; colored produces .jpg without -tw
+  const whiteRaw = new Uint8Array(120 * 120 * 4);
+  for (let y = 0; y < 120; y++) {
+    for (let x = 0; x < 120; x++) {
+      const subject = x >= 35 && x < 85 && y >= 35 && y < 85;
+      const o = (y * 120 + x) * 4;
+      whiteRaw[o] = subject ? 40 : 255;
+      whiteRaw[o + 1] = subject ? 110 : 255;
+      whiteRaw[o + 2] = subject ? 190 : 255;
+      whiteRaw[o + 3] = 255;
+    }
+  }
+  const whiteJpg = await sharp(whiteRaw, { raw: { width: 120, height: 120, channels: 4 } })
+    .jpeg({ quality: 92 })
+    .toBuffer();
+  const cutoutFile = await storeAutoPhoto(7, 42, {
+    buffer: whiteJpg,
+    ext: "jpg",
+    contentType: "image/jpeg",
+  });
+  const cutoutThumb = thumbName(cutoutFile);
+  check(
+    "storeAutoPhoto white-bg saves -tw.webp and .thumb.webp",
+    /-tw\.webp$/.test(cutoutFile) &&
+      cutoutThumb !== null &&
+      cutoutThumb.endsWith(".thumb.webp") &&
+      fs.existsSync(path.join(UPLOAD_DIR, cutoutFile)) &&
+      fs.existsSync(path.join(UPLOAD_DIR, cutoutThumb))
+  );
+
+  const coloredRaw = new Uint8Array(120 * 120 * 4);
+  for (let i = 0; i < coloredRaw.length; i += 4) {
+    coloredRaw[i] = 60;
+    coloredRaw[i + 1] = 120;
+    coloredRaw[i + 2] = 70;
+    coloredRaw[i + 3] = 255;
+  }
+  const coloredJpg = await sharp(coloredRaw, { raw: { width: 120, height: 120, channels: 4 } })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+  const plainFile = await storeAutoPhoto(7, 43, {
+    buffer: coloredJpg,
+    ext: "jpg",
+    contentType: "image/jpeg",
+  });
+  check(
+    "storeAutoPhoto colored saves .jpg without -tw and without thumb",
+    /^u7-item-43-\d+\.jpg$/.test(plainFile) &&
+      !plainFile.includes("-tw") &&
+      thumbName(plainFile) === null &&
+      fs.existsSync(path.join(UPLOAD_DIR, plainFile))
+  );
 
   console.log(failed ? `\n${failed} failed` : "\nAll auto-photo checks passed");
   process.exit(failed ? 1 : 0);

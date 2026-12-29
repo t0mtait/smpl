@@ -6,7 +6,9 @@
  * timestamps are converted to that calendar before any days are counted.
  */
 import {
+  addDaysToDate,
   currentQuarterIn,
+  dayDiff,
   daysSinceDateIn,
   instantToDateIn,
   isValidTimezone,
@@ -123,6 +125,25 @@ const lateLA = new Date("2026-03-11T06:30:00Z");
   eq("quarterToOrder from YYYY QN", quarterToOrder("2025 Q2"), 2025 * 4 + 2);
   eq("orderToQuarter Q4 2026", orderToQuarter(2026 * 4 + 4), "Q4 2026");
   eq("orderToQuarter Q1 2025", orderToQuarter(2025 * 4 + 1), "Q1 2025");
+}
+
+/* --------------------------------------------- addDaysToDate & dayDiff */
+
+{
+  eq("addDaysToDate month rollover", addDaysToDate("2026-01-31", 1), "2026-02-01");
+  eq("addDaysToDate year rollover", addDaysToDate("2026-12-30", 5), "2027-01-04");
+  eq("addDaysToDate leap year feb 29", addDaysToDate("2024-02-28", 1), "2024-02-29");
+  eq("addDaysToDate leap year to mar 1", addDaysToDate("2024-02-29", 1), "2024-03-01");
+  eq("addDaysToDate non-leap year to mar 1", addDaysToDate("2025-02-28", 1), "2025-03-01");
+  eq("addDaysToDate negative days", addDaysToDate("2026-03-01", -2), "2026-02-27");
+  eq("addDaysToDate invalid date returns null", addDaysToDate("2026-02-30", 1), null);
+  eq("addDaysToDate invalid string returns null", addDaysToDate("bad", 5), null);
+
+  eq("dayDiff positive", dayDiff("2026-03-10", "2026-03-01"), 9);
+  eq("dayDiff zero", dayDiff("2026-03-10", "2026-03-10"), 0);
+  eq("dayDiff negative", dayDiff("2026-03-01", "2026-03-10"), -9);
+  eq("dayDiff across leap day", dayDiff("2024-03-01", "2024-02-28"), 2);
+  eq("dayDiff invalid returns null", dayDiff("bad", "2026-03-01"), null);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

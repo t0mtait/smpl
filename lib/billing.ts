@@ -28,7 +28,7 @@ export interface SubscriptionState {
   renewsAt: string | null;
 }
 
-/** False on a self-hosted install with no Stripe key. Read at call time. */
+/** False when Stripe is not configured. Read at call time. */
 export function isBillingEnabled(): boolean {
   return Boolean(process.env.STRIPE_SECRET_KEY);
 }

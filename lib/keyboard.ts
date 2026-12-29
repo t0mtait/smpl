@@ -24,3 +24,26 @@ export function handleFormQuickSave(e: KeyboardEvent<HTMLFormElement>) {
     }
   }
 }
+
+/**
+ * Page delta for Left/Right arrow navigation in paginated lists.
+ * Ignored when modifiers are held, the event was already handled, a form field
+ * is focused, or a dialog is open.
+ */
+export function paginationArrowDelta(
+  e: {
+    key: string;
+    metaKey: boolean;
+    ctrlKey: boolean;
+    altKey: boolean;
+    shiftKey: boolean;
+    defaultPrevented?: boolean;
+  },
+  ctx: { isFormField: boolean; dialogOpen: boolean }
+): -1 | 0 | 1 {
+  if (e.defaultPrevented || ctx.isFormField || ctx.dialogOpen) return 0;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return 0;
+  if (e.key === "ArrowLeft") return -1;
+  if (e.key === "ArrowRight") return 1;
+  return 0;
+}

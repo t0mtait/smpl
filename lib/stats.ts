@@ -2,7 +2,16 @@ import { getUserById, listDisposals, listItems } from "./db.ts";
 import type { Item, Disposal, WishlistItem } from "./db/types.ts";
 import { TERMINAL_STATUSES, isActiveOwnedItem, isPurgatoryItem } from "./domain.ts";
 export { quarterlySegmentTone, type QuarterlySegmentTone } from "./domain.ts";
-import { currentQuarterIn, daysSinceDateIn, quarterToOrder, orderToQuarter } from "./dates.ts";
+import {
+  addDaysToDate,
+  currentQuarterIn,
+  dayDiff,
+  daysSinceDateIn,
+  instantToDateIn,
+  orderToQuarter,
+  quarterToOrder,
+  todayIn,
+} from "./dates.ts";
 
 export interface Stats {
   totalItems: number;
@@ -260,14 +269,36 @@ export function buildCategoryHierarchy(items: Item[]): CategoryHierarchy {
   };
 }
 
+export interface WishlistTimelinePoint {
+  date: string;
+  daysFromNow: number;
+  count: number;
+  items: { id: number; name: string; price: number | null }[];
+}
+
+export interface EolTimelinePoint {
+  quarter: string;
+  quartersFromNow: number;
+  count: number;
+  items: { id: number; name: string; offloadedDate: string }[];
+}
+
 export interface DashboardTiles {
-  /** Owned items with an Est. EOL: the 10 soonest, and how many there are. */
+  /** Owned items with an Est. EOL: the 10 soonest, and how many there are, plus quarterly timeline buckets. */
   endOfLife: {
     total: number;
+    currentQuarter: string;
     items: { id: number; name: string; currentValue: number | null; offloadedDate: string }[];
+    timeline: EolTimelinePoint[];
   };
   /** `value` adds up the known prices. It is null when no price is known: that is not $0. */
-  wishlist: { count: number; value: number | null; unpriced: number };
+  wishlist: {
+    count: number;
+    value: number | null;
+    unpriced: number;
+    today: string;
+    timeline: WishlistTimelinePoint[];
+  };
   /** The 3 items longest in Purgatory, and how many are there. */
   purgatory: { total: number; items: { id: number; name: string; days: number | null }[] };
 }
@@ -287,6 +318,59 @@ export function computeDashboardTiles(
       (a, b) =>
         a.offloadedDate.localeCompare(b.offloadedDate) || a.name.localeCompare(b.name) || a.id - b.id
     );
+
+  const curQuarter = currentQuarterIn(tz, now);
+  const curOrder = quarterToOrder(curQuarter)!;
+  const eolBuckets = new Map<
+    number,
+    { quarter: string; items: { id: number; name: string; offloadedDate: string }[] }
+  >();
+  for (const item of due) {
+    const ord = Math.max(quarterToOrder(item.offloadedDate)!, curOrder);
+    const quartersFromNow = ord - curOrder;
+    const quarter = orderToQuarter(ord);
+    let bucket = eolBuckets.get(quartersFromNow);
+    if (!bucket) {
+      bucket = { quarter, items: [] };
+      eolBuckets.set(quartersFromNow, bucket);
+    }
+    bucket.items.push({ id: item.id, name: item.name, offloadedDate: item.offloadedDate });
+  }
+  const eolTimeline: EolTimelinePoint[] = [...eolBuckets.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([quartersFromNow, bucket]) => ({
+      quarter: bucket.quarter,
+      quartersFromNow,
+      count: bucket.items.length,
+      items: bucket.items,
+    }));
+
+  const today = todayIn(tz, now);
+  const wishBuckets = new Map<
+    number,
+    { date: string; items: { id: number; name: string; price: number | null }[] }
+  >();
+  for (const w of wishlist) {
+    const start = instantToDateIn(w.createdAt, tz);
+    const rawEnd = addDaysToDate(start, Math.max(0, w.cooldownDays)) ?? today;
+    const days = Math.max(0, dayDiff(rawEnd, today) ?? 0);
+    const date = days === 0 ? today : rawEnd;
+    let bucket = wishBuckets.get(days);
+    if (!bucket) {
+      bucket = { date, items: [] };
+      wishBuckets.set(days, bucket);
+    }
+    bucket.items.push({ id: w.id, name: w.name, price: w.price });
+  }
+  const wishlistTimeline: WishlistTimelinePoint[] = [...wishBuckets.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([days, bucket]) => ({
+      date: bucket.date,
+      daysFromNow: days,
+      count: bucket.items.length,
+      items: bucket.items.sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id),
+    }));
+
   const prices = wishlist.map((w) => w.price).filter((price): price is number => price !== null);
   const staged = items.filter(isPurgatoryItem).sort((a, b) => {
     const [x, y] = [a.purgatoryDate ?? null, b.purgatoryDate ?? null];
@@ -299,17 +383,21 @@ export function computeDashboardTiles(
   return {
     endOfLife: {
       total: due.length,
+      currentQuarter: curQuarter,
       items: due.slice(0, 10).map((i) => ({
         id: i.id,
         name: i.name,
         currentValue: i.currentValue,
         offloadedDate: i.offloadedDate,
       })),
+      timeline: eolTimeline,
     },
     wishlist: {
       count: wishlist.length,
       value: prices.length === 0 ? null : prices.reduce((sum, price) => sum + price, 0),
       unpriced: wishlist.length - prices.length,
+      today,
+      timeline: wishlistTimeline,
     },
     purgatory: {
       total: staged.length,

@@ -1,4 +1,4 @@
-import { isQuickSaveKey } from "../lib/keyboard.ts";
+import { isQuickSaveKey, paginationArrowDelta } from "../lib/keyboard.ts";
 
 function check(desc: string, condition: boolean) {
   if (!condition) {
@@ -34,4 +34,18 @@ check("metaKey + 's' is not quick save key", !isQuickSaveKey({ metaKey: true, ct
 // 8. Ctrl + another key is NOT quick save
 check("ctrlKey + 'k' is not quick save key", !isQuickSaveKey({ metaKey: false, ctrlKey: true, key: "k" } as any));
 
-console.log("\n8 passed, 0 failed\n");
+// 9. ArrowLeft / ArrowRight pagination delta
+const plain = { metaKey: false, ctrlKey: false, altKey: false, shiftKey: false };
+const openCtx = { isFormField: false, dialogOpen: false };
+check("plain ArrowLeft returns -1", paginationArrowDelta({ ...plain, key: "ArrowLeft" }, openCtx) === -1);
+check("plain ArrowRight returns 1", paginationArrowDelta({ ...plain, key: "ArrowRight" }, openCtx) === 1);
+check("metaKey + ArrowRight returns 0", paginationArrowDelta({ ...plain, metaKey: true, key: "ArrowRight" }, openCtx) === 0);
+check("ctrlKey + ArrowLeft returns 0", paginationArrowDelta({ ...plain, ctrlKey: true, key: "ArrowLeft" }, openCtx) === 0);
+check("altKey + ArrowLeft returns 0", paginationArrowDelta({ ...plain, altKey: true, key: "ArrowLeft" }, openCtx) === 0);
+check("shiftKey + ArrowRight returns 0", paginationArrowDelta({ ...plain, shiftKey: true, key: "ArrowRight" }, openCtx) === 0);
+check("defaultPrevented ArrowRight returns 0", paginationArrowDelta({ ...plain, defaultPrevented: true, key: "ArrowRight" }, openCtx) === 0);
+check("ArrowRight in form field returns 0", paginationArrowDelta({ ...plain, key: "ArrowRight" }, { isFormField: true, dialogOpen: false }) === 0);
+check("ArrowLeft in open dialog returns 0", paginationArrowDelta({ ...plain, key: "ArrowLeft" }, { isFormField: false, dialogOpen: true }) === 0);
+check("ArrowUp returns 0", paginationArrowDelta({ ...plain, key: "ArrowUp" }, openCtx) === 0);
+
+console.log("\n18 passed, 0 failed\n");

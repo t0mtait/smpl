@@ -207,6 +207,52 @@ async function run(): Promise<void> {
     );
   }
 
+  // 9. Tiny image (< 16px) returns too_small unchanged
+  {
+    const tinyRaw = new Uint8Array(10 * 10 * 4);
+    fillRect(tinyRaw, 10, 0, 0, 10, 10, 255, 255, 255, 255);
+    const tinyPng = await sharp(tinyRaw, { raw: { width: 10, height: 10, channels: 4 } }).png().toBuffer();
+
+    const res = await removeWhiteBackground(tinyPng, "png", "image/png");
+    check(
+      "10x10 white PNG returns too_small unchanged",
+      !res.changed &&
+        res.reason === "too_small" &&
+        res.ext === "png" &&
+        res.contentType === "image/png" &&
+        res.buffer.equals(tinyPng) &&
+        res.thumb === null
+    );
+  }
+
+  // 10. Animated 2-frame WebP returns animated unchanged
+  {
+    const frame1 = await sharp({
+      create: { width: 64, height: 64, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+    const frame2 = await sharp({
+      create: { width: 64, height: 64, channels: 4, background: { r: 245, g: 245, b: 245, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+    const animWebp = await sharp([frame1, frame2], { join: { animated: true } }).webp().toBuffer();
+    const meta = await sharp(animWebp).metadata();
+    check("animated WebP fixture has meta.pages > 1", (meta.pages ?? 1) > 1);
+
+    const res = await removeWhiteBackground(animWebp, "webp", "image/webp");
+    check(
+      "animated WebP returns animated unchanged",
+      !res.changed &&
+        res.reason === "animated" &&
+        res.ext === "webp" &&
+        res.contentType === "image/webp" &&
+        res.buffer.equals(animWebp) &&
+        res.thumb === null
+    );
+  }
+
   console.log(`\nBackground removal tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) process.exit(1);
 }
