@@ -8,44 +8,143 @@
 
 /* Begin PBXBuildFile section */
 		1080F45E16F0ACF57252AD58 /* SmplApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1494812E8A6F2F6FB85F6849 /* SmplApp.swift */; };
+		138FE05F14DE935E95B3EC0B /* Drafts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DDD9B92F32DDC3B24D67FAF /* Drafts.swift */; };
+		157DA71D88140C70F1633086 /* Fraunces-latin.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 45FEF9C5FED3EA9A4B91DC30 /* Fraunces-latin.ttf */; };
 		1633AB95DCC91C18D5B176E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F94255093C29439EF86DD6E1 /* Assets.xcassets */; };
-		1E8DBD03ABFC467508B29E98 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDC546188A6D36911F3E1582 /* Models.swift */; };
+		16F1E62773B56CADFD2D7AE2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C4DC2B20C9E07CC6E617EE6 /* Theme.swift */; };
+		184A73480F4499190DAFF15B /* SmplShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A35BCB07C39CDC6FEB8F7463 /* SmplShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		205BE8A3C5425DA7A0735E7E /* Fraunces-latin.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 45FEF9C5FED3EA9A4B91DC30 /* Fraunces-latin.ttf */; };
 		26369018A9D93214AA4F00D9 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204B9F11653FD10A02B9AA37 /* Components.swift */; };
+		280DFDAD0465F309F3177F97 /* OffloadedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 922DD3CE04A593703ABA6C22 /* OffloadedView.swift */; };
 		2812F4ACD98B3F1756842138 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9AF4E67017A1D4DD7168B98 /* ProfileView.swift */; };
+		289D91CD2FC5F0D022EEC1F6 /* Money.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E0FDFED591EB1FB68C1F62 /* Money.swift */; };
+		2BF03A2DE47D87AA6E345096 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 534CF2030561DCD3D9687ABC /* AppConfig.swift */; };
+		2C69F171A57EC06A60505AA7 /* SmplWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AF72C50395420E1AE665C92E /* SmplWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		2D2F1E3CA5C578B5765CD8CC /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 534CF2030561DCD3D9687ABC /* AppConfig.swift */; };
+		2D9921BFB7D685B5CEDA95F7 /* Money.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E0FDFED591EB1FB68C1F62 /* Money.swift */; };
+		2E253DA9286FEDF150BA3F1E /* Drafts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DDD9B92F32DDC3B24D67FAF /* Drafts.swift */; };
 		382A008936F80FACCC848406 /* PurgatoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D5929D1881D24DE41C8E7F /* PurgatoryView.swift */; };
+		3A87181068F0E460333F9DD3 /* ItemDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 356A24170A92E2AFF26F2D70 /* ItemDetailView.swift */; };
+		3F23A18212B2464ED8F1E324 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E003F16602E61C444CD9C03D /* Controls.swift */; };
 		40C7CB5FB6F414E0D15EA651 /* AppearanceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F875BDEC103F471E23AF878A /* AppearanceStore.swift */; };
+		4B152A1F5C475B8AF39C7F8C /* SharedLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B2C1C5BBCEB62A88C19A3D0 /* SharedLink.swift */; };
+		4CBD509D795D86E910138974 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE3BD6E4B73B947E1A986A73 /* APIClient.swift */; };
+		5CB99CDD06326F2E2BFA6C19 /* PhotoPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CCD59541770AEFE65E774D0 /* PhotoPaths.swift */; };
+		661E97959F56D01EB30FC418 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7B0CFEA048E3AE0F71DE64 /* Models.swift */; };
 		6AD57D0227F50563F9A0D4E6 /* Inter-Variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F5D736281DDDDA678E57FA3E /* Inter-Variable.ttf */; };
-		72411DC054D4BEF64E30501F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C246E41BE6A538E81CBCFCF /* Theme.swift */; };
+		6F6CBA041779C3313550A9CD /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7B0CFEA048E3AE0F71DE64 /* Models.swift */; };
 		777CC9F4782025A042ECBB3A /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3E418C9D48C06B99C71B7A8 /* SignInView.swift */; };
+		77AE01B356BF4F201C1ED155 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 338B0C23688A4472AA7ED3D5 /* WidgetSnapshot.swift */; };
+		7AF0E933F6767BA8DFC313C5 /* Photos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12660F051239656B3F50202C /* Photos.swift */; };
+		7B20CCDDF993764F689A78DE /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = F87E14EEF13AA024B50C4D64 /* Formatters.swift */; };
 		7E67F732DCBB35B0DBC17BA9 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54392008CDB710739713FC6F /* MainTabView.swift */; };
+		7F1808E75E468ABCD0BC6AFA /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7C37A5512D00D89C8CFA931 /* Reminders.swift */; };
+		8120EDED66EA380C37D01615 /* Money.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E0FDFED591EB1FB68C1F62 /* Money.swift */; };
+		88348B36A902F3663F027C06 /* PhotoPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CCD59541770AEFE65E774D0 /* PhotoPaths.swift */; };
 		8A47AEC65AABC411C776AE42 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D27704E1D7966E5B5005310 /* RootView.swift */; };
-		9E432CBCAEF4C705824E74BD /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9717C81E83256365D35AAC7 /* Formatters.swift */; };
-		9E573CE43D7ED5BA13C41238 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83D3D7CE59516208211CBA39 /* APIClient.swift */; };
+		8A6971240564553068C9C2B9 /* ItemFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 665366F3934EFAA0ADDD8DAD /* ItemFormView.swift */; };
+		92705C739F9E22895A59D0BB /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9905CA4CBB57407813079639 /* ShareViewController.swift */; };
+		9B58984C019A4600112A9599 /* Inter-Variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F5D736281DDDDA678E57FA3E /* Inter-Variable.ttf */; };
+		9E2FA762E1EBC96F5B476667 /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = F87E14EEF13AA024B50C4D64 /* Formatters.swift */; };
+		A059DDE8987D852E11C03970 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29A89A0110DD34FB96AAAE98 /* Notifications.swift */; };
+		A8222426A290D355C977B14D /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE3BD6E4B73B947E1A986A73 /* APIClient.swift */; };
+		AAA9235786E5C0FEAF91206D /* SharedLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B2C1C5BBCEB62A88C19A3D0 /* SharedLink.swift */; };
+		AD7D096185C0BB43047430E2 /* SmplWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 463B5CA578245BB596FAEB35 /* SmplWidget.swift */; };
 		AE3D3AF07B05505E76F2736E /* WishlistView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95E7F9A86415AEC079B7CCC1 /* WishlistView.swift */; };
+		B3B8F2B3FFC4024A64B013C2 /* SharedLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B2C1C5BBCEB62A88C19A3D0 /* SharedLink.swift */; };
+		B5CC3C474CCCC23E06E306E7 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 338B0C23688A4472AA7ED3D5 /* WidgetSnapshot.swift */; };
 		BA695A2C119D8978B59B3119 /* InventoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5944908DA2678DCFCF99441 /* InventoryView.swift */; };
+		BC4FBB14E82A302D4CF189A4 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C4DC2B20C9E07CC6E617EE6 /* Theme.swift */; };
 		BD1A882EF6B36BABE13ABB05 /* Fraunces-latin.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 45FEF9C5FED3EA9A4B91DC30 /* Fraunces-latin.ttf */; };
-		D70F2A66AE11AA39F2DC59BF /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85ED89AEF291329C2F720DDA /* SessionStore.swift */; };
+		C05D7B0B19EEF1DE26FCE35C /* WidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B200170875590222CB457C6 /* WidgetBridge.swift */; };
+		C08CAC1F9D9C506780429BAF /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7C37A5512D00D89C8CFA931 /* Reminders.swift */; };
+		C48C6DE19046738CB250C7F6 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 338B0C23688A4472AA7ED3D5 /* WidgetSnapshot.swift */; };
+		C5387F37E2B830760A7D00FA /* Drafts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DDD9B92F32DDC3B24D67FAF /* Drafts.swift */; };
+		C8B67229D43A77CDA971324B /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7C37A5512D00D89C8CFA931 /* Reminders.swift */; };
+		CAB30537F11497C32C314B0D /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE3BD6E4B73B947E1A986A73 /* APIClient.swift */; };
+		D2B153ADAEA39DA0BD060345 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C4DC2B20C9E07CC6E617EE6 /* Theme.swift */; };
+		D5B9FD770B911C31B59CE168 /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = F87E14EEF13AA024B50C4D64 /* Formatters.swift */; };
+		D79DEA5940E78E51F95505B1 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7B0CFEA048E3AE0F71DE64 /* Models.swift */; };
+		E0C01FB389B99439FCCA3D6F /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F5EC4C5EA7ABD4C3348B7FF /* AppRouter.swift */; };
+		EE3863FD74386AA9D67B3315 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E297B87DBD3BBB6CFD250BF6 /* SessionStore.swift */; };
+		F48E578489E21574A4B78040 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2F184375D562B5E5DE66669 /* LibraryStore.swift */; };
+		F86D86CC253CA0D51E26BA1D /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E003F16602E61C444CD9C03D /* Controls.swift */; };
+		F9A7B1BAF9C23C432130C3BD /* Inter-Variable.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F5D736281DDDDA678E57FA3E /* Inter-Variable.ttf */; };
+		FA1C9831DC45F895FD772365 /* PhotoPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CCD59541770AEFE65E774D0 /* PhotoPaths.swift */; };
+		FBA28559B115ECDBAE3469F8 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 534CF2030561DCD3D9687ABC /* AppConfig.swift */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		C5C939E4FF48459DBA2C2C3B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 723F16A0A47B6713C88BB7A8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 788E2A5B71C8406B25BFBE25;
+			remoteInfo = SmplWidget;
+		};
+		F8E6B85F9A1A7C35FFEEDDDB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 723F16A0A47B6713C88BB7A8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E0B31E31DC0B41B229F90FFB;
+			remoteInfo = SmplShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		413D3E649813095F0882E6A3 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				184A73480F4499190DAFF15B /* SmplShare.appex in Embed Foundation Extensions */,
+				2C69F171A57EC06A60505AA7 /* SmplWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		12660F051239656B3F50202C /* Photos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Photos.swift; sourceTree = "<group>"; };
 		1494812E8A6F2F6FB85F6849 /* SmplApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmplApp.swift; sourceTree = "<group>"; };
+		1C4DC2B20C9E07CC6E617EE6 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		1F5EC4C5EA7ABD4C3348B7FF /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
 		204B9F11653FD10A02B9AA37 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		29A629D363DD8F5865304CA9 /* Smpl.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Smpl.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		29A89A0110DD34FB96AAAE98 /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
+		338B0C23688A4472AA7ED3D5 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
+		356A24170A92E2AFF26F2D70 /* ItemDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemDetailView.swift; sourceTree = "<group>"; };
+		39E0FDFED591EB1FB68C1F62 /* Money.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Money.swift; sourceTree = "<group>"; };
 		45FEF9C5FED3EA9A4B91DC30 /* Fraunces-latin.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fraunces-latin.ttf"; sourceTree = "<group>"; };
+		463B5CA578245BB596FAEB35 /* SmplWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmplWidget.swift; sourceTree = "<group>"; };
+		4DDD9B92F32DDC3B24D67FAF /* Drafts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drafts.swift; sourceTree = "<group>"; };
+		534CF2030561DCD3D9687ABC /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
 		54392008CDB710739713FC6F /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		5B200170875590222CB457C6 /* WidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridge.swift; sourceTree = "<group>"; };
+		5C7B0CFEA048E3AE0F71DE64 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		5CCD59541770AEFE65E774D0 /* PhotoPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPaths.swift; sourceTree = "<group>"; };
 		5D27704E1D7966E5B5005310 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
-		6C246E41BE6A538E81CBCFCF /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
-		83D3D7CE59516208211CBA39 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
-		85ED89AEF291329C2F720DDA /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		665366F3934EFAA0ADDD8DAD /* ItemFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemFormView.swift; sourceTree = "<group>"; };
+		8B2C1C5BBCEB62A88C19A3D0 /* SharedLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedLink.swift; sourceTree = "<group>"; };
+		922DD3CE04A593703ABA6C22 /* OffloadedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OffloadedView.swift; sourceTree = "<group>"; };
 		95E7F9A86415AEC079B7CCC1 /* WishlistView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WishlistView.swift; sourceTree = "<group>"; };
+		9905CA4CBB57407813079639 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		A35BCB07C39CDC6FEB8F7463 /* SmplShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SmplShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A5944908DA2678DCFCF99441 /* InventoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InventoryView.swift; sourceTree = "<group>"; };
-		A9717C81E83256365D35AAC7 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
+		AF72C50395420E1AE665C92E /* SmplWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SmplWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		D2D5929D1881D24DE41C8E7F /* PurgatoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PurgatoryView.swift; sourceTree = "<group>"; };
+		D2F184375D562B5E5DE66669 /* LibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStore.swift; sourceTree = "<group>"; };
 		D3E418C9D48C06B99C71B7A8 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		D9AF4E67017A1D4DD7168B98 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
-		EDC546188A6D36911F3E1582 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		DE3BD6E4B73B947E1A986A73 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		E003F16602E61C444CD9C03D /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
+		E297B87DBD3BBB6CFD250BF6 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		E7C37A5512D00D89C8CFA931 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
 		F5D736281DDDDA678E57FA3E /* Inter-Variable.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Inter-Variable.ttf"; sourceTree = "<group>"; };
 		F875BDEC103F471E23AF878A /* AppearanceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceStore.swift; sourceTree = "<group>"; };
+		F87E14EEF13AA024B50C4D64 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatters.swift; sourceTree = "<group>"; };
 		F94255093C29439EF86DD6E1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -59,30 +158,41 @@
 			path = Fonts;
 			sourceTree = "<group>";
 		};
-		16BC7F7003136880FE6836BE /* API */ = {
-			isa = PBXGroup;
-			children = (
-				83D3D7CE59516208211CBA39 /* APIClient.swift */,
-				EDC546188A6D36911F3E1582 /* Models.swift */,
-				85ED89AEF291329C2F720DDA /* SessionStore.swift */,
-			);
-			path = API;
-			sourceTree = "<group>";
-		};
 		482CF6C1FB08F50DD921E90F = {
 			isa = PBXGroup;
 			children = (
+				E4BC70A5BC131722B913DF03 /* Core */,
+				91390321C59660F613CCAB17 /* Share */,
 				C3D8424A37213A902B6C7BA2 /* Smpl */,
+				99F56C3334C564250320A3B9 /* UI */,
+				4C5EB2FA4ADBB170145FC8D5 /* Widget */,
 				C3CFE545BE9FC7D48784DB85 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		90E64FAAFA1DAE5E8D62EF1E /* Support */ = {
+		4C5EB2FA4ADBB170145FC8D5 /* Widget */ = {
 			isa = PBXGroup;
 			children = (
-				A9717C81E83256365D35AAC7 /* Formatters.swift */,
+				463B5CA578245BB596FAEB35 /* SmplWidget.swift */,
 			);
-			path = Support;
+			path = Widget;
+			sourceTree = "<group>";
+		};
+		91390321C59660F613CCAB17 /* Share */ = {
+			isa = PBXGroup;
+			children = (
+				9905CA4CBB57407813079639 /* ShareViewController.swift */,
+			);
+			path = Share;
+			sourceTree = "<group>";
+		};
+		99F56C3334C564250320A3B9 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				E003F16602E61C444CD9C03D /* Controls.swift */,
+				1C4DC2B20C9E07CC6E617EE6 /* Theme.swift */,
+			);
+			path = UI;
 			sourceTree = "<group>";
 		};
 		BE7BCFE8FD5363CB3DBA6C32 /* Views */ = {
@@ -90,7 +200,11 @@
 			children = (
 				204B9F11653FD10A02B9AA37 /* Components.swift */,
 				A5944908DA2678DCFCF99441 /* InventoryView.swift */,
+				356A24170A92E2AFF26F2D70 /* ItemDetailView.swift */,
+				665366F3934EFAA0ADDD8DAD /* ItemFormView.swift */,
 				54392008CDB710739713FC6F /* MainTabView.swift */,
+				922DD3CE04A593703ABA6C22 /* OffloadedView.swift */,
+				12660F051239656B3F50202C /* Photos.swift */,
 				D9AF4E67017A1D4DD7168B98 /* ProfileView.swift */,
 				D2D5929D1881D24DE41C8E7F /* PurgatoryView.swift */,
 				5D27704E1D7966E5B5005310 /* RootView.swift */,
@@ -104,6 +218,8 @@
 			isa = PBXGroup;
 			children = (
 				29A629D363DD8F5865304CA9 /* Smpl.app */,
+				A35BCB07C39CDC6FEB8F7463 /* SmplShare.appex */,
+				AF72C50395420E1AE665C92E /* SmplWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -111,11 +227,14 @@
 		C3D8424A37213A902B6C7BA2 /* Smpl */ = {
 			isa = PBXGroup;
 			children = (
+				1F5EC4C5EA7ABD4C3348B7FF /* AppRouter.swift */,
 				F94255093C29439EF86DD6E1 /* Assets.xcassets */,
+				D2F184375D562B5E5DE66669 /* LibraryStore.swift */,
+				29A89A0110DD34FB96AAAE98 /* Notifications.swift */,
+				E297B87DBD3BBB6CFD250BF6 /* SessionStore.swift */,
 				1494812E8A6F2F6FB85F6849 /* SmplApp.swift */,
-				16BC7F7003136880FE6836BE /* API */,
+				5B200170875590222CB457C6 /* WidgetBridge.swift */,
 				05A5A28A6C36A3140DA49412 /* Fonts */,
-				90E64FAAFA1DAE5E8D62EF1E /* Support */,
 				DA028E659627AC22AFF4D32C /* Theme */,
 				BE7BCFE8FD5363CB3DBA6C32 /* Views */,
 			);
@@ -126,9 +245,25 @@
 			isa = PBXGroup;
 			children = (
 				F875BDEC103F471E23AF878A /* AppearanceStore.swift */,
-				6C246E41BE6A538E81CBCFCF /* Theme.swift */,
 			);
 			path = Theme;
+			sourceTree = "<group>";
+		};
+		E4BC70A5BC131722B913DF03 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				DE3BD6E4B73B947E1A986A73 /* APIClient.swift */,
+				534CF2030561DCD3D9687ABC /* AppConfig.swift */,
+				4DDD9B92F32DDC3B24D67FAF /* Drafts.swift */,
+				F87E14EEF13AA024B50C4D64 /* Formatters.swift */,
+				5C7B0CFEA048E3AE0F71DE64 /* Models.swift */,
+				39E0FDFED591EB1FB68C1F62 /* Money.swift */,
+				5CCD59541770AEFE65E774D0 /* PhotoPaths.swift */,
+				E7C37A5512D00D89C8CFA931 /* Reminders.swift */,
+				8B2C1C5BBCEB62A88C19A3D0 /* SharedLink.swift */,
+				338B0C23688A4472AA7ED3D5 /* WidgetSnapshot.swift */,
+			);
+			path = Core;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -140,10 +275,13 @@
 			buildPhases = (
 				47145FB93952D06C925935F6 /* Sources */,
 				43CFC3CBA7027C4775F1A274 /* Resources */,
+				413D3E649813095F0882E6A3 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A3A5962D37B9AA3CA5C8F670 /* PBXTargetDependency */,
+				315419323FBB9F66F414701F /* PBXTargetDependency */,
 			);
 			name = Smpl;
 			packageProductDependencies = (
@@ -152,6 +290,42 @@
 			productReference = 29A629D363DD8F5865304CA9 /* Smpl.app */;
 			productType = "com.apple.product-type.application";
 		};
+		788E2A5B71C8406B25BFBE25 /* SmplWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 91E2F4301D25CD248E4AD07A /* Build configuration list for PBXNativeTarget "SmplWidget" */;
+			buildPhases = (
+				9D880A667D1987A21C357B2C /* Sources */,
+				E424AF1F9B1F2E15E0FAFD53 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SmplWidget;
+			packageProductDependencies = (
+			);
+			productName = SmplWidget;
+			productReference = AF72C50395420E1AE665C92E /* SmplWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		E0B31E31DC0B41B229F90FFB /* SmplShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 693101C87D9D3118B9041A3C /* Build configuration list for PBXNativeTarget "SmplShare" */;
+			buildPhases = (
+				146AED794131F06E19C29B0A /* Sources */,
+				B73634845F62EF95A0830E9B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SmplShare;
+			packageProductDependencies = (
+			);
+			productName = SmplShare;
+			productReference = A35BCB07C39CDC6FEB8F7463 /* SmplShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -159,11 +333,10 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1600;
-				TargetAttributes = {
-				};
+				LastUpgradeCheck = 1430;
 			};
 			buildConfigurationList = E9F6BC92A85D36788A6200DD /* Build configuration list for PBXProject "Smpl" */;
+			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -173,11 +346,12 @@
 			mainGroup = 482CF6C1FB08F50DD921E90F;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = C3CFE545BE9FC7D48784DB85 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				2106F8CF92C4D3C814EABE92 /* Smpl */,
+				E0B31E31DC0B41B229F90FFB /* SmplShare */,
+				788E2A5B71C8406B25BFBE25 /* SmplWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -193,32 +367,118 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B73634845F62EF95A0830E9B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				157DA71D88140C70F1633086 /* Fraunces-latin.ttf in Resources */,
+				F9A7B1BAF9C23C432130C3BD /* Inter-Variable.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E424AF1F9B1F2E15E0FAFD53 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				205BE8A3C5425DA7A0735E7E /* Fraunces-latin.ttf in Resources */,
+				9B58984C019A4600112A9599 /* Inter-Variable.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		146AED794131F06E19C29B0A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4CBD509D795D86E910138974 /* APIClient.swift in Sources */,
+				2BF03A2DE47D87AA6E345096 /* AppConfig.swift in Sources */,
+				F86D86CC253CA0D51E26BA1D /* Controls.swift in Sources */,
+				138FE05F14DE935E95B3EC0B /* Drafts.swift in Sources */,
+				9E2FA762E1EBC96F5B476667 /* Formatters.swift in Sources */,
+				D79DEA5940E78E51F95505B1 /* Models.swift in Sources */,
+				8120EDED66EA380C37D01615 /* Money.swift in Sources */,
+				FA1C9831DC45F895FD772365 /* PhotoPaths.swift in Sources */,
+				7F1808E75E468ABCD0BC6AFA /* Reminders.swift in Sources */,
+				92705C739F9E22895A59D0BB /* ShareViewController.swift in Sources */,
+				4B152A1F5C475B8AF39C7F8C /* SharedLink.swift in Sources */,
+				16F1E62773B56CADFD2D7AE2 /* Theme.swift in Sources */,
+				77AE01B356BF4F201C1ED155 /* WidgetSnapshot.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		47145FB93952D06C925935F6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				9E573CE43D7ED5BA13C41238 /* APIClient.swift in Sources */,
+				A8222426A290D355C977B14D /* APIClient.swift in Sources */,
+				FBA28559B115ECDBAE3469F8 /* AppConfig.swift in Sources */,
+				E0C01FB389B99439FCCA3D6F /* AppRouter.swift in Sources */,
 				40C7CB5FB6F414E0D15EA651 /* AppearanceStore.swift in Sources */,
 				26369018A9D93214AA4F00D9 /* Components.swift in Sources */,
-				9E432CBCAEF4C705824E74BD /* Formatters.swift in Sources */,
+				3F23A18212B2464ED8F1E324 /* Controls.swift in Sources */,
+				C5387F37E2B830760A7D00FA /* Drafts.swift in Sources */,
+				D5B9FD770B911C31B59CE168 /* Formatters.swift in Sources */,
 				BA695A2C119D8978B59B3119 /* InventoryView.swift in Sources */,
+				3A87181068F0E460333F9DD3 /* ItemDetailView.swift in Sources */,
+				8A6971240564553068C9C2B9 /* ItemFormView.swift in Sources */,
+				F48E578489E21574A4B78040 /* LibraryStore.swift in Sources */,
 				7E67F732DCBB35B0DBC17BA9 /* MainTabView.swift in Sources */,
-				1E8DBD03ABFC467508B29E98 /* Models.swift in Sources */,
+				661E97959F56D01EB30FC418 /* Models.swift in Sources */,
+				2D9921BFB7D685B5CEDA95F7 /* Money.swift in Sources */,
+				A059DDE8987D852E11C03970 /* Notifications.swift in Sources */,
+				280DFDAD0465F309F3177F97 /* OffloadedView.swift in Sources */,
+				88348B36A902F3663F027C06 /* PhotoPaths.swift in Sources */,
+				7AF0E933F6767BA8DFC313C5 /* Photos.swift in Sources */,
 				2812F4ACD98B3F1756842138 /* ProfileView.swift in Sources */,
 				382A008936F80FACCC848406 /* PurgatoryView.swift in Sources */,
+				C08CAC1F9D9C506780429BAF /* Reminders.swift in Sources */,
 				8A47AEC65AABC411C776AE42 /* RootView.swift in Sources */,
-				D70F2A66AE11AA39F2DC59BF /* SessionStore.swift in Sources */,
+				EE3863FD74386AA9D67B3315 /* SessionStore.swift in Sources */,
+				B3B8F2B3FFC4024A64B013C2 /* SharedLink.swift in Sources */,
 				777CC9F4782025A042ECBB3A /* SignInView.swift in Sources */,
 				1080F45E16F0ACF57252AD58 /* SmplApp.swift in Sources */,
-				72411DC054D4BEF64E30501F /* Theme.swift in Sources */,
+				D2B153ADAEA39DA0BD060345 /* Theme.swift in Sources */,
+				C05D7B0B19EEF1DE26FCE35C /* WidgetBridge.swift in Sources */,
+				B5CC3C474CCCC23E06E306E7 /* WidgetSnapshot.swift in Sources */,
 				AE3D3AF07B05505E76F2736E /* WishlistView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9D880A667D1987A21C357B2C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CAB30537F11497C32C314B0D /* APIClient.swift in Sources */,
+				2D2F1E3CA5C578B5765CD8CC /* AppConfig.swift in Sources */,
+				2E253DA9286FEDF150BA3F1E /* Drafts.swift in Sources */,
+				7B20CCDDF993764F689A78DE /* Formatters.swift in Sources */,
+				6F6CBA041779C3313550A9CD /* Models.swift in Sources */,
+				289D91CD2FC5F0D022EEC1F6 /* Money.swift in Sources */,
+				5CB99CDD06326F2E2BFA6C19 /* PhotoPaths.swift in Sources */,
+				C8B67229D43A77CDA971324B /* Reminders.swift in Sources */,
+				AAA9235786E5C0FEAF91206D /* SharedLink.swift in Sources */,
+				AD7D096185C0BB43047430E2 /* SmplWidget.swift in Sources */,
+				BC4FBB14E82A302D4CF189A4 /* Theme.swift in Sources */,
+				C48C6DE19046738CB250C7F6 /* WidgetSnapshot.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		315419323FBB9F66F414701F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 788E2A5B71C8406B25BFBE25 /* SmplWidget */;
+			targetProxy = C5C939E4FF48459DBA2C2C3B /* PBXContainerItemProxy */;
+		};
+		A3A5962D37B9AA3CA5C8F670 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E0B31E31DC0B41B229F90FFB /* SmplShare */;
+			targetProxy = F8E6B85F9A1A7C35FFEEDDDB /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		17F363B0968E89B8E416E2F8 /* Debug */ = {
@@ -226,23 +486,73 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Smpl.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Smpl/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.smpl.ios;
 				PRODUCT_NAME = Smpl;
 				SDKROOT = iphoneos;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		1E52893C4CD2C4C5158E73E7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Smpl.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.smpl.ios.widget;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		47616C09C147D6496A3C8824 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Smpl.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.smpl.ios.share;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		587E02F9ED3CBEDB6ED5D63D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Smpl.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Share/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.smpl.ios.share;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
 		};
 		6A0DAAF9FFC8D8F06AED5EA7 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -278,6 +588,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -290,6 +601,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -335,6 +647,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
@@ -353,6 +666,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -365,26 +679,42 @@
 			};
 			name = Debug;
 		};
+		BB7BFCD3CF283A05A750FB21 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Smpl.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.smpl.ios.widget;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		C35367276C73A86A37FC8CC6 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Smpl.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Smpl/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.smpl.ios;
 				PRODUCT_NAME = Smpl;
 				SDKROOT = iphoneos;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -396,6 +726,24 @@
 			buildConfigurations = (
 				17F363B0968E89B8E416E2F8 /* Debug */,
 				C35367276C73A86A37FC8CC6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		693101C87D9D3118B9041A3C /* Build configuration list for PBXNativeTarget "SmplShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				47616C09C147D6496A3C8824 /* Debug */,
+				587E02F9ED3CBEDB6ED5D63D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		91E2F4301D25CD248E4AD07A /* Build configuration list for PBXNativeTarget "SmplWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BB7BFCD3CF283A05A750FB21 /* Debug */,
+				1E52893C4CD2C4C5158E73E7 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

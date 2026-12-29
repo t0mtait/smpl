@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 @main
 struct SmplApp: App {
@@ -7,6 +8,7 @@ struct SmplApp: App {
     @StateObject private var appearance = AppearanceStore()
 
     init() {
+        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
         let nav = UINavigationBarAppearance()
         nav.configureWithOpaqueBackground()
         nav.backgroundColor = UIColor { traits in
@@ -34,6 +36,7 @@ struct SmplApp: App {
             RootView()
                 .environmentObject(session)
                 .environmentObject(appearance)
+                .environmentObject(AppRouter.shared)
                 .preferredColorScheme(appearance.preference.colorScheme)
                 .tint(Theme.accent)
         }

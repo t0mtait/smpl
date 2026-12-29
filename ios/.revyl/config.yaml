@@ -1,0 +1,30 @@
+project:
+    id: 7f728cb9-25d2-449d-8f78-842c03b76077
+session:
+    idle_timeout_seconds: 300
+build:
+    framework: ios
+    profiles:
+        preview:
+            ios:
+                app_id: "0a55dfa1-317b-4954-bb23-87670035a38c"
+                build_commands:
+                    - xcodebuild -project 'Smpl.xcodeproj' -scheme 'Smpl' -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build
+                output_path: build/Build/Products/Debug-iphonesimulator/*.app
+# Off on purpose: every pull request would spend build and simulator minutes.
+pr_review:
+    enabled: false
+    build:
+        kind: revyl
+        profile: preview
+    proof_of_changes:
+        enabled: false
+        harness:
+            kind: revyl
+        system_prompt: |
+            If the app opens signed out, sign in with the test account first.
+            1. revyl device instruction "type {{global.REVYL_TEST_EMAIL}} into the Email field"
+            2. revyl device instruction "type {{global.REVYL_TEST_PASSWORD}} into the Password field"
+            3. revyl device instruction "tap the Sign in button"
+            This account is on the live site. Never create accounts or change the profile, email or password.
+            Simulator minutes are limited. Stop the session as soon as you have the proof.

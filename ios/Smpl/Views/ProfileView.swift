@@ -1,12 +1,17 @@
 import SwiftUI
+import UIKit
 
 struct ProfileView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var appearance: AppearanceStore
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.openURL) private var openURL
 
     @State private var stats: ProfileStats?
     @State private var money: MoneyStats?
-    @State private var avoided: AvoidedTotals?
+    @State private var reminders = Notifications.enabled
+    @State private var remindersDenied = false
     @State private var name = ""
     @State private var email = ""
     @State private var currency = "USD"
@@ -16,6 +21,7 @@ struct ProfileView: View {
     @State private var message: String?
     @State private var loading = true
     @State private var saving = false
+    @State private var filled = false
 
     var body: some View {
         NavigationStack {
@@ -50,16 +56,48 @@ struct ProfileView: View {
 
                     VStack(alignment: .leading, spacing: 0) {
                         sectionTitle("Stats")
-                        statRow("Owned", "\(stats?.ownedCount ?? 0)")
-                        statRow("Wishlist", "\(stats?.wishlistCount ?? 0)")
-                        statRow("Purgatory", "\(stats?.purgatoryCount ?? 0)")
-                        statRow("Offloaded", "\(stats?.offloadedCount ?? 0)")
+                        statRow("Owned", count(stats?.ownedCount))
+                        statRow("Wishlist", count(stats?.wishlistCount))
+                        statRow("Purgatory", count(stats?.purgatoryCount))
+                        statRow("Offloaded", count(stats?.offloadedCount))
                         statRow("Value owned", Formatters.money(money?.totalValueOwned, currency: session.currency))
                         statRow("Recorded spend", Formatters.money(money?.totalSpent, currency: session.currency))
-                        statRow("Money not spent", Formatters.money(avoided?.total, currency: session.currency))
+                        statRow("Money not spent", Formatters.money(library.hasLoaded ? library.avoided.total : nil, currency: session.currency))
                         statRow("Lifetime sales", Formatters.money(money?.lifetimeSalesEarnings, currency: session.currency))
-                        statRow("Never used", "\(money?.neverUsed ?? 0)")
-                        statRow("Idle over 90 days", "\(money?.idleOver90Days ?? 0)")
+                        statRow("Never used", count(money?.neverUsed))
+                        statRow("Idle over 90 days", count(money?.idleOver90Days))
+                    }
+                    .smplCard()
+
+                    NavigationLink {
+                        OffloadedView()
+                    } label: {
+                        HStack {
+                            Text("Offloaded items")
+                                .font(Theme.sans(15, weight: .medium))
+                                .foregroundStyle(Theme.ink)
+                            Spacer()
+                            SmplIcon(name: "IconChevronRight", size: 14)
+                                .foregroundStyle(Theme.muted)
+                        }
+                        .contentShape(Rectangle())
+                        .smplCard()
+                    }
+                    .buttonStyle(.plain)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionTitle("Notifications")
+                        Toggle("Tell me when a wait ends", isOn: $reminders)
+                            .font(Theme.sans(15))
+                            .foregroundStyle(Theme.ink)
+                            .tint(Theme.accent)
+                        if reminders && remindersDenied {
+                            Button("Notifications are off for smpl. Open Settings") {
+                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                            }
+                            .font(Theme.sans(12))
+                            .foregroundStyle(Theme.clay)
+                        }
                     }
                     .smplCard()
 
@@ -170,7 +208,20 @@ struct ProfileView: View {
             }
             .safeAreaPadding(.bottom, 72)
             .refreshable { await load() }
-            .task { await load() }
+            // The stats follow every change, but only load while this tab is shown.
+            .task(id: "\(router.tab == .profile) \(library.revision)") {
+                guard router.tab == .profile else { return }
+                remindersDenied = await Notifications.isDenied()
+                await load()
+            }
+            .onChange(of: reminders) { _, on in
+                Notifications.enabled = on
+                Task {
+                    if on { await Notifications.askIfNeeded() }
+                    remindersDenied = await Notifications.isDenied()
+                    library.remindersChanged()
+                }
+            }
             .overlay {
                 if loading && stats == nil {
                     ProgressView().tint(Theme.accent)
@@ -185,6 +236,10 @@ struct ProfileView: View {
             .tracking(1.4)
             .foregroundStyle(Theme.muted)
             .padding(.bottom, 8)
+    }
+
+    private func count(_ value: Int?) -> String {
+        value.map(String.init) ?? "—"
     }
 
     private func statRow(_ title: String, _ value: String) -> some View {
@@ -209,10 +264,13 @@ struct ProfileView: View {
             session.replaceUser(profile.user)
             stats = profile.stats
             money = try await session.api.stats()
-            avoided = try await session.api.wishlist().avoided
-            name = profile.user.name
-            email = profile.user.email
-            currency = profile.user.currency
+            // Only the first load fills the form, so typing is never lost.
+            if !filled {
+                name = profile.user.name
+                email = profile.user.email
+                currency = profile.user.currency
+                filled = true
+            }
             error = nil
         } catch APIClientError.notSignedIn {
             session.handleUnauthorized()

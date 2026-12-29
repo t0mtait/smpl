@@ -2,18 +2,19 @@ import SwiftUI
 
 struct WishlistView: View {
     @EnvironmentObject private var session: SessionStore
-    @State private var items: [WishlistItem] = []
-    @State private var avoided = AvoidedTotals(total: 0, count: 0)
-    @State private var error: String?
-    @State private var loading = true
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var router: AppRouter
     @State private var showAdd = false
     @State private var pendingSkip: WishlistItem?
     @State private var pendingBuy: WishlistItem?
 
+    private var items: [WishlistItem] { library.wishlist }
+    private var avoided: AvoidedTotals { library.avoided }
+
     var body: some View {
         NavigationStack {
             Group {
-                if loading && items.isEmpty {
+                if !library.hasLoaded && library.error == nil {
                     ProgressView().tint(Theme.accent)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -34,7 +35,7 @@ struct WishlistView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .smplCard()
 
-                            if let error {
+                            if let error = library.error {
                                 ErrorBanner(message: error)
                             }
 
@@ -52,7 +53,10 @@ struct WishlistView: View {
 
                                 VStack(spacing: 0) {
                                     ForEach(items) { item in
-                                        WishlistRow(item: item, currency: session.currency)
+                                        NavigationLink(value: item.id) {
+                                            WishlistRow(item: item, currency: session.currency)
+                                        }
+                                        .buttonStyle(.plain)
                                         HStack(spacing: 8) {
                                             Button("Skip") { pendingSkip = item }
                                                 .font(Theme.sans(12, weight: .medium))
@@ -81,7 +85,7 @@ struct WishlistView: View {
                         .padding(.bottom, 28)
                     }
                     .safeAreaPadding(.bottom, 24)
-                    .refreshable { await load() }
+                    .refreshable { await library.refresh() }
                 }
             }
             .smplScreen()
@@ -102,16 +106,16 @@ struct WishlistView: View {
                     .accessibilityLabel("Add to wishlist")
                 }
             }
-            .sheet(isPresented: $showAdd) {
-                AddWishlistSheet { await load() }
-            }
+            .navigationDestination(for: Int.self) { WishDetailView(itemID: $0) }
+            .sheet(isPresented: $showAdd) { WishFormView(item: nil) }
+            .sheet(item: $router.sharedLink) { WishFormView(item: nil, link: $0) }
             .confirmationDialog("Skip this impulse?", isPresented: Binding(
                 get: { pendingSkip != nil },
                 set: { if !$0 { pendingSkip = nil } }
             ), titleVisibility: .visible) {
                 Button("Skip — money not spent") {
                     if let item = pendingSkip {
-                        Task { await skip(item) }
+                        Task { await library.skip(item) }
                     }
                 }
                 Button("Keep waiting", role: .cancel) { pendingSkip = nil }
@@ -124,56 +128,13 @@ struct WishlistView: View {
             ), titleVisibility: .visible) {
                 Button("I bought it") {
                     if let item = pendingBuy {
-                        Task { await buy(item) }
+                        Task { await library.buy(item) }
                     }
                 }
                 Button("Not yet", role: .cancel) { pendingBuy = nil }
             } message: {
                 Text(pendingBuy.map { "\($0.name) becomes an owned item. The wishlist price is kept as the purchase price when it was recorded." } ?? "")
             }
-            .task { await load() }
-        }
-    }
-
-    private func load() async {
-        loading = true
-        defer { loading = false }
-        do {
-            let response = try await session.api.wishlist()
-            items = response.items
-            avoided = response.avoided
-            error = nil
-        } catch APIClientError.notSignedIn {
-            session.handleUnauthorized()
-        } catch {
-            if APIClientError.isCancellation(error) { return }
-            self.error = error.localizedDescription
-        }
-    }
-
-    private func skip(_ item: WishlistItem) async {
-        pendingSkip = nil
-        do {
-            if let totals = try await session.api.skipWishlistItem(id: item.id) {
-                avoided = totals
-            }
-            items.removeAll { $0.id == item.id }
-        } catch APIClientError.notSignedIn {
-            session.handleUnauthorized()
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
-
-    private func buy(_ item: WishlistItem) async {
-        pendingBuy = nil
-        do {
-            _ = try await session.api.convertWishlistItem(id: item.id, purchasePrice: item.price)
-            items.removeAll { $0.id == item.id }
-        } catch APIClientError.notSignedIn {
-            session.handleUnauthorized()
-        } catch {
-            self.error = error.localizedDescription
         }
     }
 }
@@ -181,6 +142,7 @@ struct WishlistView: View {
 private struct WishlistRow: View {
     let item: WishlistItem
     let currency: String
+    var showsNotes = true
 
     var body: some View {
         let waiting = Cooldown.daysWaiting(createdAt: item.createdAt)
@@ -189,6 +151,9 @@ private struct WishlistRow: View {
         let progress = Cooldown.progress(createdAt: item.createdAt, cooldownDays: item.cooldownDays)
 
         HStack(alignment: .top, spacing: 12) {
+            if item.photoPath?.isEmpty == false {
+                ItemPhotoView(photoPath: item.photoPath)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.name)
                     .font(Theme.sans(18, weight: .semibold))
@@ -200,7 +165,7 @@ private struct WishlistRow: View {
                 Text(ready ? "Cooldown done · ready to decide" : "\(remaining)d left · \(waiting)d waiting")
                     .font(Theme.sans(12))
                     .foregroundStyle(ready ? Theme.accent : Theme.muted)
-                if !item.notes.isEmpty {
+                if showsNotes, !item.notes.isEmpty {
                     Text(item.notes)
                         .font(Theme.sans(12))
                         .foregroundStyle(Theme.muted)
@@ -215,56 +180,142 @@ private struct WishlistRow: View {
             )
         }
         .padding(12)
+        .contentShape(Rectangle())
     }
 }
 
-struct AddWishlistSheet: View {
+struct WishDetailView: View {
     @EnvironmentObject private var session: SessionStore
+    @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
-    var onSaved: () async -> Void
+    @Environment(\.openURL) private var openURL
+    let itemID: Int
 
-    @State private var name = ""
-    @State private var priceText = ""
-    @State private var url = ""
-    @State private var notes = ""
-    @State private var cooldownDays = 30
+    @State private var editing = false
+    @State private var confirmSkip = false
+    @State private var confirmBuy = false
+
+    var body: some View {
+        Group {
+            if let item = library.wish(itemID) {
+                content(item)
+            } else {
+                EmptyState(title: "Decided", message: "This is not on your wishlist any more.")
+                    .smplScreen()
+            }
+        }
+        // Skipped or bought: go back to the list.
+        .onChange(of: library.wish(itemID) == nil) { _, gone in
+            if gone { dismiss() }
+        }
+    }
+
+    private func content(_ item: WishlistItem) -> some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                if let error = library.error {
+                    ErrorBanner(message: error)
+                }
+                WishlistRow(item: item, currency: session.currency, showsNotes: false)
+                    .background(Theme.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(Theme.line, lineWidth: 1)
+                    )
+                if !item.notes.isEmpty {
+                    Text(item.notes)
+                        .font(Theme.sans(14))
+                        .foregroundStyle(Theme.inkSoft)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .smplCard()
+                }
+                if let url = AppConfig.serverURL(item.url) {
+                    button("Open store page", icon: "IconExternalLink", color: Theme.ink, background: Theme.wash) {
+                        openURL(url)
+                    }
+                }
+                HStack(spacing: 12) {
+                    button("Skip", icon: "IconUndo", color: Theme.clay, background: Theme.claySoft) { confirmSkip = true }
+                    button("Bought", icon: "IconCheck", color: Theme.accent, background: Theme.accentSoft) { confirmBuy = true }
+                }
+            }
+            .padding(16)
+        }
+        .smplScreen()
+        .navigationTitle(item.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit") { editing = true }
+                    .font(Theme.sans(15, weight: .medium))
+            }
+        }
+        .sheet(isPresented: $editing) { WishFormView(item: item) }
+        .confirmationDialog("Skip this impulse?", isPresented: $confirmSkip, titleVisibility: .visible) {
+            Button("Skip — money not spent") { Task { await library.skip(item) } }
+            Button("Keep waiting", role: .cancel) {}
+        }
+        .confirmationDialog("Move this into inventory?", isPresented: $confirmBuy, titleVisibility: .visible) {
+            Button("I bought it") { Task { await library.buy(item) } }
+            Button("Not yet", role: .cancel) {}
+        }
+    }
+
+    private func button(_ title: String, icon: String, color: Color, background: Color, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            HStack(spacing: 8) {
+                SmplIcon(name: icon, size: 16)
+                Text(title)
+                    .font(Theme.sans(15, weight: .medium))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .foregroundStyle(color)
+            .background(background)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Adds a wish, or edits one.
+struct WishFormView: View {
+    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
+    private let itemID: Int?
+    private let original: WishlistDraft
+    @State private var draft: WishlistDraft
     @State private var error: String?
     @State private var busy = false
+
+    init(item: WishlistItem?, link: SharedLink? = nil) {
+        itemID = item?.id
+        let start = item.map { WishlistDraft(item: $0) } ?? WishlistDraft(name: link?.title ?? "", url: link?.url ?? "")
+        original = start
+        _draft = State(initialValue: start)
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("The impulse")
-                        .font(Theme.display(24))
-                        .foregroundStyle(Theme.ink)
-                    SmplField(title: "What are you tempted to buy?", text: $name)
-                    SmplField(title: "Price (leave blank if unknown)", text: $priceText, keyboard: .decimalPad)
-                    SmplField(title: "Store link", text: $url, keyboard: .URL)
-                        .textInputAutocapitalization(.never)
-                    SmplField(title: "Notes", text: $notes)
-                    HStack {
-                        Text("Cooldown")
-                            .font(Theme.sans(14))
-                            .foregroundStyle(Theme.ink)
-                        Spacer()
-                        Stepper("\(cooldownDays) days", value: $cooldownDays, in: 1...365)
-                            .font(Theme.sans(14))
-                    }
                     if let error {
                         ErrorBanner(message: error)
                     }
+                    WishlistFields(draft: $draft, groups: library.categories)
                     SmplPrimaryButton(
-                        title: "Add",
+                        title: itemID == nil ? "Add" : "Save",
                         busy: busy,
-                        disabled: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                        disabled: !draft.canSave,
                         action: { Task { await save() } }
                     )
                 }
                 .padding(20)
             }
+            .scrollDismissesKeyboard(.interactively)
             .smplScreen()
-            .navigationTitle("Wait on it")
+            .navigationTitle(itemID == nil ? "Wait on it" : "Edit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -273,41 +324,18 @@ struct AddWishlistSheet: View {
                 }
             }
         }
+        .interactiveDismissDisabled(draft != original)
     }
 
     private func save() async {
         busy = true
         defer { busy = false }
-        let trimmedPrice = priceText.trimmingCharacters(in: .whitespacesAndNewlines)
-        var price: Double? = nil
-        if !trimmedPrice.isEmpty {
-            guard let parsed = Double(trimmedPrice), parsed >= 0 else {
-                error = "Price must be a number, or left blank if you do not know it."
-                return
-            }
-            price = parsed
-        }
         do {
-            _ = try await session.api.addWishlistItem(
-                name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                price: price,
-                url: url.trimmingCharacters(in: .whitespacesAndNewlines),
-                notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
-                cooldownDays: cooldownDays
-            )
-            await onSaved()
+            let body = try draft.body(changedFrom: itemID == nil ? nil : original)
+            if !body.isEmpty { try await library.saveWish(id: itemID, body) }
             dismiss()
-        } catch APIClientError.notSignedIn {
-            session.handleUnauthorized()
         } catch {
             self.error = error.localizedDescription
         }
-    }
-}
-
-extension AvoidedTotals {
-    init(total: Double, count: Int) {
-        self.total = total
-        self.count = count
     }
 }

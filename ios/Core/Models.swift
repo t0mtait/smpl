@@ -77,11 +77,12 @@ struct WishlistItem: Codable, Identifiable, Equatable {
     let notes: String
     let priority: Int
     let cooldownDays: Int
+    let photoPath: String?
     let createdAt: String
     let updatedAt: String
 
     enum CodingKeys: String, CodingKey {
-        case id, name, category, subcategory, price, url, notes, priority, cooldownDays, createdAt, updatedAt
+        case id, name, category, subcategory, price, url, notes, priority, cooldownDays, photoPath, createdAt, updatedAt
     }
 
     init(from decoder: Decoder) throws {
@@ -95,6 +96,7 @@ struct WishlistItem: Codable, Identifiable, Equatable {
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
         priority = try c.decodeIfPresent(Int.self, forKey: .priority) ?? 50
         cooldownDays = try c.decodeIfPresent(Int.self, forKey: .cooldownDays) ?? Cooldown.defaultDays
+        photoPath = try c.decodeIfPresent(String.self, forKey: .photoPath)
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
     }
@@ -103,6 +105,11 @@ struct WishlistItem: Codable, Identifiable, Equatable {
 struct AvoidedTotals: Codable, Equatable {
     let total: Double
     let count: Int
+
+    init(total: Double, count: Int) {
+        self.total = total
+        self.count = count
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -131,10 +138,15 @@ struct InventoryItem: Codable, Identifiable, Equatable, Hashable {
     let brand: String
     let category: String
     let subcategory: String
+    let quality: String
     let description: String
     let location: String
     let purchaseDate: String?
     let purgatoryDate: String?
+    /// When it left. On an item still owned, the planned replacement date.
+    let offloadedDate: String?
+    /// What it sold for. `nil` was never recorded, `0` was free.
+    let disposalAmount: Double?
     let purchasePrice: Double?
     let currentValue: Double?
     let status: String
@@ -146,10 +158,17 @@ struct InventoryItem: Codable, Identifiable, Equatable, Hashable {
 
     var isOwned: Bool { status == "owned" }
     var isPurgatory: Bool { status == "purgatory" }
+    var isOffloaded: Bool { ["sold", "donated", "disposed", "closed", "offloaded"].contains(status) }
+
+    /// How it left, in words. `nil` while it is still here.
+    var outcomeLabel: String? {
+        guard isOffloaded else { return nil }
+        return Disposition(rawValue: status)?.label ?? (status == "closed" ? "Closed" : "Offloaded")
+    }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, brand, category, subcategory, description, location
-        case purchaseDate, purgatoryDate, purchasePrice, currentValue, status
+        case id, name, brand, category, subcategory, quality, description, location
+        case purchaseDate, purgatoryDate, offloadedDate, disposalAmount, purchasePrice, currentValue, status
         case lastUsedAt, useFrequency, photoPath, createdAt, updatedAt
     }
 
@@ -160,10 +179,13 @@ struct InventoryItem: Codable, Identifiable, Equatable, Hashable {
         brand = try c.decodeIfPresent(String.self, forKey: .brand) ?? ""
         category = try c.decodeIfPresent(String.self, forKey: .category) ?? "misc"
         subcategory = try c.decodeIfPresent(String.self, forKey: .subcategory) ?? ""
+        quality = try c.decodeIfPresent(String.self, forKey: .quality) ?? ""
         description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
         location = try c.decodeIfPresent(String.self, forKey: .location) ?? ""
         purchaseDate = try c.decodeIfPresent(String.self, forKey: .purchaseDate)
         purgatoryDate = try c.decodeIfPresent(String.self, forKey: .purgatoryDate)
+        offloadedDate = try c.decodeIfPresent(String.self, forKey: .offloadedDate)
+        disposalAmount = try c.decodeIfPresent(Double.self, forKey: .disposalAmount)
         purchasePrice = try c.decodeIfPresent(Double.self, forKey: .purchasePrice)
         currentValue = try c.decodeIfPresent(Double.self, forKey: .currentValue)
         status = try c.decodeIfPresent(String.self, forKey: .status) ?? "owned"
@@ -199,4 +221,17 @@ enum Disposition: String, CaseIterable, Identifiable {
         case .disposed: return "Disposed"
         }
     }
+}
+
+struct CategoryGroup: Codable, Equatable {
+    let category: String
+    let subcategories: [String]
+
+    /// Used until the account's own list has loaded. Same as the server's defaults.
+    static let defaults = ["clothing", "electronics", "home", "kitchen", "misc"]
+        .map { CategoryGroup(category: $0, subcategories: []) }
+}
+
+struct CategoriesResponse: Codable {
+    let categories: [CategoryGroup]
 }

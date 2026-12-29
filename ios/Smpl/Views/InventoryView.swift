@@ -64,19 +64,18 @@ enum InventoryUsageFilter: String, CaseIterable, Identifiable {
 
 struct InventoryView: View {
     @EnvironmentObject private var session: SessionStore
-    @State private var items: [InventoryItem] = []
+    @EnvironmentObject private var library: LibraryStore
     @State private var query = ""
     @State private var categoryFilter = "all"
     @State private var usageFilter: InventoryUsageFilter = .all
     @State private var sortKey: InventorySortKey = .acquired
     @State private var sortAscending = false
-    @State private var error: String?
-    @State private var loading = true
     @State private var pendingPurgatory: InventoryItem?
+    @State private var showAdd = false
     @State private var filtersExpanded = true
 
     private var ownedAll: [InventoryItem] {
-        items.filter(\.isOwned)
+        library.items.filter(\.isOwned)
     }
 
     private var categories: [String] {
@@ -109,13 +108,13 @@ struct InventoryView: View {
                     filterChips
                 }
                 Group {
-                    if loading && items.isEmpty {
+                    if !library.hasLoaded && library.error == nil {
                         ProgressView().tint(Theme.accent)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         ScrollView {
                             LazyVStack(spacing: 0) {
-                                if let error {
+                                if let error = library.error {
                                     ErrorBanner(message: error)
                                         .padding(.horizontal, 16)
                                         .padding(.top, 12)
@@ -142,17 +141,18 @@ struct InventoryView: View {
                                     EmptyState(
                                         title: ownedAll.isEmpty ? "Nothing owned yet" : "No matches",
                                         message: ownedAll.isEmpty
-                                            ? "Items you buy on purpose land here. Wishlist purchases show up after the cooldown."
+                                            ? "Add something you own, or buy something from your wishlist."
                                             : "Try a different name, category, or usage filter."
                                     )
                                 } else {
                                     VStack(spacing: 0) {
                                         ForEach(owned) { item in
-                                            NavigationLink(value: item) {
+                                            NavigationLink(value: item.id) {
                                                 InventoryRow(item: item, currency: session.currency)
                                             }
                                             .buttonStyle(.plain)
                                             .contextMenu {
+                                                Button("Used today") { Task { await library.markUsedToday(item) } }
                                                 Button("Move to Purgatory") { pendingPurgatory = item }
                                             }
                                             if item.id != owned.last?.id {
@@ -171,7 +171,7 @@ struct InventoryView: View {
                                 }
                             }
                         }
-                        .refreshable { await load() }
+                        .refreshable { await library.refresh() }
                     }
                 }
             }
@@ -194,7 +194,7 @@ struct InventoryView: View {
                     }
                     .accessibilityLabel(filtersExpanded ? "Hide filters" : "Show filters")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
                         Section("Sort") {
                             ForEach(InventorySortKey.allCases) { key in
@@ -235,28 +235,30 @@ struct InventoryView: View {
                             .foregroundStyle(Theme.ink)
                     }
                     .accessibilityLabel("Sort inventory")
+                    Button {
+                        showAdd = true
+                    } label: {
+                        SmplIcon(name: "IconPlus", size: 20)
+                            .foregroundStyle(Theme.ink)
+                    }
+                    .accessibilityLabel("Add an item")
                 }
             }
-            .navigationDestination(for: InventoryItem.self) { item in
-                ItemDetailView(item: item, currency: session.currency) {
-                    pendingPurgatory = item
-                }
-            }
+            .navigationDestination(for: Int.self) { ItemDetailView(itemID: $0) }
+            .sheet(isPresented: $showAdd) { ItemFormView(item: nil) }
             .confirmationDialog("Park this in Purgatory?", isPresented: Binding(
                 get: { pendingPurgatory != nil },
                 set: { if !$0 { pendingPurgatory = nil } }
             ), titleVisibility: .visible) {
                 Button("Move to Purgatory") {
                     if let item = pendingPurgatory {
-                        Task { await move(item) }
+                        Task { await library.moveToPurgatory(item) }
                     }
                 }
                 Button("Keep here", role: .cancel) { pendingPurgatory = nil }
             } message: {
                 Text(pendingPurgatory.map { "\($0.name) leaves inventory for 30 days. If you do not miss it, you can let it go." } ?? "")
             }
-            .task { await load() }
-            .onAppear { Task { await load() } }
         }
     }
 
@@ -382,32 +384,6 @@ struct InventoryView: View {
             return l.localizedStandardCompare(r)
         }
     }
-
-    private func load() async {
-        loading = true
-        defer { loading = false }
-        do {
-            items = try await session.api.items()
-            error = nil
-        } catch APIClientError.notSignedIn {
-            session.handleUnauthorized()
-        } catch {
-            if APIClientError.isCancellation(error) { return }
-            self.error = error.localizedDescription
-        }
-    }
-
-    private func move(_ item: InventoryItem) async {
-        pendingPurgatory = nil
-        do {
-            _ = try await session.api.moveToPurgatory(id: item.id)
-            await load()
-        } catch APIClientError.notSignedIn {
-            session.handleUnauthorized()
-        } catch {
-            self.error = error.localizedDescription
-        }
-    }
 }
 
 struct InventoryRow: View {
@@ -440,94 +416,5 @@ struct InventoryRow: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
         .contentShape(Rectangle())
-    }
-}
-
-struct ItemDetailView: View {
-    let item: InventoryItem
-    let currency: String
-    var onMoveToPurgatory: (() -> Void)?
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                HStack(spacing: 14) {
-                    ItemPhotoView(photoPath: item.photoPath)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.name)
-                            .font(Theme.display(24))
-                            .foregroundStyle(Theme.ink)
-                        if !item.brand.isEmpty {
-                            Text(item.brand)
-                                .font(Theme.sans(13))
-                                .foregroundStyle(Theme.muted)
-                        }
-                        CategoryTag(category: item.category, subcategory: item.subcategory)
-                    }
-                    Spacer()
-                }
-                .smplCard()
-
-                VStack(spacing: 0) {
-                    labeled("Category", Formatters.category(item.category))
-                    if !item.subcategory.isEmpty { labeled("Subcategory", item.subcategory) }
-                    labeled("Location", item.location.isEmpty ? "—" : item.location)
-                    labeled("Acquired", Formatters.displayDate(item.purchaseDate))
-                    labeled("Paid", Formatters.money(item.purchasePrice, currency: currency))
-                    labeled("Value", Formatters.money(item.currentValue, currency: currency))
-                    if item.isPurgatory {
-                        labeled("In Purgatory since", Formatters.displayDate(item.purgatoryDate))
-                    }
-                }
-                .smplCard()
-
-                if !item.description.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("NOTES")
-                            .font(Theme.sans(11, weight: .semibold))
-                            .tracking(1.2)
-                            .foregroundStyle(Theme.muted)
-                        Text(item.description)
-                            .font(Theme.sans(14))
-                            .foregroundStyle(Theme.inkSoft)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .smplCard()
-                }
-
-                if item.isOwned, let onMoveToPurgatory {
-                    Button(action: onMoveToPurgatory) {
-                        HStack(spacing: 8) {
-                            SmplIcon(name: "IconFlame", size: 16)
-                            Text("Move to Purgatory")
-                                .font(Theme.sans(15, weight: .medium))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .foregroundStyle(Theme.clay)
-                        .background(Theme.claySoft)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(16)
-        }
-        .smplScreen()
-        .navigationTitle(item.name)
-        .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func labeled(_ title: String, _ value: String) -> some View {
-        HStack {
-            Text(title)
-                .font(Theme.sans(13))
-                .foregroundStyle(Theme.muted)
-            Spacer()
-            Text(value)
-                .font(Theme.sans(13, weight: .medium))
-                .foregroundStyle(Theme.ink)
-        }
-        .padding(.vertical, 8)
     }
 }
