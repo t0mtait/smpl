@@ -1,7 +1,13 @@
 /**
  * Browser smoke test: one fixture user, the main screens.
  *
- *   npm run smoke          # builds, then runs this file
+ *   npm run smoke              # builds, then runs every area, several at once
+ *   npm run smoke -- tiles     # builds, then runs one area (or more, by name)
+ *
+ * The steps are grouped in areas (see AREAS). Each area runs in its own process,
+ * with its own server, data directory and account, so areas never depend on each
+ * other. A new step goes under the `area("…")` line of the feature it tests, and
+ * uses only what that area or the seed below adds.
  *
  * Runs `next start` against a throwaway data directory. It never touches
  * data/, and it blanks every credential .env.local could supply, so no
@@ -31,6 +37,53 @@ const WISH = "Smoke test espresso machine";
 if (!fs.existsSync(path.join(ROOT, ".next", "BUILD_ID"))) {
   console.error("No production build found. Run `npm run smoke`, or `npm run build` first.");
   process.exit(1);
+}
+
+const AREAS = [ // the longest first, so that none starts last
+  "tiles", "chart-states", "saves", "palette", "lists", "late-wishes", "charts", "tables",
+  "basics", "adding", "categories", "photos", "wishes", "editor", "late-photos", "motion",
+];
+const ALONE = ["motion"]; // measures the processor, so nothing may run beside it
+
+/** Runs the areas in processes of their own and prints each one's output when it ends. */
+const runAreas = async (names) => {
+  const failures = [];
+  const started = performance.now();
+  const run = (name) =>
+    new Promise((resolve) => {
+      const from = performance.now();
+      let output = "";
+      const child = spawn(process.execPath, [process.argv[1]], { env: { ...process.env, SMOKE_AREA: name } });
+      child.stdout.on("data", (d) => (output += d));
+      child.stderr.on("data", (d) => (output += d));
+      child.once("close", (code) => {
+        if (code !== 0) failures.push(name);
+        console.log(`\n${name} (${((performance.now() - from) / 1000).toFixed(0)}s)\n${output.trimEnd()}`);
+        resolve();
+      });
+    });
+  const queue = names.filter((name) => !ALONE.includes(name));
+  const lanes = Number(process.env.SMOKE_LANES) || Math.min(6, os.availableParallelism());
+  await Promise.all(
+    Array.from({ length: lanes }, async () => {
+      while (queue.length > 0) await run(queue.shift());
+    })
+  );
+  for (const name of names.filter((name) => ALONE.includes(name))) await run(name);
+  console.log(`\n${names.length} areas in ${((performance.now() - started) / 1000).toFixed(0)}s`);
+  console.log(failures.length > 0 ? `Smoke test failed: ${failures.join(", ")}.` : "Smoke test passed.");
+  process.exit(failures.length > 0 ? 1 : 0);
+};
+
+const only = process.env.SMOKE_AREA;
+if (!only) {
+  const asked = process.argv.slice(2);
+  const unknown = asked.filter((name) => !AREAS.includes(name));
+  if (unknown.length > 0) {
+    console.error(`No such area: ${unknown.join(", ")}. The areas are: ${AREAS.join(", ")}.`);
+    process.exit(1);
+  }
+  await runAreas(asked.length > 0 ? asked : AREAS);
 }
 
 const BLANK = [
@@ -101,7 +154,14 @@ const { base } = main;
 let browser;
 let current = "start the server";
 const requests = []; // the last API traffic, printed when a step fails
+let inArea = true;
+/** The steps from here to the next `area` line run only in this area. */
+const area = (name) => {
+  assert(AREAS.includes(name), `${name} is not in AREAS`);
+  inArea = name === only;
+};
 const step = async (name, fn) => {
+  if (!inArea) return;
   current = name;
   await fn();
   console.log(`  ok   ${name}`);
@@ -158,6 +218,7 @@ try {
   const ONE_ITEM = /\/api\/items\/\d+$/;
   const STAGE = /\/api\/items\/\d+\/purgatory$/;
 
+  area("basics");
   await step("security headers on a page and an API response", async () => {
     for (const url of ["/welcome", "/api/auth/session"]) {
       const { headers } = await fetch(`${base}${url}`);
@@ -179,6 +240,7 @@ try {
     }
   });
 
+  inArea = true; // every area signs in
   await step("sign in and land on the dashboard", async () => {
     await page.goto(`${base}/auth/login`);
     await page.fill("#email", EMAIL);
@@ -188,6 +250,24 @@ try {
     await page.getByRole("heading", { name: "Items by category" }).waitFor();
   });
 
+  if (only !== "basics") {
+    const dbConn = new DatabaseSync(path.join(dataDir, "smpl.db"));
+    try {
+      dbConn.prepare("UPDATE users SET plan = 'premium' WHERE email = ?").run(EMAIL);
+    } finally {
+      dbConn.close();
+    }
+    for (const [url, data] of [
+      ["/api/items", { name: ITEM, category: "furniture", currentValue: 42, location: LOCATION }],
+      ["/api/wishlist", { name: WISH, price: 300 }],
+      ["/api/user/categories", { action: "add_category", category: "smoke-sixth" }],
+    ]) {
+      const seeded = await page.request.post(`${base}${url}`, { data });
+      assert(seeded.ok(), `seeding ${url} returned ${seeded.status()}`);
+    }
+  }
+
+  area("basics");
   await step("add an item with a name, a value and a location", async () => {
     await page.goto(`${base}/items/new`);
     await page.fill("#name", ITEM);
@@ -360,6 +440,7 @@ try {
     await row(name).getByText(value, { exact: true }).waitFor();
   };
 
+  area("saves");
   await step("a failed edit shows at once, then goes back", async () => {
     for (const name of ["Instant one", "Instant two", "Instant three"]) {
       const r = await page.request.post(`${base}/api/items`, { data: { name, brand: "Before", category: "furniture" } });
@@ -523,6 +604,7 @@ try {
     await page.locator("#offload-q").waitFor();
   });
 
+  area("tables");
   await step("tables fit every width, with headers over their values", async () => {
     const post = async (url, data) => {
       const r = await page.request.post(`${base}${url}`, { data });
@@ -757,8 +839,21 @@ try {
     return other;
   };
 
+  /** Enough categories for the list to scroll, "Furniture" with the most items, and "Smoke-rich": one item, worth the most. */
+  const addCategories = () =>
+    Promise.all([
+      ...Array.from({ length: 14 }, (_, i) => addItem(`Smoke filler ${i}`, { category: `smoke-cat-${i}` })),
+      addItem("Smoke stool"),
+      addItem("Smoke bench"),
+      addItem("Smoke gem", { category: "smoke-rich", subcategory: "smoke-sub", currentValue: 9000000 }),
+    ]);
+
+  area("palette");
   await step("no page asks for categories", async () => {
     await addStaged("Category probe");
+    const sold = await addItem("Category probe, sold");
+    await api(`/api/items/${sold}/offload`, { disposition: "sold", amount: 1, date: "2025-01-01" });
+    await addItem("Instant two");
     const asked = [];
     const listen = (r) => {
       if (r.method() === "GET" && new URL(r.url()).pathname === "/api/user/categories") asked.push(page.url());
@@ -962,6 +1057,7 @@ try {
   const flowChart = categorySection.locator('svg[aria-label^="Hierarchical"]');
   const listHint = categorySection.getByText("Tap a category to drill in");
 
+  area("categories");
   await step("the chart fits its tile at every width", async () => {
     await page.goto(`${base}/`);
     await categorySection.waitFor();
@@ -987,6 +1083,7 @@ try {
   });
 
   await step("each category opens from the list", async () => {
+    await addItem("Smoke shade", { category: "smoke-sixth" });
     const rows = categorySection.locator("ul li button").locator("visible=true");
     const back = categorySection.getByRole("button", { name: "All categories" });
     const view = categorySection.getByRole("link", { name: "View items" });
@@ -1017,10 +1114,7 @@ try {
   });
 
   await step("the category list sorts by value, links and scrolls", async () => {
-    await Promise.all([
-      ...Array.from({ length: 14 }, (_, i) => addItem(`Smoke filler ${i}`, { category: `smoke-cat-${i}` })),
-      addItem("Smoke gem", { category: "smoke-rich", subcategory: "smoke-sub", currentValue: 9000000 }),
-    ]);
+    await addCategories();
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto(`${base}/`);
     await listHint.waitFor();
@@ -1073,6 +1167,8 @@ try {
   const quarters = async () => (await (await page.request.get(`${base}/api/stats`)).json()).quarterlyChange;
   const DESKTOP = { width: 1280, height: 900 };
 
+  if (only === "charts" || only === "chart-states") await addCategories();
+  area("charts");
   await step("the two charts sit side by side in the middle", async () => {
     await page.goto(`${base}/`);
     const boxes = async () => {
@@ -1401,6 +1497,7 @@ try {
   const bareButton = (name) => bareQuarter.getByRole("button", { name, exact: true });
   const emptyHeights = {}; // the quarterly tile's height with no items, by width
 
+  area("chart-states");
   await step("an account without items says so in both charts", async () => {
     const registered = await bare.request.post(`${base}/api/auth/register`, {
       data: { email: "smoke.four@example.com", password: "smoke-test-password-4", name: "Fourth" },
@@ -1628,6 +1725,7 @@ try {
     assert((await sideways(fivePage)) <= 0, `${at}: the page scrolls sideways`);
   };
 
+  area("tiles");
   await step("an empty dashboard has three quiet tiles", async () => {
     const registered = await five.request.post(`${base}/api/auth/register`, {
       data: { email: "smoke.five@example.com", password: "smoke-test-password-5", name: "Fifth" },
@@ -1962,6 +2060,7 @@ try {
     await page.setViewportSize(DESKTOP);
   });
 
+  area("editor");
   await step("a new item starts in the first category", async () => {
     await api("/api/user/categories", { action: "add_category", category: "aaa-smoke-first" });
     await page.goto(`${base}/items/new`);
@@ -2032,7 +2131,7 @@ try {
   const photos = (p) => p.locator('img[src^="/api/photos/"]').locator("visible=true");
   const snapshots = []; // { id, photoPath } of "Snapshot 01" and up
   let picture; // the test photo, as an upload
-  let small; // its small copy, as the browser made it
+  let small; // its small copy
   let plain; // { id, photoPath } of an upload without a small copy
 
   const getItem = async (id) => (await (await page.request.get(`${base}/api/items/${id}`)).json()).item;
@@ -2048,11 +2147,12 @@ try {
     assert(got === expected, `${url} returned ${got}, not ${expected}`);
   };
 
-  await step("a new photo is small in lists and full on its own page", async () => {
-    const jpeg = await page.evaluate(() => {
+  /** A noisy test photo of this size, as an upload. */
+  const jpegOf = async (name, width, height) => {
+    const jpeg = await page.evaluate(([width, height]) => {
       const canvas = document.createElement("canvas");
-      canvas.width = 2400;
-      canvas.height = 1600;
+      canvas.width = width;
+      canvas.height = height;
       const ctx = canvas.getContext("2d");
       const channel = () => Math.floor(Math.random() * 256);
       for (let x = 0; x < canvas.width; x += 40) {
@@ -2062,9 +2162,16 @@ try {
         }
       }
       return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
-    });
-    picture = { name: "picture.jpg", mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64") };
+    }, [width, height]);
+    return { name, mimeType: "image/jpeg", buffer: Buffer.from(jpeg, "base64") };
+  };
+  if (["photos", "lists", "wishes", "late-photos", "late-wishes", "adding"].includes(only)) {
+    picture = await jpegOf("picture.jpg", 2400, 1600);
+    small = await jpegOf("thumb.jpg", 96, 96); // the photos area replaces it with the browser's own copy
+  }
 
+  area("photos");
+  await step("a new photo is small in lists and full on its own page", async () => {
     await page.goto(`${base}/items/new`);
     await page.fill("#name", "Snapshot 01");
     await page.locator('form input[type="file"]').setInputFiles(picture);
@@ -2268,6 +2375,7 @@ try {
   };
   const sellItem = (id) => api(`/api/items/${id}/offload`, { disposition: "sold", amount: 1, date: "2025-01-01" });
 
+  area("lists");
   await step("every list shows 15 rows a page", async () => {
     for (let i = 1; i <= 16; i++) {
       const name = `Paged ${String(i).padStart(2, "0")}`;
@@ -2407,6 +2515,7 @@ try {
     }
   });
 
+  area("wishes");
   await step("a wish and its photo", async () => {
     const name = "Photo wish";
     await page.goto(`${base}/wishlist`);
@@ -2423,6 +2532,7 @@ try {
     };
     await isShown();
     const saved = async () => (await listed("/api/wishlist")).find((wish) => wish.name === name).photoPath;
+    small = { ...small, buffer: await (await get(thumbUrl(await saved()))).body() }; // the browser's copy, 96px wide
 
     const sheet = page.getByRole("dialog");
     const preview = sheet.locator('img[src^="/api/photos/"]');
@@ -2556,6 +2666,7 @@ try {
   let one; // "Latecomer one"
   let two; // "Latecomer two", with a photo
 
+  area("late-photos");
   await step("a late photo stays out of another item's editor", async () => {
     one = await addItem("Latecomer one");
     two = await addItem("Latecomer two");
@@ -2640,6 +2751,7 @@ try {
   };
   const savedWish = async (name) => (await listed("/api/wishlist")).find((wish) => wish.name === name);
 
+  area("late-wishes");
   await step("late wish photos stay with their wishes", async () => {
     const [first, second] = ["Latecomer wish one", "Latecomer wish two"];
     const { item: wishOne } = await api("/api/wishlist", { name: first });
@@ -2853,6 +2965,7 @@ try {
   const WISHES = /\/api\/wishlist$/;
   const wishesNamed = async (name) => (await listed("/api/wishlist")).filter((wish) => wish.name === name);
 
+  area("adding");
   await step("the add form waits for its save", async () => {
     for (const width of [1440, 1024, 390]) {
       await page.setViewportSize({ width, height: 900 });
@@ -2946,6 +3059,7 @@ try {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "smpl-smoke-down-"));
     let down;
     try {
+      const { photoPath } = await upload(await addItem("Stored photo"), { photo: picture, thumb: small });
       const live = new DatabaseSync(path.join(dataDir, "smpl.db"));
       live.prepare("VACUUM INTO ?").run(path.join(dir, "smpl.db"));
       live.close();
@@ -2957,7 +3071,6 @@ try {
         R2_BUCKET: "smoke",
       });
       await down.ready();
-      const { photoPath } = snapshots[0];
       for (const url of [thumbUrl(photoPath), `/api/photos/${photoPath}`]) {
         const answer = await page.request.get(`${down.base}${url}`);
         assert(answer.status() === 503, `${url} returned ${answer.status()}`);
@@ -3122,6 +3235,7 @@ try {
   const snow = (p) =>
     p.locator("[data-snow]").evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length);
 
+  area("motion");
   await step("the snow is nearly free, and still with reduced motion", async () => {
     const storageState = await context.storageState();
     for (const [width, height, deviceScaleFactor] of [[1280, 900, 1], [390, 844, 3]]) {
@@ -3203,6 +3317,7 @@ try {
     assert(asked === 0, `${asked} frames were asked for with no field focused`);
   });
 
+  area("basics");
   await step("another account never sees the last one's items", async () => {
     const other = { email: "smoke.two@example.com", password: "smoke-test-password-2" };
     const registered = await fetch(`${base}/api/auth/register`, {
@@ -3211,6 +3326,7 @@ try {
       body: JSON.stringify({ ...other, name: "Second" }),
     });
     assert(registered.status === 201, `second registration returned ${registered.status}`);
+    await addItem("Palette kettle");
     await page.goto(`${base}/account`);
     await page.waitForLoadState("networkidle");
     await openPalette();
@@ -3242,6 +3358,7 @@ try {
     assert(forged.status === 401, `with an invalid session, search returned ${forged.status}`);
   });
 
+  area("charts");
   await step("quarterly chart colors upward and downward segments by metric", async () => {
     const qCtx = await browser.newContext({ viewport: DESKTOP });
     try {
@@ -3312,6 +3429,7 @@ try {
     }
   });
 
+  area("basics");
   await step("DELETE /api/user/account rejects wrong password and allows omission", async () => {
     const delCtx = await browser.newContext();
     try {
@@ -3487,6 +3605,7 @@ try {
     }
   });
 
+  inArea = true; // every area checks its own pages
   await step("no Content Security Policy violations", async () => {
     assert(cspMessages.length === 0, cspMessages.join("; "));
   });
@@ -3504,5 +3623,4 @@ try {
   await main.stop();
   fs.rmSync(dataDir, { recursive: true, force: true });
 }
-console.log(failed ? "\nSmoke test failed." : "\nSmoke test passed.");
 process.exit(failed ? 1 : 0);
