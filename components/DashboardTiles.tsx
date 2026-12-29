@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { formatMoney } from "@/lib/format";
+import { formatDays, formatMoney } from "@/lib/format";
 import type { DashboardTiles as DashboardTilesData } from "@/lib/stats";
 
 function Tile({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
@@ -52,16 +52,13 @@ function Figure({ value, caption }: { value: string; caption: string }) {
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted">{children}</p>;
 
-const daysLabel = (days: number | null) =>
-  days === null ? "—" : days === 0 ? "Today" : `${days} ${days === 1 ? "day" : "days"}`;
-
 export function DashboardTiles({ tiles, currency }: { tiles: DashboardTilesData; currency: string }): ReactNode {
   const { endOfLife, wishlist, purgatory } = tiles;
   return (
     <div className="grid gap-4 md:grid-cols-3">
       <Tile
         title="End of life this quarter"
-        right={<Total total={endOfLife.total} href="/items?sort=offloaded&direction=asc" place="Inventory" />}
+        right={<Total total={endOfLife.total} href="/items?eol=this_quarter&sort=offloaded&direction=asc" place="Inventory" />}
       >
         {endOfLife.total === 0 ? (
           <Empty>Nothing due this quarter.</Empty>
@@ -91,7 +88,7 @@ export function DashboardTiles({ tiles, currency }: { tiles: DashboardTilesData;
         {purgatory.total === 0 ? (
           <Empty>Purgatory is empty.</Empty>
         ) : (
-          purgatory.items.map((item) => <Row key={item.id} id={item.id} name={item.name} figure={daysLabel(item.days)} />)
+          purgatory.items.map((item) => <Row key={item.id} id={item.id} name={item.name} figure={formatDays(item.days)} />)
         )}
       </Tile>
     </div>

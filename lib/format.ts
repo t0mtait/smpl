@@ -82,6 +82,11 @@ export function isUnknownMoney(value: number | null | undefined): boolean {
   return value === null || value === undefined || !Number.isFinite(value);
 }
 
+/** "Today", "1 day", "42 days", or a dash when the date is unknown. */
+export function formatDays(days: number | null): string {
+  return days === null ? "—" : days === 0 ? "Today" : `${days} ${days === 1 ? "day" : "days"}`;
+}
+
 export function formatDate(value: string | null | undefined): string {
   if (!value) return "—";
   const trimmed = value.trim();

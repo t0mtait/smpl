@@ -1567,15 +1567,53 @@ try {
     card.locator('a[href^="/items/"]').evaluateAll((links) => links.map((a) => [...a.children].map((c) => c.textContent)));
   const count = (card, place) => card.getByRole("link", { name: `4 items, show in ${place}`, exact: true });
 
-  await step("the dashboard tiles show what needs attention", async () => {
-    const { currentQuarter } = await (await fivePage.request.get(`${base}/api/stats`)).json();
-    const [, quarter, year] = /^Q(\d) (\d{4})$/.exec(currentQuarter);
+  const currentQuarter = async () => (await (await fivePage.request.get(`${base}/api/stats`)).json()).currentQuarter;
+  /** The first day of the account's current quarter, and its parts. */
+  const quarterStart = async () => {
+    const [, quarter, year] = /^Q(\d) (\d{4})$/.exec(await currentQuarter());
     const month = String(quarter * 3 - 2).padStart(2, "0");
-    const due = `${year}-${month}-01`;
+    return { year: Number(year), month, due: `${year}-${month}-01` };
+  };
+  /** The wishlist tile's figures, as JSON. */
+  const figures = async () =>
+    JSON.stringify(
+      await wishes
+        .locator('a[href="/wishlist"]')
+        .evaluate((a) => [...a.children].map((block) => [...block.children].map((c) => c.textContent)))
+    );
+
+  await step("the dashboard tiles count one of each", async () => {
+    const { due } = await quarterStart();
+    const owned = await fiveAdd("/api/items", { name: "Only due", category: "furniture", currentValue: 5, offloadedDate: due });
+    const wish = await fiveAdd("/api/wishlist", { name: "Only wish", price: 20 });
+    const staged = await fiveAdd("/api/items", { name: "Only staged", category: "furniture" });
+    await fiveAdd(`/api/items/${staged.item.id}/purgatory`, {});
+    const one = (card, place) => card.getByRole("link", { name: `1 item, show in ${place}`, exact: true });
+    for (const width of WIDTHS) {
+      const at = `at ${width}px`;
+      await dashboard(width);
+      await notCut(at);
+      const soon = JSON.stringify(await rows(eol));
+      assert(soon === JSON.stringify([["Only due", "$5"]]), `${at}: end of life shows ${soon}`);
+      assert((await one(eol, "Inventory").textContent()) === "1", `${at}: end of life does not count 1`);
+      const wished = await figures();
+      assert(wished === JSON.stringify([["1", "item"], ["$20", "total"]]), `${at}: the wishlist shows ${wished}`);
+      const old = JSON.stringify(await rows(purgatory));
+      assert(old === JSON.stringify([["Only staged", "Today"]]), `${at}: Purgatory shows ${old}`);
+      assert((await one(purgatory, "Purgatory").textContent()) === "1", `${at}: Purgatory does not count 1`);
+    }
+    for (const url of [`/api/items/${owned.item.id}`, `/api/items/${staged.item.id}`, `/api/wishlist/${wish.item.id}`]) {
+      const r = await fivePage.request.delete(`${base}${url}`);
+      assert(r.ok(), `deleting ${url} returned ${r.status()}`);
+    }
+  });
+
+  await step("the dashboard tiles show what needs attention", async () => {
+    const { year, month, due } = await quarterStart();
     for (const [name, currentValue] of [["Due A", 80], ["Due B"], ["Due C", 0], ["Due D", 5]]) {
       await fiveAdd("/api/items", { name, category: "furniture", currentValue, offloadedDate: due });
     }
-    await fiveAdd("/api/items", { name: "Due later", category: "furniture", offloadedDate: `${Number(year) + 2}-${month}-01` });
+    await fiveAdd("/api/items", { name: "Due later", category: "furniture", offloadedDate: `${year + 2}-${month}-01` });
     for (const [name, price] of [["Dear wish", 300], ["Free wish", 0], ["Unpriced wish"]]) {
       await fiveAdd("/api/wishlist", { name, price });
     }
@@ -1593,14 +1631,10 @@ try {
       const soon = JSON.stringify(await rows(eol));
       assert(soon === JSON.stringify([["Due A", "$80"], ["Due B", "—"], ["Due C", "$0"]]), `${at}: end of life shows ${soon}`);
       assert((await count(eol, "Inventory").textContent()) === "4", `${at}: end of life does not count 4`);
-      const figures = JSON.stringify(
-        await wishes
-          .locator('a[href="/wishlist"]')
-          .evaluate((a) => [...a.children].map((block) => [...block.children].map((c) => c.textContent)))
-      );
+      const wished = await figures();
       assert(
-        figures === JSON.stringify([["3", "items"], ["$300", "total · 1 without a price"]]),
-        `${at}: the wishlist shows ${figures}`
+        wished === JSON.stringify([["3", "items"], ["$300", "total · 1 without a price"]]),
+        `${at}: the wishlist shows ${wished}`
       );
       const old = await rows(purgatory);
       assert(old.map(([name]) => name).join() === "Old A,Old B,Old C", `${at}: Purgatory shows ${JSON.stringify(old)}`);
@@ -1625,7 +1659,7 @@ try {
     const titled = (name) => fivePage.getByRole("heading", { name, exact: true }).waitFor();
     await follow(eol.getByRole("link", { name: /^Due A/ }), /\/items\/\d+$/);
     await titled("Due A");
-    await follow(count(eol, "Inventory"), `${base}/items?sort=offloaded&direction=asc`);
+    await follow(count(eol, "Inventory"), `${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
     const first = fivePage.locator("tbody tr").first();
     await first.waitFor();
     assert(/Due/.test(await first.textContent()), `the first row is ${await first.textContent()}`);
@@ -1689,6 +1723,56 @@ try {
       await section.getByRole("button", { name: "All categories" }).locator("visible=true").click();
       await until(async () => (await names()).length > 1, `${at}: the names did not come back`);
     }
+  });
+
+  await step("the end of life count opens only this quarter's items", async () => {
+    const { year, month } = await quarterStart();
+    for (let i = 1; i <= 16; i++) {
+      await fiveAdd("/api/items", {
+        name: `Overdue ${String(i).padStart(2, "0")}`,
+        category: "furniture",
+        offloadedDate: `${year - 1}-${month}-01`,
+      });
+    }
+    const label = `Showing items with end of life this quarter (${await currentQuarter()})`;
+    const bar = fivePage.getByText(label, { exact: true });
+    /** The names in the list, whether it is a table or cards. */
+    const listed = () =>
+      fivePage
+        .locator('input[aria-label^="Select "]')
+        .locator("visible=true")
+        .evaluateAll((boxes) =>
+          boxes
+            .map((box) => box.getAttribute("aria-label"))
+            .filter((label) => label !== "Select all items on this page")
+            .map((label) => label.slice("Select ".length))
+        );
+    const onlyDue = async (width, at) => {
+      await dashboard(width);
+      await count(eol, "Inventory").click();
+      await fivePage.waitForURL(`${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
+      await until(async () => (await listed()).join() === "Due A,Due B,Due C,Due D", `${at}: the list is not this quarter's`);
+    };
+    const everything = async (at) => {
+      await bar.waitFor({ state: "hidden" });
+      await until(async () => {
+        const all = await listed();
+        return all.length === 15 && all[0] === "Overdue 01";
+      }, `${at}: the list is not everything`);
+    };
+    for (const width of WIDTHS) {
+      const at = `at ${width}px`;
+      await onlyDue(width, at);
+      await bar.waitFor();
+      assert((await sideways(fivePage)) <= 0, `${at}: the page scrolls sideways`);
+      await fivePage.getByRole("button", { name: "Clear filter ×" }).click();
+      await everything(at);
+    }
+    await onlyDue(1440, "from the menu");
+    await bar.waitFor();
+    await fivePage.getByRole("link", { name: "Inventory", exact: true }).locator("visible=true").click();
+    await fivePage.waitForURL(`${base}/items`);
+    await everything("from the menu");
     await five.close();
   });
 
