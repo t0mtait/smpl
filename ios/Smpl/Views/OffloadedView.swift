@@ -24,6 +24,11 @@ struct OffloadedView: View {
                         row(item)
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        Button("Restore to inventory") {
+                            Task { await library.restore(item) }
+                        }
+                    }
                     if item.id != items.last?.id {
                         Divider().overlay(Theme.lineSoft)
                     }

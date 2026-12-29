@@ -4,6 +4,13 @@ const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo";
 
+export function googleCredentials(): { clientId?: string; clientSecret?: string } {
+  return {
+    clientId: process.env.AUTH_GOOGLE_ID || process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.AUTH_GOOGLE_SECRET || process.env.GOOGLE_CLIENT_SECRET,
+  };
+}
+
 export const GOOGLE_CLIENT_ID = process.env.AUTH_GOOGLE_ID || process.env.GOOGLE_CLIENT_ID;
 export const GOOGLE_CLIENT_SECRET = process.env.AUTH_GOOGLE_SECRET || process.env.GOOGLE_CLIENT_SECRET;
 
@@ -23,12 +30,17 @@ function isPlaceholder(value: string | undefined | null): boolean {
   return /^(your|change|replace|todo|xxx|placeholder)/i.test(v);
 }
 
-export const isGoogleConfigured = Boolean(
-  GOOGLE_CLIENT_ID &&
-    GOOGLE_CLIENT_SECRET &&
-    !isPlaceholder(GOOGLE_CLIENT_ID) &&
-    !isPlaceholder(GOOGLE_CLIENT_SECRET)
-);
+export function isGoogleConfiguredNow(): boolean {
+  const { clientId, clientSecret } = googleCredentials();
+  return Boolean(
+    clientId &&
+      clientSecret &&
+      !isPlaceholder(clientId) &&
+      !isPlaceholder(clientSecret)
+  );
+}
+
+export const isGoogleConfigured = isGoogleConfiguredNow();
 
 export interface OAuthUserInfo {
   provider: "google";
@@ -51,16 +63,37 @@ export function getAppBaseUrl(reqHeaders?: Headers): string {
   return "https://gosmpl.app";
 }
 
-export function createOAuthState(provider: "google", returnTo = "/"): string {
+export type OAuthClientKind = "web" | "ios";
+
+export function createOAuthState(
+  provider: "google",
+  returnTo = "/",
+  client?: OAuthClientKind
+): string {
   const nonce = crypto.randomBytes(16).toString("hex");
-  return Buffer.from(JSON.stringify({ provider, returnTo, nonce })).toString("base64url");
+  const payload: { provider: "google"; returnTo: string; nonce: string; client?: OAuthClientKind } = {
+    provider,
+    returnTo,
+    nonce,
+  };
+  if (client) payload.client = client;
+  return Buffer.from(JSON.stringify(payload)).toString("base64url");
 }
 
-export function parseOAuthState(stateStr: string): { provider: "google"; returnTo: string; nonce: string } | null {
+export function parseOAuthState(
+  stateStr: string
+): { provider: "google"; returnTo: string; nonce: string; client?: OAuthClientKind } | null {
   try {
     const json = JSON.parse(Buffer.from(stateStr, "base64url").toString("utf8"));
     if (json && json.provider === "google") {
-      return json;
+      const client: OAuthClientKind | undefined =
+        json.client === "ios" || json.client === "web" ? json.client : undefined;
+      return {
+        provider: "google",
+        returnTo: typeof json.returnTo === "string" ? json.returnTo : "/",
+        nonce: typeof json.nonce === "string" ? json.nonce : "",
+        ...(client ? { client } : {}),
+      };
     }
   } catch {
     // invalid
@@ -69,8 +102,9 @@ export function parseOAuthState(stateStr: string): { provider: "google"; returnT
 }
 
 export function getGoogleAuthUrl(state: string, redirectUri: string): string {
+  const { clientId } = googleCredentials();
   const params = new URLSearchParams({
-    client_id: GOOGLE_CLIENT_ID!,
+    client_id: clientId!,
     redirect_uri: redirectUri,
     response_type: "code",
     scope: "openid email profile",
@@ -81,13 +115,14 @@ export function getGoogleAuthUrl(state: string, redirectUri: string): string {
 }
 
 export async function exchangeGoogleCode(code: string, redirectUri: string): Promise<OAuthUserInfo> {
+  const { clientId, clientSecret } = googleCredentials();
   const tokenRes = await fetch(GOOGLE_TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       code,
-      client_id: GOOGLE_CLIENT_ID!,
-      client_secret: GOOGLE_CLIENT_SECRET!,
+      client_id: clientId!,
+      client_secret: clientSecret!,
       redirect_uri: redirectUri,
       grant_type: "authorization_code",
     }),

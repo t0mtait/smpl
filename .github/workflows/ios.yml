@@ -39,6 +39,21 @@ jobs:
           xcodebuild -project Smpl.xcodeproj -scheme Smpl -configuration Debug
           -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
           ARCHS=arm64 -derivedDataPath build -quiet build
+      - name: Run SmplTests
+        run: |
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for runtime in sorted(data, reverse=True):
+              if "iOS" not in runtime: continue
+              for dev in data[runtime]:
+                  if dev.get("isAvailable") and "iPhone" in dev.get("name", ""):
+                      print(dev["udid"]); sys.exit(0)
+          sys.exit(1)
+          ')
+          xcodebuild -project Smpl.xcodeproj -scheme Smpl -configuration Debug \
+            -destination "id=$SIM_ID" ARCHS=arm64 -derivedDataPath build \
+            -only-testing:SmplTests -quiet test
       - run: ditto -c -k --keepParent build/Build/Products/Debug-iphonesimulator/Smpl.app Smpl.app.zip
       # scripts/preview.sh puts this build on a cloud simulator.
       - uses: actions/upload-artifact@v4

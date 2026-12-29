@@ -10,6 +10,7 @@ import { safeReturnTo } from "@/lib/domain";
 import {
   claimBootstrapData,
   countUsers,
+  createMobileAuthCode,
   createUser,
   findOAuthAccount,
   getUserByEmail,
@@ -35,19 +36,25 @@ export async function GET(req: Request, { params }: Ctx) {
   const error = url.searchParams.get("error");
 
   const baseUrl = getAppBaseUrl(req.headers);
-
-  if (error) {
-    return NextResponse.redirect(`${baseUrl}/auth/login?error=${encodeURIComponent(error)}`);
-  }
-
   const cookieJar = await cookies();
   const savedState = cookieJar.get("oauth_state")?.value;
   cookieJar.delete("oauth_state");
 
-  if (!code || !state || state !== savedState) {
-    return NextResponse.redirect(
-      `${baseUrl}/auth/login?error=Invalid%20or%20expired%20OAuth%20state`
+  const savedParsed = savedState ? parseOAuthState(savedState) : null;
+  const isIos = savedParsed?.client === "ios";
+  const failRedirect = (message: string) =>
+    NextResponse.redirect(
+      isIos
+        ? `smpl://auth/callback?error=${encodeURIComponent(message)}`
+        : `${baseUrl}/auth/login?error=${encodeURIComponent(message)}`
     );
+
+  if (error) {
+    return failRedirect(error);
+  }
+
+  if (!code || !state || state !== savedState) {
+    return failRedirect("Invalid or expired OAuth state");
   }
 
   const parsedState = parseOAuthState(state);
@@ -59,12 +66,10 @@ export async function GET(req: Request, { params }: Ctx) {
     if (provider === "google") {
       userInfo = await exchangeGoogleCode(code, redirectUri);
     } else {
-      return NextResponse.redirect(`${baseUrl}/auth/login?error=Unsupported%20provider`);
+      return failRedirect("Unsupported provider");
     }
   } catch (err) {
-    return NextResponse.redirect(
-      `${baseUrl}/auth/login?error=${encodeURIComponent((err as Error).message || "OAuth exchange failed")}`
-    );
+    return failRedirect((err as Error).message || "OAuth exchange failed");
   }
 
   // 1. Check if OAuth account link already exists
@@ -79,9 +84,7 @@ export async function GET(req: Request, { params }: Ctx) {
     // anyone could take over an account by registering its address at Google,
     // or squat on an address they do not own.
     if (userInfo.emailVerified !== true) {
-      return NextResponse.redirect(
-        `${baseUrl}/auth/login?error=${encodeURIComponent("Please verify your Google email first")}`
-      );
+      return failRedirect("Please verify your Google email first");
     }
     const existingUser = getUserByEmail(userInfo.email);
     if (existingUser && !existingUser.isBootstrap) {
@@ -96,6 +99,11 @@ export async function GET(req: Request, { params }: Ctx) {
       }
     }
     ({ accessReset } = linkVerifiedOAuthAccount(userId, userInfo.provider, userInfo.providerId, userInfo.email));
+  }
+
+  if (isIos) {
+    const mobileCode = createMobileAuthCode(userId);
+    return NextResponse.redirect(`smpl://auth/callback?code=${encodeURIComponent(mobileCode)}`);
   }
 
   // Set session cookie

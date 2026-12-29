@@ -22,13 +22,27 @@ enum PhotoCache {
 
     static func load(_ path: String, _ size: PhotoSize, api: APIClient) async -> UIImage? {
         if let cached = image(path, size) { return cached }
-        guard let data = try? await api.photoData(path: path, small: size == .list),
-              let decoded = UIImage(data: data) else { return nil }
+        let small = size == .list
+        let data: Data
+        if let diskData = PhotoCacheStore.shared.read(path: path, small: small) {
+            data = diskData
+        } else if let fetched = try? await api.photoData(path: path, small: small) {
+            PhotoCacheStore.shared.write(fetched, path: path, small: small)
+            data = fetched
+        } else {
+            return nil
+        }
+        guard let decoded = UIImage(data: data) else { return nil }
         // An older photo has no small copy, so a list gets the full one: shrink it.
-        let limit: CGFloat = size == .list ? 192 : 1600
+        let limit: CGFloat = small ? 192 : 1600
         let image = await decoded.byPreparingThumbnail(ofSize: decoded.size.fitting(limit)) ?? decoded
         images.setObject(image, forKey: key(path, size), cost: Int(image.size.width * image.size.height * 4))
         return image
+    }
+
+    static func clear() {
+        images.removeAllObjects()
+        PhotoCacheStore.shared.clear()
     }
 
     private static func key(_ path: String, _ size: PhotoSize) -> NSString {

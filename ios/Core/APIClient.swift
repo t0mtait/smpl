@@ -36,11 +36,13 @@ final class APIClient {
     var baseURL: URL
     private let session: URLSession
     private let cookies: HTTPCookieStorage
+    private let tokenStore: SessionTokenStore?
     private let decoder = JSONDecoder()
 
-    init(baseURL: URL, cookies: HTTPCookieStorage = .shared) {
+    init(baseURL: URL, cookies: HTTPCookieStorage = .shared, tokenStore: SessionTokenStore? = nil) {
         self.baseURL = baseURL
         self.cookies = cookies
+        self.tokenStore = tokenStore
         let config = URLSessionConfiguration.default
         config.httpCookieAcceptPolicy = .always
         config.httpShouldSetCookies = true
@@ -48,10 +50,12 @@ final class APIClient {
         config.timeoutIntervalForRequest = 20
         session = URLSession(configuration: config)
         cookies.cookieAcceptPolicy = .always
+        hydrateSessionCookieFromStore()
     }
 
     func updateBaseURL(_ url: URL) {
         baseURL = url
+        hydrateSessionCookieFromStore()
     }
 
     func clearCookies() {
@@ -59,6 +63,31 @@ final class APIClient {
         for cookie in cookies.cookies ?? []
         where cookie.domain.contains(host) || cookie.name == "smpl_session" || cookie.name == "declutter_session" {
             cookies.deleteCookie(cookie)
+        }
+        tokenStore?.clear(server: baseURL)
+    }
+
+    private func hydrateSessionCookieFromStore() {
+        guard let tokenStore else { return }
+        let existing = (cookies.cookies(for: baseURL) ?? []).first { $0.name == "smpl_session" }
+        if existing != nil { return }
+        if let record = tokenStore.load(server: baseURL), let cookie = record.httpCookie {
+            cookies.setCookie(cookie)
+        }
+    }
+
+    private func persistSessionCookieToStore() {
+        guard let tokenStore else { return }
+        let matching = (cookies.cookies(for: baseURL) ?? cookies.cookies ?? [])
+            .first { cookie in
+                guard cookie.name == "smpl_session", !cookie.value.isEmpty else { return false }
+                if let exp = cookie.expiresDate, exp <= Date() { return false }
+                guard let host = baseURL.host?.lowercased(), !host.isEmpty else { return true }
+                let domain = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                return host == domain || host.hasSuffix(".\(domain)")
+            }
+        if let matching, let record = SessionCookieRecord(cookie: matching) {
+            tokenStore.save(record, server: baseURL)
         }
     }
 
@@ -87,6 +116,36 @@ final class APIClient {
     func logout() async throws {
         let _: OkResponse = try await post("/api/auth/session", body: [:], method: "DELETE")
         clearCookies()
+    }
+
+    func deleteAccount(confirmation: String, password: String?) async throws {
+        var body: [String: Any] = ["confirmation": confirmation]
+        if let password {
+            body["password"] = password
+        }
+        let _: OkResponse = try await send(path: "/api/user/account", method: "DELETE", body: body)
+        clearCookies()
+    }
+
+    func authProviders() async throws -> AuthProvidersResponse {
+        try await get("/api/auth/providers")
+    }
+
+    func exchangeOAuthCode(_ code: String) async throws -> User {
+        let response: AuthResponse = try await post("/api/auth/oauth/exchange", body: ["code": code])
+        return response.user
+    }
+
+    func signInWithApple(identityToken: String, nonce: String, name: String?) async throws -> User {
+        var body: [String: Any] = [
+            "identityToken": identityToken,
+            "nonce": nonce,
+        ]
+        if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            body["name"] = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let response: AuthResponse = try await post("/api/auth/oauth/apple", body: body)
+        return response.user
     }
 
     func profile() async throws -> ProfileResponse {
@@ -128,17 +187,51 @@ final class APIClient {
         return response.item
     }
 
+    func uploadWishlistPhoto(wishID: Int, _ photo: PhotoUpload) async throws -> WishlistItem {
+        let boundary = "smpl-\(UUID().uuidString)"
+        let data = try await sendData(
+            path: "/api/wishlist/\(wishID)/photo",
+            method: "POST",
+            content: photo.body(boundary: boundary),
+            contentType: "multipart/form-data; boundary=\(boundary)"
+        )
+        return try decode(WishlistItemResponse.self, from: data).item
+    }
+
     func categories() async throws -> [CategoryGroup] {
         let response: CategoriesResponse = try await get("/api/user/categories")
         return response.categories
     }
 
+    func removeWishlistItem(id: Int, avoided: Bool = true) async throws -> SkipWishlistResponse {
+        let path = avoided ? "/api/wishlist/\(id)" : "/api/wishlist/\(id)?avoided=false"
+        return try await send(path: path, method: "DELETE")
+    }
+
     func skipWishlistItem(id: Int) async throws -> AvoidedTotals? {
-        let response: SkipWishlistResponse = try await send(
-            path: "/api/wishlist/\(id)",
-            method: "DELETE"
-        )
-        return response.avoided
+        try await removeWishlistItem(id: id, avoided: true).avoided
+    }
+
+    func restoreWishlistItem(_ item: WishlistItem, avoidedId: Int?) async throws -> RestoreWishlistResponse {
+        var itemBody: [String: Any] = [
+            "name": item.name,
+            "category": item.category,
+            "subcategory": item.subcategory,
+            "url": item.url,
+            "notes": item.notes,
+            "priority": item.priority,
+            "cooldownDays": item.cooldownDays,
+            "createdAt": item.createdAt,
+            "price": item.price ?? NSNull(),
+        ]
+        if let photoPath = item.photoPath {
+            itemBody["photoPath"] = photoPath
+        }
+        var body: [String: Any] = ["item": itemBody]
+        if let avoidedId {
+            body["avoidedId"] = avoidedId
+        }
+        return try await post("/api/wishlist/restore", body: body)
     }
 
     func convertWishlistItem(id: Int, purchasePrice: Double?) async throws -> InventoryItem {
@@ -190,6 +283,11 @@ final class APIClient {
 
     func keepFromPurgatory(id: Int) async throws -> InventoryItem {
         let response: ItemResponse = try await send(path: "/api/items/\(id)/purgatory", method: "DELETE")
+        return response.item
+    }
+
+    func restoreItem(id: Int) async throws -> InventoryItem {
+        let response: ItemResponse = try await send(path: "/api/items/\(id)", method: "PUT", body: [:])
         return response.item
     }
 
@@ -276,7 +374,10 @@ final class APIClient {
         #endif
 
         // Signing in answers 401 for a wrong password, with its own message.
-        if http.statusCode == 401, path != "/api/auth/login" {
+        if http.statusCode == 401,
+           path != "/api/auth/login",
+           path != "/api/auth/oauth/apple",
+           path != "/api/auth/oauth/exchange" {
             throw APIClientError.notSignedIn
         }
         if !(200...299).contains(http.statusCode) {
@@ -285,6 +386,7 @@ final class APIClient {
             }
             throw APIClientError.server("Request failed (\(http.statusCode)).")
         }
+        persistSessionCookieToStore()
         return data
     }
 }

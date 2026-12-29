@@ -46,17 +46,61 @@ enum AppConfig {
         }
     }
 
+    static var keychainAccessGroup: String? {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "SmplKeychainAccessGroup") as? String else {
+            return nil
+        }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     /// An http(s) address with a host, or nil. A bare host gets https.
     static func serverURL(_ text: String) -> URL? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let candidate = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
-        guard let url = URL(string: candidate), url.scheme == "http" || url.scheme == "https",
-              let host = url.host, !host.isEmpty else { return nil }
-        return url
+        guard !trimmed.isEmpty,
+              trimmed.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else {
+            return nil
+        }
+
+        let candidate: String
+        if trimmed.contains("://") {
+            candidate = trimmed
+        } else if let colon = trimmed.firstIndex(of: ":") {
+            // Only treat `<host>:<port>...` as a bare host; schemes like `mailto:a@b` are rejected.
+            let afterColon = trimmed[trimmed.index(after: colon)...]
+            guard let first = afterColon.first, first.isNumber else { return nil }
+            candidate = "https://\(trimmed)"
+        } else {
+            candidate = "https://\(trimmed)"
+        }
+
+        guard var components = URLComponents(string: candidate),
+              let scheme = components.scheme?.lowercased(),
+              scheme == "http" || scheme == "https",
+              let host = components.host,
+              !host.isEmpty,
+              host != ".",
+              !host.hasPrefix("."),
+              !host.hasSuffix(".") else {
+            return nil
+        }
+        components.scheme = scheme
+        return components.url
+    }
+
+    static func legalURL(path: String, base: String = server) -> URL? {
+        guard let baseURL = serverURL(base) else { return nil }
+        let normalized = path.hasPrefix("/") ? path : "/\(path)"
+        return URL(string: normalized, relativeTo: baseURL)?.absoluteURL
     }
 
     static func makeClient() -> APIClient {
-        APIClient(baseURL: serverURL(server) ?? URL(string: defaultServer)!, cookies: cookies)
+        let url = serverURL(server) ?? URL(string: defaultServer)!
+        #if canImport(Security)
+        let store: SessionTokenStore? = KeychainSessionStore(accessGroup: keychainAccessGroup)
+        #else
+        let store: SessionTokenStore? = nil
+        #endif
+        return APIClient(baseURL: url, cookies: cookies, tokenStore: store)
     }
 }

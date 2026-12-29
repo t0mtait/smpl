@@ -170,7 +170,10 @@ struct LetGoSheet: View {
                         .font(Theme.sans(11, weight: .semibold))
                         .tracking(1.2)
                         .foregroundStyle(Theme.muted)
-                    HStack(spacing: 8) {
+                    LazyVGrid(
+                        columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                        spacing: 8
+                    ) {
                         ForEach(Disposition.allCases) { value in
                             Button {
                                 disposition = value
@@ -178,6 +181,7 @@ struct LetGoSheet: View {
                                 Text(value.label)
                                     .font(Theme.sans(13, weight: .medium))
                                     .foregroundStyle(disposition == value ? Theme.brandFg : Theme.inkSoft)
+                                    .frame(maxWidth: .infinity)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 8)
                                     .background(disposition == value ? Theme.brand : Theme.wash)

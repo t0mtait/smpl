@@ -497,6 +497,7 @@ export function deleteUserAccount(userId: number): DeletedAccount | null {
     d.prepare("DELETE FROM items WHERE owner_id = ?").run(userId);
     d.prepare("DELETE FROM wishlist_items WHERE owner_id = ?").run(userId);
     d.prepare("DELETE FROM wishlist_decisions WHERE owner_id = ?").run(userId);
+    d.prepare("DELETE FROM mobile_auth_codes WHERE user_id = ?").run(userId);
     d.prepare("DELETE FROM password_resets WHERE user_id = ?").run(userId);
     d.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
     d.prepare("DELETE FROM users WHERE id = ?").run(userId);
@@ -505,4 +506,43 @@ export function deleteUserAccount(userId: number): DeletedAccount | null {
 
   scheduleAutoBackup();
   return { userId, photoPaths };
+}
+
+function hashMobileAuthCode(code: string): string {
+  return crypto.createHash("sha256").update(code).digest("hex");
+}
+
+/** Issue a short-lived, single-use OAuth exchange code for the iPhone app. */
+export function createMobileAuthCode(
+  userId: number,
+  ttlSeconds = 60,
+  now = Math.floor(Date.now() / 1000)
+): string {
+  const code = crypto.randomBytes(32).toString("base64url");
+  const tokenHash = hashMobileAuthCode(code);
+  const expiresAt = now + ttlSeconds;
+  withTransaction((d) => {
+    d.prepare("DELETE FROM mobile_auth_codes WHERE expires_at <= ?").run(now);
+    d.prepare(
+      "INSERT INTO mobile_auth_codes (token_hash, user_id, expires_at) VALUES (?, ?, ?)"
+    ).run(tokenHash, userId, expiresAt);
+  });
+  return code;
+}
+
+/** Atomically consume an unexpired mobile OAuth exchange code and return its user id. */
+export function consumeMobileAuthCode(
+  code: string,
+  now = Math.floor(Date.now() / 1000)
+): number | null {
+  if (!code) return null;
+  const tokenHash = hashMobileAuthCode(code);
+  return withTransaction((d) => {
+    const row = d
+      .prepare(
+        "DELETE FROM mobile_auth_codes WHERE token_hash = ? AND expires_at > ? RETURNING user_id"
+      )
+      .get(tokenHash, now) as { user_id: number } | undefined;
+    return row ? Number(row.user_id) : null;
+  });
 }

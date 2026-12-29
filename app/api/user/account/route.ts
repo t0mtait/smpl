@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { LEGACY_SESSION_COOKIE, SESSION_COOKIE, apiUser } from "@/lib/auth";
+import { LEGACY_SESSION_COOKIE, SESSION_COOKIE, apiUser, verifyPassword } from "@/lib/auth";
 import {
   CANCEL_FIRST,
   DELETE_CONFIRMATION,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/account-privacy";
 import {
   deleteUserAccount,
+  getUserByEmail,
   getUserById,
   insertPhotoTrash,
   isPhotoReferenced,
@@ -28,10 +29,10 @@ export async function DELETE(req: Request) {
   const sessionUser = await apiUser();
   if (!sessionUser) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  let body: { confirmation?: unknown } = {};
+  let body: { confirmation?: unknown; password?: unknown } = {};
   try {
     const text = await req.text();
-    if (text.trim()) body = JSON.parse(text) as { confirmation?: unknown };
+    if (text.trim()) body = JSON.parse(text) as { confirmation?: unknown; password?: unknown };
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
@@ -45,6 +46,13 @@ export async function DELETE(req: Request) {
 
   const user = getUserById(sessionUser.id);
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
+
+  const fullUser = getUserByEmail(user.email);
+  if (typeof body.password === "string" && fullUser?.passwordHash) {
+    if (!verifyPassword(body.password, fullUser.passwordHash)) {
+      return NextResponse.json({ error: "Current password is incorrect" }, { status: 400 });
+    }
+  }
 
   const billing = isStripeConfigured()
     ? {

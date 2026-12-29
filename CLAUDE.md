@@ -25,7 +25,7 @@ If Docker or the smoke test browser is unavailable, say so. Do not claim the che
 8. No new npm dependencies.
 9. Relative imports in `lib/` keep `.ts`. `lib/db.ts` stays the barrel for `lib/db/*`.
 10. New `lib/*.ts`: add it to the `tsc` list in `scripts/run-tests.mjs`; add a Dockerfile `COPY` if `lib/db/*`, `lib/storage.ts`, `lib/backup.ts` or a shipped script imports it. New tests need a `tsc` entry and a `runSuite` line.
-11. The iPhone app uses `/api/auth/{session,login,register}`, `/api/user/profile`, `/api/stats`, `/api/wishlist`, `/api/wishlist/[id]`, `/api/wishlist/[id]/convert`, `/api/items`, `/api/items/[id]`, `/api/items/[id]/{photo,purgatory,offload}`, `/api/photos/[name]`, `/api/photos/[name]/thumb`, `/api/user/categories`. Do not remove them or fields it reads.
+11. The iPhone app uses `/api/auth/{session,login,register,providers}`, `/api/auth/oauth/{apple,exchange}`, `/api/user/{profile,account,categories}`, `/api/stats`, `/api/wishlist`, `/api/wishlist/restore`, `/api/wishlist/[id]`, `/api/wishlist/[id]/{convert,photo}`, `/api/items`, `GET/PATCH/DELETE/PUT /api/items/[id]`, `/api/items/[id]/{photo,purgatory,offload}`, `/api/photos/[name]`, `/api/photos/[name]/thumb`. Do not remove them or fields it reads.
 
 Use the existing design tokens and components. Keep UI copy short and plain.
 

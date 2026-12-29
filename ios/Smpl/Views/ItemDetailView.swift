@@ -137,6 +137,10 @@ struct ItemDetailView: View {
                     lettingGo = true
                 }
             }
+        } else if item.isOffloaded {
+            action("Restore to inventory", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
+                Task { await library.restore(item) }
+            }
         }
     }
 
