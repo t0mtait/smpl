@@ -173,6 +173,18 @@ npm test
 
 ---
 
+## Releases
+
+Every push to `master` that passes CI gets a git tag and a [GitHub release](https://github.com/t0mtait/smpl/releases). The commit messages since the last release set the version:
+
+- **Major:** a type with `!`, such as `feat!: …`, or a line starting with `BREAKING CHANGE:`
+- **Minor:** `feat: …`
+- **Patch:** anything else
+
+The tag is the version; the one in `package.json` is not updated.
+
+---
+
 ## License
 
 [MIT License](LICENSE). Feel free to use, modify, and self-host for your personal inventory management.
