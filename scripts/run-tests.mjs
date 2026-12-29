@@ -174,6 +174,7 @@ runSuite("wishlist-photos", [path.join(OUT, "tests", "wishlist-photos.test.js")]
 runSuite("import", [path.join(ROOT, "tests", "import.test.mjs")]);
 runSuite("restore-drill", [path.join(ROOT, "tests", "restore-drill.test.mjs")]);
 runSuite("csv-import", [path.join(ROOT, "tests", "csv-import.test.mjs")]);
+runSuite("release", [path.join(ROOT, "tests", "release.test.mjs")]);
 
 fs.rmSync(OUT, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);
