@@ -2,6 +2,9 @@ import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
+#if canImport(Security)
+import Security
+#endif
 import XCTest
 #if canImport(SmplCore)
 @testable import SmplCore
@@ -498,4 +501,113 @@ final class SessionKeychainTests: XCTestCase {
         client.clearCookies()
         XCTAssertNil(store.load(server: server))
     }
+
+    #if canImport(Security)
+    func testKeychainSessionStoreEntitlementFallbackAndRoundTrip() {
+        var storage: [String: Data] = [:]
+        let fakeOps = KeychainOps(
+            copyMatching: { query, result in
+                let dict = query as NSDictionary
+                if dict[kSecAttrAccessGroup as String] != nil {
+                    return errSecMissingEntitlement
+                }
+                guard let account = dict[kSecAttrAccount as String] as? String,
+                      let data = storage[account] else {
+                    return errSecItemNotFound
+                }
+                result?.pointee = data as CFData
+                return errSecSuccess
+            },
+            add: { query, _ in
+                let dict = query as NSDictionary
+                if dict[kSecAttrAccessGroup as String] != nil {
+                    return errSecMissingEntitlement
+                }
+                guard let account = dict[kSecAttrAccount as String] as? String,
+                      let data = dict[kSecValueData as String] as? Data else {
+                    return errSecParam
+                }
+                storage[account] = data
+                return errSecSuccess
+            },
+            delete: { query in
+                let dict = query as NSDictionary
+                if dict[kSecAttrAccessGroup as String] != nil {
+                    return errSecMissingEntitlement
+                }
+                guard let account = dict[kSecAttrAccount as String] as? String else {
+                    return errSecParam
+                }
+                return storage.removeValue(forKey: account) == nil ? errSecItemNotFound : errSecSuccess
+            }
+        )
+
+        let server = URL(string: "https://gosmpl.app")!
+        let store = KeychainSessionStore(accessGroup: "group.test", ops: fakeOps)
+        let record = SessionCookieRecord(
+            name: "smpl_session",
+            value: "tok-fallback",
+            domain: "gosmpl.app",
+            path: "/",
+            expiresDate: Date().addingTimeInterval(3600),
+            isSecure: true,
+            isHTTPOnly: true
+        )
+
+        store.save(record, server: server)
+        XCTAssertEqual(store.load(server: server), record)
+
+        let expired = SessionCookieRecord(
+            name: "smpl_session",
+            value: "tok-expired",
+            domain: "gosmpl.app",
+            path: "/",
+            expiresDate: Date().addingTimeInterval(-60),
+            isSecure: true,
+            isHTTPOnly: true
+        )
+        store.save(expired, server: server)
+        XCTAssertNil(store.load(server: server))
+
+        store.clear(server: server)
+        XCTAssertNil(store.load(server: server))
+        XCTAssertTrue(storage.isEmpty)
+    }
+
+    func testKeychainSessionStoreLiveSecItem() {
+        let uniqueID = UUID().uuidString.lowercased()
+        let server = URL(string: "https://keychain-\(uniqueID).smpl.invalid")!
+        let store = KeychainSessionStore()
+        defer { store.clear(server: server) }
+
+        let record = SessionCookieRecord(
+            name: "smpl_session",
+            value: "live-tok-\(uniqueID)",
+            domain: "keychain-\(uniqueID).smpl.invalid",
+            path: "/",
+            expiresDate: Date().addingTimeInterval(3600),
+            isSecure: true,
+            isHTTPOnly: true
+        )
+
+        let probeAccount = "probe-\(uniqueID)"
+        let probeQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: KeychainSessionStore.service,
+            kSecAttrAccount as String: probeAccount,
+            kSecValueData as String: Data("probe".utf8),
+        ]
+        let probeStatus = SecItemAdd(probeQuery as CFDictionary, nil)
+        if probeStatus != errSecMissingEntitlement {
+            SecItemDelete(probeQuery as CFDictionary)
+            store.save(record, server: server)
+            XCTAssertEqual(store.load(server: server), record)
+            store.clear(server: server)
+            XCTAssertNil(store.load(server: server))
+        } else {
+            store.save(record, server: server)
+            XCTAssertNil(store.load(server: server))
+        }
+    }
+    #endif
 }

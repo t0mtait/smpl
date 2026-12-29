@@ -13,6 +13,7 @@ import {
   needsBillingCancel,
   planPasswordReset,
   settleBillingBeforeDelete,
+  verifyDeletePassword,
 } from "../lib/account-privacy.ts";
 
 let passed = 0;
@@ -280,6 +281,15 @@ const future = new Date(Date.now() + 86400000).toISOString();
   check("pro plan can download the zip", canDownloadExport("premium", "zip"));
   check("confirmation accepts the typed phrase", confirmationMatches("  Delete My Account  "));
   check("confirmation rejects a partial phrase", !confirmationMatches("delete"));
+
+  const hash = hashPassword("correct-password");
+  check(
+    "deleteAccount rejects wrong password when provided and allows omission",
+    !verifyDeletePassword("wrong-password", hash, verifyPassword) &&
+      verifyDeletePassword("correct-password", hash, verifyPassword) &&
+      verifyDeletePassword(undefined, hash, verifyPassword) &&
+      verifyDeletePassword("anything", "", verifyPassword)
+  );
 }
 
 /* --------------------------------------------------------------- billing */

@@ -114,15 +114,29 @@ final class InMemorySessionStore: SessionTokenStore {
 }
 
 #if canImport(Security)
+struct KeychainOps {
+    var copyMatching: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus
+    var add: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus
+    var delete: (CFDictionary) -> OSStatus
+
+    static let live = KeychainOps(
+        copyMatching: { SecItemCopyMatching($0, $1) },
+        add: { SecItemAdd($0, $1) },
+        delete: { SecItemDelete($0) }
+    )
+}
+
 final class KeychainSessionStore: SessionTokenStore {
     static let service = "app.smpl.ios.session"
 
     private let accessGroup: String?
+    private let ops: KeychainOps
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
-    init(accessGroup: String? = nil) {
+    init(accessGroup: String? = nil, ops: KeychainOps = .live) {
         self.accessGroup = accessGroup
+        self.ops = ops
     }
 
     func load(server: URL) -> SessionCookieRecord? {
@@ -142,9 +156,9 @@ final class KeychainSessionStore: SessionTokenStore {
     func clear(server: URL) {
         let account = SessionStoreKey.account(for: server)
         if accessGroup != nil {
-            SecItemDelete(baseQuery(account: account, useAccessGroup: true) as CFDictionary)
+            _ = ops.delete(baseQuery(account: account, useAccessGroup: true) as CFDictionary)
         }
-        SecItemDelete(baseQuery(account: account, useAccessGroup: false) as CFDictionary)
+        _ = ops.delete(baseQuery(account: account, useAccessGroup: false) as CFDictionary)
     }
 
     private func read(account: String, useAccessGroup: Bool) -> SessionCookieRecord? {
@@ -152,8 +166,8 @@ final class KeychainSessionStore: SessionTokenStore {
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
 
-        var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        var result: CFTypeRef?
+        let status = ops.copyMatching(query as CFDictionary, &result)
         if status == errSecMissingEntitlement, useAccessGroup {
             return read(account: account, useAccessGroup: false)
         }
@@ -165,7 +179,7 @@ final class KeychainSessionStore: SessionTokenStore {
 
     private func write(data: Data, account: String, useAccessGroup: Bool) {
         let query = baseQuery(account: account, useAccessGroup: useAccessGroup)
-        let delStatus = SecItemDelete(query as CFDictionary)
+        let delStatus = ops.delete(query as CFDictionary)
         if delStatus == errSecMissingEntitlement, useAccessGroup {
             write(data: data, account: account, useAccessGroup: false)
             return
@@ -174,7 +188,7 @@ final class KeychainSessionStore: SessionTokenStore {
         var addQuery = query
         addQuery[kSecValueData as String] = data
         addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let addStatus = SecItemAdd(addQuery as CFDictionary, nil)
+        let addStatus = ops.add(addQuery as CFDictionary, nil)
         if addStatus == errSecMissingEntitlement, useAccessGroup {
             write(data: data, account: account, useAccessGroup: false)
         }
