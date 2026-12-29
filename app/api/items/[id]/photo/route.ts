@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getItem, updateItem } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { saveItemPhoto, trashPhoto } from "@/lib/storage";
+import { removeWhiteBackground } from "@/lib/background-removal";
 import { readPhotoUpload } from "@/lib/photo-upload";
 import { parsePositiveIntId } from "@/lib/validation";
 
@@ -25,8 +26,20 @@ export async function POST(req: Request, { params }: Ctx) {
   const upload = await readPhotoUpload(req);
   if (!upload.ok) return NextResponse.json({ error: upload.error }, { status: upload.status });
   const { ext, buffer, contentType, thumb } = upload.photo;
+  const processed = await removeWhiteBackground(buffer, ext, contentType);
+  const finalBuffer = processed.changed ? processed.buffer : buffer;
 
-  const filename = await saveItemPhoto({ ownerId: user.id, subject: itemId, ext, buffer, contentType, thumb });
+  const filename = processed.changed
+    ? await saveItemPhoto({
+        ownerId: user.id,
+        subject: itemId,
+        ext: "webp",
+        buffer: processed.buffer,
+        contentType: "image/webp",
+        thumb: processed.thumb,
+        thumbContentType: "image/webp",
+      })
+    : await saveItemPhoto({ ownerId: user.id, subject: itemId, ext, buffer, contentType, thumb });
 
   const updated = updateItem(user.id, itemId, { photoPath: filename });
 
@@ -34,5 +47,5 @@ export async function POST(req: Request, { params }: Ctx) {
   if (item.photoPath && item.photoPath !== filename) {
     await trashPhoto(item.photoPath, user.id);
   }
-  return NextResponse.json({ item: updated, photoPath: filename, bytes: buffer.length });
+  return NextResponse.json({ item: updated, photoPath: filename, bytes: finalBuffer.length });
 }

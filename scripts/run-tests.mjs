@@ -59,6 +59,7 @@ const tsc = spawnSync(
     "tests/photo-names.test.ts",
     "tests/wishlist-photos.test.ts",
     "tests/mobile-auth.test.ts",
+    "tests/background-removal.test.ts",
     "lib/db.ts",
     "lib/db/connection.ts",
     "lib/db/migrations.ts",
@@ -82,6 +83,7 @@ const tsc = spawnSync(
     "lib/storage.ts",
     "lib/bucket-config.ts",
     "lib/photo-names.ts",
+    "lib/background-removal.ts",
     "lib/photo-upload.ts",
     "lib/image-compression.ts",
     "lib/zip.ts",
@@ -175,6 +177,8 @@ runSuite("maintenance", [path.join(OUT, "tests", "maintenance.test.js")]);
 runSuite("photo-names", [path.join(OUT, "tests", "photo-names.test.js")]);
 runSuite("wishlist-photos", [path.join(OUT, "tests", "wishlist-photos.test.js")]);
 runSuite("mobile-auth", [path.join(OUT, "tests", "mobile-auth.test.js")]);
+runSuite("background-removal", [path.join(OUT, "tests", "background-removal.test.js")]);
+runSuite("background-removal-script", [path.join(ROOT, "tests", "background-removal-script.test.mjs")]);
 runSuite("import", [path.join(ROOT, "tests", "import.test.mjs")]);
 runSuite("restore-drill", [path.join(ROOT, "tests", "restore-drill.test.mjs")]);
 runSuite("csv-import", [path.join(ROOT, "tests", "csv-import.test.mjs")]);

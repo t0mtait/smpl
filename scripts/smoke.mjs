@@ -19,6 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, webkit } from "playwright";
+import sharp from "sharp";
 
 const ROOT = process.cwd();
 const EMAIL = "smoke@example.com";
@@ -2847,6 +2848,48 @@ try {
     } finally {
       await down?.stop();
       fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  await step("a white-background item photo gets its background removed on upload", async () => {
+    const id = await addItem("White-bg cutout lamp");
+    const size = 400;
+    const raw = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const subject = x >= 120 && x < 280 && y >= 120 && y < 280;
+        const o = (y * size + x) * 4;
+        raw[o] = subject ? 30 : 255;
+        raw[o + 1] = subject ? 110 : 255;
+        raw[o + 2] = subject ? 190 : 255;
+        raw[o + 3] = 255;
+      }
+    }
+    const jpeg = await sharp(raw, { raw: { width: size, height: size, channels: 4 } })
+      .jpeg({ quality: 92 })
+      .toBuffer();
+
+    const body = await upload(id, {
+      photo: { name: "lamp.jpg", mimeType: "image/jpeg", buffer: jpeg },
+    });
+    assert(typeof body.photoPath === "string" && /-tw\.webp$/.test(body.photoPath), `unexpected photoPath: ${body.photoPath}`);
+
+    for (const [label, url] of [
+      ["cutout", `/api/photos/${body.photoPath}`],
+      ["thumb", thumbUrl(body.photoPath)],
+    ]) {
+      const resp = await get(url);
+      assert(resp.status() === 200, `${label} ${url} returned ${resp.status()}`);
+      assert(resp.headers()["content-type"] === "image/webp", `${label} content-type: ${resp.headers()["content-type"]}`);
+      const decoded = await sharp(await resp.body()).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const w = decoded.info.width;
+      const h = decoded.info.height;
+      const alphaAt = (px, py) => decoded.data[(py * w + px) * 4 + 3];
+      assert(
+        alphaAt(0, 0) === 0 && alphaAt(w - 1, 0) === 0 && alphaAt(0, h - 1) === 0 && alphaAt(w - 1, h - 1) === 0,
+        `${label} corners are not transparent`
+      );
+      assert(alphaAt(Math.floor(w / 2), Math.floor(h / 2)) === 255, `${label} center is not opaque`);
     }
   });
 

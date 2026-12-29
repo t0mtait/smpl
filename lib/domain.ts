@@ -91,3 +91,20 @@ export function wishlistDaysWaiting(item: { createdAt: string }, tz: string, now
 
 /** How long a deleted item or photo can still be brought back. */
 export const PHOTO_TRASH_DAYS = 30;
+
+export type QuarterlySegmentTone = "green" | "red" | "flat";
+
+/**
+ * Tone for a quarterly chart segment between consecutive quarters:
+ * - count: up = red, down = green, equal = flat
+ * - value: up = green, down = red, equal = flat
+ */
+export function quarterlySegmentTone(
+  prev: number,
+  next: number,
+  metric: "count" | "value"
+): QuarterlySegmentTone {
+  if (next === prev) return "flat";
+  if (metric === "count") return next > prev ? "red" : "green";
+  return next > prev ? "green" : "red";
+}

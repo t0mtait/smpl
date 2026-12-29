@@ -4,6 +4,7 @@ import {
   computeStats,
   quarterlySegmentTone,
 } from "../lib/stats.ts";
+import { quarterlySegmentTone as domainQuarterlySegmentTone } from "../lib/domain.ts";
 import type { Item, Disposal, WishlistItem } from "../lib/db.ts";
 
 let passed = 0;
@@ -230,6 +231,11 @@ const now = new Date(2026, 10, 23);
   eq("quarterlySegmentTone value up is green", quarterlySegmentTone(100, 200, "value"), "green");
   eq("quarterlySegmentTone value down is red", quarterlySegmentTone(200, 100, "value"), "red");
   eq("quarterlySegmentTone value flat is flat", quarterlySegmentTone(100, 100, "value"), "flat");
+  eq(
+    "quarterlySegmentTone from lib/domain.ts matches lib/stats.ts re-export",
+    domainQuarterlySegmentTone,
+    quarterlySegmentTone
+  );
 
   const wished = (...prices: (number | null)[]) => {
     const { count, value, unpriced } = tiles([], prices.map((price, i) => makeWish({ id: i + 1, price }))).wishlist;

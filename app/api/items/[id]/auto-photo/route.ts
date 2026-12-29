@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { checkRateLimit, getAutoPhotoKey, getItem, saveAutoPhoto, setAutoPhotoKey } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { autoPhotoConfig, downloadPhoto, findPhoto, photoQueries, photoQueryKey } from "@/lib/auto-photo";
-import { deleteFile, trashPhoto, saveFile } from "@/lib/storage";
+import { removeWhiteBackground } from "@/lib/background-removal";
+import { deleteFile, saveFile, saveItemPhoto, trashPhoto } from "@/lib/storage";
 import { parsePositiveIntId } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -55,9 +56,23 @@ export async function POST(_req: Request, { params }: Ctx) {
   const file = await downloadPhoto(result.photo.id);
   if (!file) return reply("unavailable");
 
-  // The u<id>- prefix is required by the photo-serving route.
-  const filename = `u${user.id}-item-${item.id}-${Date.now()}.${file.ext}`;
-  await saveFile({ filename, buffer: file.buffer, contentType: file.contentType });
+  const processed = await removeWhiteBackground(file.buffer, file.ext, file.contentType);
+  let filename: string;
+  if (processed.changed) {
+    filename = await saveItemPhoto({
+      ownerId: user.id,
+      subject: item.id,
+      ext: "webp",
+      buffer: processed.buffer,
+      contentType: "image/webp",
+      thumb: processed.thumb,
+      thumbContentType: "image/webp",
+    });
+  } else {
+    // The u<id>- prefix is required by the photo-serving route.
+    filename = `u${user.id}-item-${item.id}-${Date.now()}.${file.ext}`;
+    await saveFile({ filename, buffer: file.buffer, contentType: file.contentType });
+  }
 
   const saved = saveAutoPhoto(
     user.id,

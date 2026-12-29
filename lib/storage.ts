@@ -183,17 +183,26 @@ export interface ItemPhoto {
   contentType: string;
   /** The small copy, already checked. */
   thumb: Buffer | Uint8Array | null;
+  thumbContentType?: "image/jpeg" | "image/webp";
 }
 
 /** Saves a photo and its small copy. Returns the photo's name. */
-export async function saveItemPhoto({ ownerId, subject, ext, buffer, contentType, thumb }: ItemPhoto): Promise<string> {
+export async function saveItemPhoto({
+  ownerId,
+  subject,
+  ext,
+  buffer,
+  contentType,
+  thumb,
+  thumbContentType = "image/jpeg",
+}: ItemPhoto): Promise<string> {
   const now = Date.now();
   let filename = itemPhotoName(ownerId, subject, ext, false, now);
-  // The small copy goes first, so a name with -t is only used once it exists.
+  // The small copy goes first, so a name with -t/-tw is only used once it exists.
   if (thumb) {
-    const saved = itemPhotoName(ownerId, subject, ext, true, now);
+    const saved = itemPhotoName(ownerId, subject, ext, thumbContentType === "image/webp" ? "webp" : true, now);
     try {
-      await saveFile({ filename: thumbName(saved)!, buffer: thumb, contentType: "image/jpeg" });
+      await saveFile({ filename: thumbName(saved)!, buffer: thumb, contentType: thumbContentType });
       filename = saved;
     } catch (err) {
       console.warn("[storage] Failed to save a small photo:", err);

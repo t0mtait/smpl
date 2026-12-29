@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getWishlistItem, updateWishlistItem } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { saveItemPhoto, trashPhoto } from "@/lib/storage";
+import { removeWhiteBackground } from "@/lib/background-removal";
 import { readPhotoUpload } from "@/lib/photo-upload";
 import { parsePositiveIntId } from "@/lib/validation";
 
@@ -24,8 +25,20 @@ export async function POST(req: Request, { params }: Ctx) {
   const upload = await readPhotoUpload(req);
   if (!upload.ok) return NextResponse.json({ error: upload.error }, { status: upload.status });
   const { ext, buffer, contentType, thumb } = upload.photo;
+  const processed = await removeWhiteBackground(buffer, ext, contentType);
+  const finalBuffer = processed.changed ? processed.buffer : buffer;
 
-  const filename = await saveItemPhoto({ ownerId: user.id, subject: `w${id}`, ext, buffer, contentType, thumb });
+  const filename = processed.changed
+    ? await saveItemPhoto({
+        ownerId: user.id,
+        subject: `w${id}`,
+        ext: "webp",
+        buffer: processed.buffer,
+        contentType: "image/webp",
+        thumb: processed.thumb,
+        thumbContentType: "image/webp",
+      })
+    : await saveItemPhoto({ ownerId: user.id, subject: `w${id}`, ext, buffer, contentType, thumb });
 
   // Read again: the wish may have changed or gone while the upload ran.
   const previous = getWishlistItem(user.id, id);
@@ -35,5 +48,5 @@ export async function POST(req: Request, { params }: Ctx) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   if (previous.photoPath) await trashPhoto(previous.photoPath, user.id);
-  return NextResponse.json({ item, photoPath: filename, bytes: buffer.length });
+  return NextResponse.json({ item, photoPath: filename, bytes: finalBuffer.length });
 }

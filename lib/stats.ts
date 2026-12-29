@@ -1,24 +1,8 @@
 import { getUserById, listDisposals, listItems } from "./db.ts";
 import type { Item, Disposal, WishlistItem } from "./db/types.ts";
 import { TERMINAL_STATUSES, isActiveOwnedItem, isPurgatoryItem } from "./domain.ts";
+export { quarterlySegmentTone, type QuarterlySegmentTone } from "./domain.ts";
 import { currentQuarterIn, daysSinceDateIn, quarterToOrder, orderToQuarter } from "./dates.ts";
-
-export type QuarterlySegmentTone = "green" | "red" | "flat";
-
-/**
- * Tone for a quarterly chart segment between consecutive quarters:
- * - count: up = red, down = green, equal = flat
- * - value: up = green, down = red, equal = flat
- */
-export function quarterlySegmentTone(
-  prev: number,
-  next: number,
-  metric: "count" | "value"
-): QuarterlySegmentTone {
-  if (next === prev) return "flat";
-  if (metric === "count") return next > prev ? "red" : "green";
-  return next > prev ? "green" : "red";
-}
 
 export interface Stats {
   totalItems: number;

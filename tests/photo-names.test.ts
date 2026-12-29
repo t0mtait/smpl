@@ -64,5 +64,22 @@ check(
     listPhotoSrc(wish) === `/api/photos/${wish}/thumb`
 );
 
+const webpCutout = itemPhotoName(1, 5, "webp", "webp", 1735400000000);
+const webpThumb = thumbName(webpCutout)!;
+const wishWebpCutout = itemPhotoName(1, "w5", "webp", "webp", 1735400000000);
+check(
+  "a transparent webp cutout uses -tw and .thumb.webp",
+  webpCutout === "u1-item-5-1735400000000-tw.webp" &&
+    webpThumb === `${webpCutout}.thumb.webp` &&
+    photoOf(webpThumb) === webpCutout &&
+    PHOTO_KEY.test(webpCutout) &&
+    PHOTO_KEY.test(webpThumb) &&
+    listPhotoSrc(webpCutout) === `/api/photos/${webpCutout}/thumb` &&
+    wishWebpCutout === "u1-item-w5-1735400000000-tw.webp" &&
+    thumbName(wishWebpCutout) === `${wishWebpCutout}.thumb.webp` &&
+    photoOf(thumbName(wishWebpCutout)!) === wishWebpCutout &&
+    photoOf(`${webpThumb}.thumb.webp`) === webpThumb
+);
+
 console.log(`\nPhoto name tests: ${passed} passed, ${failed} failed.`);
 process.exit(failed > 0 ? 1 : 0);
