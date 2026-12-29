@@ -140,7 +140,7 @@ export function ItemsFilterBar({
             </div>
           </div>
 
-          <Link href="/items/new" className="btn-primary self-start sm:ml-auto sm:self-auto">
+          <Link href="/items/new" className="btn-ghost text-ink hover:bg-wash self-start sm:ml-auto sm:self-auto">
             <IconPlus width={16} height={16} />
             Add
           </Link>

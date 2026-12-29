@@ -133,6 +133,16 @@ export async function verifyAppleIdentityToken(
     throw new Error("Apple identity token missing subject");
   }
 
+  if (opts.nonce) {
+    if (
+      payload.nonce === undefined ||
+      payload.nonce === null ||
+      (typeof payload.nonce === "string" && !payload.nonce.trim())
+    ) {
+      throw new Error("Apple identity token missing nonce");
+    }
+  }
+
   if (payload.nonce !== undefined && payload.nonce !== null) {
     if (!opts.nonce) {
       throw new Error("Apple identity token nonce missing");

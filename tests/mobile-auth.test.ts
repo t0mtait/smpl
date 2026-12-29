@@ -209,6 +209,20 @@ async function runAppleTests(): Promise<void> {
       now,
     })
   );
+
+  const noNonceToken = signJwt(
+    { alg: "RS256", kid: "apple-k1" },
+    { iss: "https://appleid.apple.com", aud: "app.smpl.ios", exp: now + 300, sub: "001234.abcdef" },
+    privateKey
+  );
+  await expectReject("apple jwt rejects missing nonce when opts.nonce is provided", () =>
+    verifyAppleIdentityToken(noNonceToken, {
+      audiences: ["app.smpl.ios"],
+      nonce: rawNonce,
+      fetchJwks,
+      now,
+    })
+  );
 }
 
 runAppleTests()

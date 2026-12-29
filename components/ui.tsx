@@ -361,12 +361,12 @@ export function Pagination({
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage <= 1}
-            className="rounded-md border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-wash disabled:cursor-not-allowed disabled:opacity-40"
+            className="min-h-[38px] rounded-lg border border-line bg-paper px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-wash disabled:cursor-not-allowed disabled:opacity-40"
           >
             Previous
           </button>
@@ -377,7 +377,7 @@ export function Pagination({
                 key={p}
                 type="button"
                 onClick={() => onPageChange(p)}
-                className={`min-w-[28px] h-7 rounded-md px-1.5 text-xs font-medium transition-colors ${
+                className={`min-w-[38px] min-h-[38px] rounded-lg px-2.5 text-sm font-medium transition-colors ${
                   currentPage === p
                     ? "bg-brand text-brand-fg shadow-sm"
                     : "border border-line bg-paper text-ink hover:bg-wash"
@@ -386,7 +386,7 @@ export function Pagination({
                 {p}
               </button>
             ) : (
-              <span key={`ellipsis-${idx}`} className="px-1 text-muted">
+              <span key={`ellipsis-${idx}`} className="px-1.5 text-sm text-muted">
                 …
               </span>
             )
@@ -396,7 +396,7 @@ export function Pagination({
             type="button"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage >= totalPages}
-            className="rounded-md border border-line bg-paper px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-wash disabled:cursor-not-allowed disabled:opacity-40"
+            className="min-h-[38px] rounded-lg border border-line bg-paper px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-wash disabled:cursor-not-allowed disabled:opacity-40"
           >
             Next
           </button>

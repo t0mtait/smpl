@@ -13,6 +13,22 @@ export function confirmationMatches(input: unknown): boolean {
   return typeof input === "string" && input.trim().toLowerCase() === DELETE_CONFIRMATION;
 }
 
+/**
+ * Verify a submitted password when deleting an account that has a password.
+ * Omitting `password` (e.g. from older clients or passwordless OAuth accounts)
+ * is allowed; providing a wrong string password is rejected.
+ */
+export function verifyDeletePassword(
+  password: unknown,
+  passwordHash: string | null | undefined,
+  verify: (pw: string, hash: string) => boolean
+): boolean {
+  if (typeof password === "string" && passwordHash) {
+    return verify(password, passwordHash);
+  }
+  return true;
+}
+
 export type ExportKind = "json" | "zip" | "csv";
 
 const CSV_TYPES = new Set(["inventory", "purgatory", "wishlist", "offloaded", "all-items"]);

@@ -12,6 +12,7 @@
  * needs `npx playwright install --with-deps webkit`, and a system WebKit runs on.
  */
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -1523,7 +1524,7 @@ try {
   fivePage.setDefaultTimeout(10_000);
   fivePage.on("pageerror", (e) => pageErrors.push(e.message));
   const WIDTHS = [1440, 1024, 390];
-  const TITLES = ["End of life this quarter", "Wishlist", "Longest in Purgatory"];
+  const TITLES = ["End of life", "Wishlist", "Purgatory Summary"];
   const heading = (title) => fivePage.getByRole("heading", { name: title, exact: true });
   const tile = (title) => fivePage.locator("main section.card", { has: heading(title) });
   const fiveAdd = async (url, data) => {
@@ -1549,7 +1550,7 @@ try {
       data: { email: "smoke.five@example.com", password: "smoke-test-password-5", name: "Fifth" },
     });
     assert(registered.status() === 201, `registration returned ${registered.status()}`);
-    const texts = ["Nothing due this quarter.", "Nothing on your wishlist.", "Purgatory is empty."];
+    const texts = ["No end of life estimates.", "Nothing on your wishlist.", "Purgatory is empty."];
     for (const width of WIDTHS) {
       const at = `at ${width}px`;
       await dashboard(width);
@@ -1565,14 +1566,15 @@ try {
   /** Each row of a tile as [name, figure]. */
   const rows = (card) =>
     card.locator('a[href^="/items/"]').evaluateAll((links) => links.map((a) => [...a.children].map((c) => c.textContent)));
-  const count = (card, place) => card.getByRole("link", { name: `4 items, show in ${place}`, exact: true });
+  const count = (card, total, place) =>
+    card.getByRole("link", { name: `${total} ${total === 1 ? "item" : "items"}, show in ${place}`, exact: true });
 
   const currentQuarter = async () => (await (await fivePage.request.get(`${base}/api/stats`)).json()).currentQuarter;
   /** The first day of the account's current quarter, and its parts. */
   const quarterStart = async () => {
     const [, quarter, year] = /^Q(\d) (\d{4})$/.exec(await currentQuarter());
     const month = String(quarter * 3 - 2).padStart(2, "0");
-    return { year: Number(year), month, due: `${year}-${month}-01` };
+    return { year: Number(year), quarter: Number(quarter), month, due: `${year}-${month}-01`, label: `${year} Q${quarter}` };
   };
   /** The wishlist tile's figures, as JSON. */
   const figures = async () =>
@@ -1583,24 +1585,23 @@ try {
     );
 
   await step("the dashboard tiles count one of each", async () => {
-    const { due } = await quarterStart();
+    const { due, label } = await quarterStart();
     const owned = await fiveAdd("/api/items", { name: "Only due", category: "furniture", currentValue: 5, offloadedDate: due });
     const wish = await fiveAdd("/api/wishlist", { name: "Only wish", price: 20 });
     const staged = await fiveAdd("/api/items", { name: "Only staged", category: "furniture" });
     await fiveAdd(`/api/items/${staged.item.id}/purgatory`, {});
-    const one = (card, place) => card.getByRole("link", { name: `1 item, show in ${place}`, exact: true });
     for (const width of WIDTHS) {
       const at = `at ${width}px`;
       await dashboard(width);
       await notCut(at);
       const soon = JSON.stringify(await rows(eol));
-      assert(soon === JSON.stringify([["Only due", "$5"]]), `${at}: end of life shows ${soon}`);
-      assert((await one(eol, "Inventory").textContent()) === "1", `${at}: end of life does not count 1`);
+      assert(soon === JSON.stringify([["Only due", label]]), `${at}: end of life shows ${soon}`);
+      assert((await count(eol, 1, "Inventory").textContent()) === "1", `${at}: end of life does not count 1`);
       const wished = await figures();
       assert(wished === JSON.stringify([["1", "item"], ["$20", "total"]]), `${at}: the wishlist shows ${wished}`);
       const old = JSON.stringify(await rows(purgatory));
       assert(old === JSON.stringify([["Only staged", "Today"]]), `${at}: Purgatory shows ${old}`);
-      assert((await one(purgatory, "Purgatory").textContent()) === "1", `${at}: Purgatory does not count 1`);
+      assert((await count(purgatory, 1, "Purgatory").textContent()) === "1", `${at}: Purgatory does not count 1`);
     }
     for (const url of [`/api/items/${owned.item.id}`, `/api/items/${staged.item.id}`, `/api/wishlist/${wish.item.id}`]) {
       const r = await fivePage.request.delete(`${base}${url}`);
@@ -1609,11 +1610,26 @@ try {
   });
 
   await step("the dashboard tiles show what needs attention", async () => {
-    const { year, month, due } = await quarterStart();
+    const { year, quarter, month, due, label } = await quarterStart();
     for (const [name, currentValue] of [["Due A", 80], ["Due B"], ["Due C", 0], ["Due D", 5]]) {
       await fiveAdd("/api/items", { name, category: "furniture", currentValue, offloadedDate: due });
     }
     await fiveAdd("/api/items", { name: "Due later", category: "furniture", offloadedDate: `${year + 2}-${month}-01` });
+    for (let i = 1; i <= 7; i++) {
+      await fiveAdd("/api/items", {
+        name: `Future ${String(i).padStart(2, "0")}`,
+        category: "furniture",
+        offloadedDate: `${year + 2 + i}-${month}-01`,
+      });
+    }
+    const expectedEol = [
+      ["Due A", label],
+      ["Due B", label],
+      ["Due C", label],
+      ["Due D", label],
+      ["Due later", `${year + 2} Q${quarter}`],
+      ...Array.from({ length: 5 }, (_, i) => [`Future ${String(i + 1).padStart(2, "0")}`, `${year + 3 + i} Q${quarter}`]),
+    ];
     for (const [name, price] of [["Dear wish", 300], ["Free wish", 0], ["Unpriced wish"]]) {
       await fiveAdd("/api/wishlist", { name, price });
     }
@@ -1629,8 +1645,8 @@ try {
       await dashboard(width);
       await notCut(at);
       const soon = JSON.stringify(await rows(eol));
-      assert(soon === JSON.stringify([["Due A", "$80"], ["Due B", "—"], ["Due C", "$0"]]), `${at}: end of life shows ${soon}`);
-      assert((await count(eol, "Inventory").textContent()) === "4", `${at}: end of life does not count 4`);
+      assert(soon === JSON.stringify(expectedEol), `${at}: end of life shows ${soon}`);
+      assert((await count(eol, 12, "Inventory").textContent()) === "12", `${at}: end of life does not count 12`);
       const wished = await figures();
       assert(
         wished === JSON.stringify([["3", "items"], ["$300", "total · 1 without a price"]]),
@@ -1640,14 +1656,23 @@ try {
       assert(old.map(([name]) => name).join() === "Old A,Old B,Old C", `${at}: Purgatory shows ${JSON.stringify(old)}`);
       const days = old.map(([, figure]) => Number(/^(\d+) days$/.exec(figure)?.[1]));
       assert(days.every((d, i) => d > 300 && (i === 0 || d < days[i - 1])), `${at}: the days are ${JSON.stringify(old)}`);
-      assert((await count(purgatory, "Purgatory").textContent()) === "4", `${at}: Purgatory does not count 4`);
+      assert((await count(purgatory, 4, "Purgatory").textContent()) === "4", `${at}: Purgatory does not count 4`);
       if (width === 390) {
         for (const link of await fivePage.locator('main section.card a[href^="/items/"]').all()) {
           const { height } = await link.boundingBox();
           assert(height >= 44, `a row is ${height}px tall at 390px`);
         }
+      } else {
+        const heights = await Promise.all([eol, wishes, purgatory].map(async (c) => (await c.boundingBox()).height));
+        assert(
+          Math.abs(heights[0] - heights[1]) <= 1 && Math.abs(heights[1] - heights[2]) <= 1,
+          `${at}: top tiles differ in height (${heights.join(", ")})`
+        );
       }
     }
+    await dashboard(1440, 560);
+    const shortTall = await fivePage.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+    assert(shortTall <= 0, `at 1440×560 the page scrolls down by ${shortTall}px with 10 EOL items`);
   });
 
   await step("the dashboard tiles lead to their items", async () => {
@@ -1659,14 +1684,14 @@ try {
     const titled = (name) => fivePage.getByRole("heading", { name, exact: true }).waitFor();
     await follow(eol.getByRole("link", { name: /^Due A/ }), /\/items\/\d+$/);
     await titled("Due A");
-    await follow(count(eol, "Inventory"), `${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
+    await follow(count(eol, 12, "Inventory"), `${base}/items?sort=offloaded&direction=asc`);
     const first = fivePage.locator("tbody tr").first();
     await first.waitFor();
-    assert(/Due/.test(await first.textContent()), `the first row is ${await first.textContent()}`);
+    assert(/Due A/.test(await first.textContent()), `the first row is ${await first.textContent()}`);
     await follow(wishes.locator('a[href="/wishlist"]'), `${base}/wishlist`);
     await follow(purgatory.getByRole("link", { name: /^Old A/ }), /\/items\/\d+$/);
     await titled("Old A");
-    await follow(count(purgatory, "Purgatory"), `${base}/purgatory`);
+    await follow(count(purgatory, 4, "Purgatory"), `${base}/purgatory`);
   });
 
   await step("the flow chart names its categories", async () => {
@@ -1748,9 +1773,9 @@ try {
             .map((label) => label.slice("Select ".length))
         );
     const onlyDue = async (width, at) => {
-      await dashboard(width);
-      await count(eol, "Inventory").click();
-      await fivePage.waitForURL(`${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
+      await fivePage.setViewportSize({ width, height: 900 });
+      await fivePage.goto(`${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
+      await fivePage.waitForLoadState("networkidle");
       await until(async () => (await listed()).join() === "Due A,Due B,Due C,Due D", `${at}: the list is not this quarter's`);
     };
     const everything = async (at) => {
@@ -1760,6 +1785,10 @@ try {
         return all.length === 15 && all[0] === "Overdue 01";
       }, `${at}: the list is not everything`);
     };
+    await dashboard(1440);
+    await count(eol, 28, "Inventory").click();
+    await fivePage.waitForURL(`${base}/items?sort=offloaded&direction=asc`);
+    await everything("from EOL count link");
     for (const width of WIDTHS) {
       const at = `at ${width}px`;
       await onlyDue(width, at);
@@ -2160,6 +2189,10 @@ try {
           await page.getByText(footer).waitFor();
           const got = await rows.count();
           assert(got === count, `${url} at ${width}px shows ${got} rows, not ${count}`);
+          for (const label of ["Previous", "Next", "1", "2"]) {
+            const box = await page.getByRole("button", { name: label, exact: true }).boundingBox();
+            assert(box && box.height >= 36, `${url} at ${width}px: pagination button "${label}" is ${box?.height}px tall`);
+          }
           const over = await sideways(page);
           assert(over <= 0, `${url} scrolls sideways by ${over}px at ${width}px`);
         };
@@ -2168,6 +2201,20 @@ try {
         await shows(1, /Showing 16–16 of 16 items/);
       }
     }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  await step("inventory Add button has transparent background", async () => {
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/items`);
+      const addLink = page.locator("main").getByRole("link", { name: "Add", exact: true });
+      await addLink.waitFor();
+      const bg = await addLink.evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert(bg === "rgba(0, 0, 0, 0)", `at ${width}px Add button backgroundColor is ${bg}`);
+    }
+    await page.locator("main").getByRole("link", { name: "Add", exact: true }).click();
+    await page.waitForURL(`${base}/items/new`);
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
@@ -2924,6 +2971,251 @@ try {
     // With a cookie the proxy lets it through, so this is the route's own answer.
     const forged = await fetch(`${base}/api/items/search`, { headers: { cookie: "smpl_session=invalid" } });
     assert(forged.status === 401, `with an invalid session, search returned ${forged.status}`);
+  });
+
+  await step("quarterly chart colors upward and downward segments by metric", async () => {
+    const qCtx = await browser.newContext({ viewport: DESKTOP });
+    try {
+      const reg = await qCtx.request.post(`${base}/api/auth/register`, {
+        data: { email: "smoke.quarterly@example.com", password: "smoke-test-password-q", name: "Quarterly" },
+      });
+      assert(reg.status() === 201, `registration returned ${reg.status()}`);
+      const statsRes = await qCtx.request.get(`${base}/api/stats`);
+      const { currentQuarter: curQ } = await statsRes.json();
+      const [, qStr, yStr] = /^Q(\d) (\d{4})$/.exec(curQ);
+      const curOrder = Number(yStr) * 4 + Number(qStr);
+      const qDate = (ord) => {
+        const y = Math.floor((ord - 1) / 4);
+        const q = ((ord - 1) % 4) + 1;
+        return `${y}-${String((q - 1) * 3 + 1).padStart(2, "0")}-15`;
+      };
+      const postItem = async (data) => {
+        const r = await qCtx.request.post(`${base}/api/items`, { data });
+        assert(r.ok(), `/api/items returned ${r.status()}`);
+        return r.json();
+      };
+      await postItem({ name: "Q-3 A", category: "furniture", purchaseDate: qDate(curOrder - 3), currentValue: 100 });
+      await postItem({ name: "Q-3 B", category: "furniture", purchaseDate: qDate(curOrder - 3), currentValue: 100 });
+      const { item: soldC } = await postItem({
+        name: "Q-2 C",
+        category: "furniture",
+        purchaseDate: qDate(curOrder - 2),
+        currentValue: 500,
+      });
+      const offRes = await qCtx.request.post(`${base}/api/items/${soldC.id}/offload`, {
+        data: { disposition: "sold", amount: 500, date: qDate(curOrder - 1) },
+      });
+      assert(offRes.ok(), `offload returned ${offRes.status()}`);
+
+      const qp = await qCtx.newPage();
+      qp.setDefaultTimeout(10_000);
+      qp.on("pageerror", (e) => pageErrors.push(e.message));
+      await qp.goto(`${base}/`);
+      const qSec = qp.locator("section", { has: qp.getByRole("heading", { name: "Possessions by quarter" }) });
+      const readTones = async () => {
+        const fills = await qSec.locator("path[data-segment-tone]").evaluateAll((els) =>
+          els.map((el) => el.getAttribute("data-segment-tone"))
+        );
+        const lines = await qSec.locator("line[data-segment-line]").evaluateAll((els) =>
+          els.map((el) => el.getAttribute("data-segment-line"))
+        );
+        assert(fills.length === 7 && lines.length === 7, `expected 7 segments, got ${fills.length}/${lines.length}`);
+        assert(fills.join() === lines.join(), `fill tones ${fills.join()} !== line tones ${lines.join()}`);
+        return fills;
+      };
+
+      await qSec.getByRole("img", { name: "Quarterly possession count", exact: true }).waitFor();
+      const countTones = await readTones();
+      assert(
+        countTones.join() === "flat,flat,flat,red,red,green,flat",
+        `Count tones were ${countTones.join()}`
+      );
+
+      await qSec.getByRole("button", { name: "Value", exact: true }).click();
+      await qSec.getByRole("img", { name: "Quarterly total value", exact: true }).waitFor();
+      const valueTones = await readTones();
+      assert(
+        valueTones.join() === "flat,flat,flat,green,green,red,flat",
+        `Value tones were ${valueTones.join()}`
+      );
+    } finally {
+      await qCtx.close();
+    }
+  });
+
+  await step("DELETE /api/user/account rejects wrong password and allows omission", async () => {
+    const delCtx = await browser.newContext();
+    try {
+      const reg = await delCtx.request.post(`${base}/api/auth/register`, {
+        data: { email: "smoke.delete@example.com", password: "delete-smoke-password", name: "DeleteMe" },
+      });
+      assert(reg.status() === 201, `registration returned ${reg.status()}`);
+      const wrong = await delCtx.request.delete(`${base}/api/user/account`, {
+        data: { confirmation: "delete my account", password: "wrong" },
+      });
+      assert(wrong.status() === 400, `wrong password returned ${wrong.status()}`);
+      const omitted = await delCtx.request.delete(`${base}/api/user/account`, {
+        data: { confirmation: "delete my account" },
+      });
+      assert(omitted.status() === 200, `omitted password returned ${omitted.status()}`);
+      const sess = await delCtx.request.get(`${base}/api/auth/session`);
+      assert(sess.status() === 200, `session returned ${sess.status()}`);
+      const body = await sess.json();
+      assert(body.user === null, `expected user null after delete, got ${JSON.stringify(body)}`);
+    } finally {
+      await delCtx.close();
+    }
+  });
+
+  await step("mobile OAuth HTTP routes validate and exchange codes", async () => {
+    const unconfiguredApple = await fetch(`${base}/api/auth/oauth/apple`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identityToken: "not-a-jwt" }),
+    });
+    assert(unconfiguredApple.status === 400, `unconfigured Apple returned ${unconfiguredApple.status}`);
+
+    const missingCode = await fetch(`${base}/api/auth/oauth/exchange`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    assert(missingCode.status === 400, `missing code returned ${missingCode.status}`);
+
+    const invalidCode = await fetch(`${base}/api/auth/oauth/exchange`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: "not-a-real-code" }),
+    });
+    assert(invalidCode.status === 401, `invalid code returned ${invalidCode.status}`);
+
+    const rawCode = crypto.randomBytes(32).toString("base64url");
+    const tokenHash = crypto.createHash("sha256").update(rawCode).digest("hex");
+    const dbConn = new DatabaseSync(path.join(dataDir, "smpl.db"));
+    try {
+      const userRow = dbConn.prepare("SELECT id FROM users WHERE email = ?").get(EMAIL);
+      assert(Boolean(userRow?.id), "fixture user not found in db");
+      dbConn
+        .prepare("INSERT INTO mobile_auth_codes (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
+        .run(tokenHash, userRow.id, Math.floor(Date.now() / 1000) + 120);
+    } finally {
+      dbConn.close();
+    }
+
+    const exchanged = await fetch(`${base}/api/auth/oauth/exchange`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: rawCode }),
+    });
+    assert(exchanged.status === 200, `valid exchange returned ${exchanged.status}`);
+    const exchangedJson = await exchanged.json();
+    assert(exchangedJson.user?.email === EMAIL, `exchange returned user ${exchangedJson.user?.email}`);
+    const setCookies = exchanged.headers.getSetCookie();
+    const sessionCookie = setCookies.find((c) => c.startsWith("smpl_session="));
+    assert(Boolean(sessionCookie), "exchange did not set smpl_session cookie");
+    const cookiePair = sessionCookie.split(";")[0];
+
+    const authedSession = await fetch(`${base}/api/auth/session`, { headers: { cookie: cookiePair } });
+    assert(authedSession.status === 200, `session check returned ${authedSession.status}`);
+    assert((await authedSession.json()).user?.email === EMAIL, "session cookie did not resolve user");
+
+    const replayed = await fetch(`${base}/api/auth/oauth/exchange`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: rawCode }),
+    });
+    assert(replayed.status === 401, `replayed exchange returned ${replayed.status}`);
+
+    const iosState = Buffer.from(
+      JSON.stringify({ provider: "google", returnTo: "/", nonce: "n-ios", client: "ios" })
+    ).toString("base64url");
+    const webState = Buffer.from(
+      JSON.stringify({ provider: "google", returnTo: "/", nonce: "n-web" })
+    ).toString("base64url");
+
+    const iosAccessDenied = await fetch(`${base}/api/auth/oauth/google/callback?error=access_denied`, {
+      redirect: "manual",
+      headers: { cookie: `oauth_state=${iosState}` },
+    });
+    assert(iosAccessDenied.status === 307, `ios access_denied returned ${iosAccessDenied.status}`);
+    assert(
+      iosAccessDenied.headers.get("location") === "smpl://auth/callback?error=access_denied",
+      `ios access_denied location: ${iosAccessDenied.headers.get("location")}`
+    );
+
+    const iosMismatch = await fetch(`${base}/api/auth/oauth/google/callback?code=c1&state=wrong`, {
+      redirect: "manual",
+      headers: { cookie: `oauth_state=${iosState}` },
+    });
+    assert(iosMismatch.status === 307, `ios mismatch returned ${iosMismatch.status}`);
+    assert(
+      (iosMismatch.headers.get("location") ?? "").startsWith("smpl://auth/callback?error="),
+      `ios mismatch location: ${iosMismatch.headers.get("location")}`
+    );
+
+    const iosUnsupported = await fetch(
+      `${base}/api/auth/oauth/github/callback?code=c1&state=${encodeURIComponent(iosState)}`,
+      { redirect: "manual", headers: { cookie: `oauth_state=${iosState}` } }
+    );
+    assert(iosUnsupported.status === 307, `ios unsupported returned ${iosUnsupported.status}`);
+    assert(
+      iosUnsupported.headers.get("location") === "smpl://auth/callback?error=Unsupported%20provider",
+      `ios unsupported location: ${iosUnsupported.headers.get("location")}`
+    );
+
+    const webAccessDenied = await fetch(`${base}/api/auth/oauth/google/callback?error=access_denied`, {
+      redirect: "manual",
+      headers: { cookie: `oauth_state=${webState}` },
+    });
+    assert(webAccessDenied.status === 307, `web access_denied returned ${webAccessDenied.status}`);
+    const webLoc = new URL(webAccessDenied.headers.get("location"), base);
+    assert(
+      webLoc.pathname === "/auth/login" && webLoc.searchParams.get("error") === "access_denied",
+      `web access_denied location: ${webAccessDenied.headers.get("location")}`
+    );
+
+    const oauthDir = fs.mkdtempSync(path.join(os.tmpdir(), "smpl-smoke-oauth-"));
+    let oauthSrv;
+    try {
+      oauthSrv = await startServer(oauthDir, {
+        APPLE_BUNDLE_ID: "app.smpl.ios",
+        GOOGLE_CLIENT_ID: "smoke-google-id",
+        GOOGLE_CLIENT_SECRET: "smoke-google-secret",
+      });
+      await oauthSrv.ready();
+
+      const prov = await fetch(`${oauthSrv.base}/api/auth/providers`);
+      assert(prov.status === 200, `providers returned ${prov.status}`);
+      const provJson = await prov.json();
+      assert(provJson.google === true && provJson.apple === true, `providers: ${JSON.stringify(provJson)}`);
+
+      const appleMissing = await fetch(`${oauthSrv.base}/api/auth/oauth/apple`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      assert(appleMissing.status === 400, `apple missing token returned ${appleMissing.status}`);
+
+      const appleMalformed = await fetch(`${oauthSrv.base}/api/auth/oauth/apple`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identityToken: "not-a-jwt" }),
+      });
+      assert(appleMalformed.status === 401, `apple malformed token returned ${appleMalformed.status}`);
+
+      const googleStart = await fetch(`${oauthSrv.base}/api/auth/oauth/google?client=ios`, { redirect: "manual" });
+      assert(googleStart.status === 307, `google start returned ${googleStart.status}`);
+      const googleLoc = googleStart.headers.get("location") ?? "";
+      assert(googleLoc.startsWith("https://accounts.google.com/"), `google redirect: ${googleLoc}`);
+      const oauthCookie = googleStart.headers.getSetCookie().find((c) => c.startsWith("oauth_state="));
+      assert(Boolean(oauthCookie), "google start did not set oauth_state cookie");
+      const rawStateVal = oauthCookie.split(";")[0].slice("oauth_state=".length);
+      const decodedState = JSON.parse(Buffer.from(decodeURIComponent(rawStateVal), "base64url").toString("utf8"));
+      assert(decodedState.client === "ios", `decoded oauth_state client is ${decodedState.client}`);
+    } finally {
+      await oauthSrv?.stop();
+      fs.rmSync(oauthDir, { recursive: true, force: true });
+    }
   });
 
   await step("no Content Security Policy violations", async () => {

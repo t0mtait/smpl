@@ -1,4 +1,9 @@
-import { buildCategoryHierarchy, computeDashboardTiles, computeStats } from "../lib/stats.ts";
+import {
+  buildCategoryHierarchy,
+  computeDashboardTiles,
+  computeStats,
+  quarterlySegmentTone,
+} from "../lib/stats.ts";
 import type { Item, Disposal, WishlistItem } from "../lib/db.ts";
 
 let passed = 0;
@@ -194,28 +199,37 @@ const now = new Date(2026, 10, 23);
     makeItem({ id: 5, offloadedDate: null }),
     makeItem({ id: 6, status: "purgatory", offloadedDate: "2026-11-15" }),
     makeItem({ id: 7, status: "sold", offloadedDate: "2026-11-15" }),
+    makeItem({ id: 8, offloadedDate: "not-a-date" }),
   ]).endOfLife;
-  eq("end of life: only owned items due this quarter", `${quarter.total}:${ids(quarter.items)}`, "2:1,2");
+  eq("end of life: owned items with valid EOL across past, current, and future quarters", `${quarter.total}:${ids(quarter.items)}`, "4:3,1,2,4");
 
   const soonest = tiles([
-    makeItem({ id: 1, offloadedDate: "2026-12-20" }),
+    makeItem({ id: 1, offloadedDate: "2027-06-01" }),
     makeItem({ id: 2, name: "Beta", offloadedDate: "2026-11-05" }),
     makeItem({ id: 3, offloadedDate: "2026-12-01" }),
     makeItem({ id: 4, name: "Alpha", offloadedDate: "2026-11-05" }),
-    makeItem({ id: 5, offloadedDate: "2026-10-02" }),
+    makeItem({ id: 5, offloadedDate: "2025-10-02" }),
+    makeItem({ id: 6, offloadedDate: "2027-01-15" }),
+    makeItem({ id: 7, offloadedDate: "2027-02-15" }),
+    makeItem({ id: 8, offloadedDate: "2027-03-15" }),
+    makeItem({ id: 9, offloadedDate: "2027-04-15" }),
+    makeItem({ id: 10, offloadedDate: "2027-05-15" }),
+    makeItem({ id: 11, offloadedDate: "2027-07-15" }),
+    makeItem({ id: 12, offloadedDate: "2027-08-15" }),
   ]).endOfLife;
-  eq("end of life: soonest first, three at most, all counted", `${soonest.total}:${ids(soonest.items)}`, "5:5,4,2");
-
-  const newYear = [makeItem({ id: 1, offloadedDate: "2026-12-31" })];
-  const instant = new Date("2027-01-01T03:00:00Z");
   eq(
-    "end of life: the quarter is the account's own",
-    [
-      tiles(newYear, [], "America/Halifax", instant).endOfLife.total,
-      tiles(newYear, [], "UTC", instant).endOfLife.total,
-    ].join(),
-    "1,0"
+    "end of life: all owned items with EOL soonest first, ten at most, all counted",
+    `${soonest.total}:${ids(soonest.items)}`,
+    "12:5,4,2,3,6,7,8,9,10,1"
   );
+  eq("end of life: items carry offloadedDate", soonest.items[0].offloadedDate, "2025-10-02");
+
+  eq("quarterlySegmentTone count up is red", quarterlySegmentTone(1, 2, "count"), "red");
+  eq("quarterlySegmentTone count down is green", quarterlySegmentTone(2, 1, "count"), "green");
+  eq("quarterlySegmentTone count flat is flat", quarterlySegmentTone(2, 2, "count"), "flat");
+  eq("quarterlySegmentTone value up is green", quarterlySegmentTone(100, 200, "value"), "green");
+  eq("quarterlySegmentTone value down is red", quarterlySegmentTone(200, 100, "value"), "red");
+  eq("quarterlySegmentTone value flat is flat", quarterlySegmentTone(100, 100, "value"), "flat");
 
   const wished = (...prices: (number | null)[]) => {
     const { count, value, unpriced } = tiles([], prices.map((price, i) => makeWish({ id: i + 1, price }))).wishlist;

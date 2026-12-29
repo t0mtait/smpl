@@ -6,6 +6,7 @@ import {
   DELETE_CONFIRMATION,
   confirmationMatches,
   settleBillingBeforeDelete,
+  verifyDeletePassword,
 } from "@/lib/account-privacy";
 import {
   deleteUserAccount,
@@ -48,10 +49,8 @@ export async function DELETE(req: Request) {
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
 
   const fullUser = getUserByEmail(user.email);
-  if (typeof body.password === "string" && fullUser?.passwordHash) {
-    if (!verifyPassword(body.password, fullUser.passwordHash)) {
-      return NextResponse.json({ error: "Current password is incorrect" }, { status: 400 });
-    }
+  if (!verifyDeletePassword(body.password, fullUser?.passwordHash, verifyPassword)) {
+    return NextResponse.json({ error: "Current password is incorrect" }, { status: 400 });
   }
 
   const billing = isStripeConfigured()

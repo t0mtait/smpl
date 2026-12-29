@@ -388,9 +388,10 @@ function names(items: Item[]): string[] {
     ["Desk"]);
 
   const tile = computeDashboardTiles(due, [], "UTC", now).endOfLife;
+  const allEol = sortItems(due.filter((i) => i.offloadedDate !== null), { key: "offloaded", direction: "asc" });
   eqList("end of life filter: the same items as the dashboard tile",
     [tile.total, tile.items.map((i) => i.id)],
-    [thisQuarter.length, sortItems(thisQuarter, { key: "offloaded", direction: "asc" }).map((i) => i.id)]);
+    [allEol.length, allEol.slice(0, 10).map((i) => i.id)]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

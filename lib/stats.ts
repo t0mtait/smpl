@@ -3,6 +3,23 @@ import type { Item, Disposal, WishlistItem } from "./db/types.ts";
 import { TERMINAL_STATUSES, isActiveOwnedItem, isPurgatoryItem } from "./domain.ts";
 import { currentQuarterIn, daysSinceDateIn, quarterToOrder, orderToQuarter } from "./dates.ts";
 
+export type QuarterlySegmentTone = "green" | "red" | "flat";
+
+/**
+ * Tone for a quarterly chart segment between consecutive quarters:
+ * - count: up = red, down = green, equal = flat
+ * - value: up = green, down = red, equal = flat
+ */
+export function quarterlySegmentTone(
+  prev: number,
+  next: number,
+  metric: "count" | "value"
+): QuarterlySegmentTone {
+  if (next === prev) return "flat";
+  if (metric === "count") return next > prev ? "red" : "green";
+  return next > prev ? "green" : "red";
+}
+
 export interface Stats {
   totalItems: number;
   ownedItems: number;
@@ -260,8 +277,11 @@ export function buildCategoryHierarchy(items: Item[]): CategoryHierarchy {
 }
 
 export interface DashboardTiles {
-  /** Owned items whose Est. EOL is in the current quarter: the first 3, and how many there are. */
-  endOfLife: { total: number; items: { id: number; name: string; currentValue: number | null }[] };
+  /** Owned items with an Est. EOL: the 10 soonest, and how many there are. */
+  endOfLife: {
+    total: number;
+    items: { id: number; name: string; currentValue: number | null; offloadedDate: string }[];
+  };
   /** `value` adds up the known prices. It is null when no price is known: that is not $0. */
   wishlist: { count: number; value: number | null; unpriced: number };
   /** The 3 items longest in Purgatory, and how many are there. */
@@ -274,13 +294,14 @@ export function computeDashboardTiles(
   tz: string = "UTC",
   now: Date = new Date()
 ): DashboardTiles {
-  const thisQuarter = quarterToOrder(currentQuarterIn(tz, now));
   // filter() copies, so sorting leaves the arrays passed in alone.
   const due = items
-    .filter((i) => isActiveOwnedItem(i) && quarterToOrder(i.offloadedDate) === thisQuarter)
+    .filter((i): i is Item & { offloadedDate: string } =>
+      isActiveOwnedItem(i) && Boolean(i.offloadedDate && quarterToOrder(i.offloadedDate) !== null)
+    )
     .sort(
       (a, b) =>
-        (a.offloadedDate ?? "").localeCompare(b.offloadedDate ?? "") || a.name.localeCompare(b.name) || a.id - b.id
+        a.offloadedDate.localeCompare(b.offloadedDate) || a.name.localeCompare(b.name) || a.id - b.id
     );
   const prices = wishlist.map((w) => w.price).filter((price): price is number => price !== null);
   const staged = items.filter(isPurgatoryItem).sort((a, b) => {
@@ -294,7 +315,12 @@ export function computeDashboardTiles(
   return {
     endOfLife: {
       total: due.length,
-      items: due.slice(0, 3).map((i) => ({ id: i.id, name: i.name, currentValue: i.currentValue })),
+      items: due.slice(0, 10).map((i) => ({
+        id: i.id,
+        name: i.name,
+        currentValue: i.currentValue,
+        offloadedDate: i.offloadedDate,
+      })),
     },
     wishlist: {
       count: wishlist.length,

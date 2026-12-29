@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { formatDays, formatMoney } from "@/lib/format";
+import { formatDays, formatMoney, formatQuarter } from "@/lib/format";
 import type { DashboardTiles as DashboardTilesData } from "@/lib/stats";
 
 function Tile({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
@@ -10,7 +10,7 @@ function Tile({ title, right, children }: { title: string; right?: ReactNode; ch
         <h2 className="display truncate text-[15px] leading-6">{title}</h2>
         {right}
       </div>
-      <div className="md:min-h-[72px]">{children}</div>
+      <div className="md:min-h-[72px] md:max-h-[72px] md:overflow-y-auto">{children}</div>
     </section>
   );
 }
@@ -57,14 +57,14 @@ export function DashboardTiles({ tiles, currency }: { tiles: DashboardTilesData;
   return (
     <div className="grid gap-4 md:grid-cols-3">
       <Tile
-        title="End of life this quarter"
-        right={<Total total={endOfLife.total} href="/items?eol=this_quarter&sort=offloaded&direction=asc" place="Inventory" />}
+        title="End of life"
+        right={<Total total={endOfLife.total} href="/items?sort=offloaded&direction=asc" place="Inventory" />}
       >
         {endOfLife.total === 0 ? (
-          <Empty>Nothing due this quarter.</Empty>
+          <Empty>No end of life estimates.</Empty>
         ) : (
           endOfLife.items.map((item) => (
-            <Row key={item.id} id={item.id} name={item.name} figure={formatMoney(item.currentValue, currency)} />
+            <Row key={item.id} id={item.id} name={item.name} figure={formatQuarter(item.offloadedDate)} />
           ))
         )}
       </Tile>
@@ -82,7 +82,7 @@ export function DashboardTiles({ tiles, currency }: { tiles: DashboardTilesData;
         )}
       </Tile>
       <Tile
-        title="Longest in Purgatory"
+        title="Purgatory Summary"
         right={<Total total={purgatory.total} href="/purgatory" place="Purgatory" />}
       >
         {purgatory.total === 0 ? (

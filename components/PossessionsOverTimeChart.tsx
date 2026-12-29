@@ -2,7 +2,35 @@
 
 import { useState } from "react";
 import { formatMoney, getCurrencySymbol } from "@/lib/format";
+import type { QuarterlySegmentTone } from "@/lib/stats";
 import { MetricToggle, type Metric } from "@/components/MetricToggle";
+
+// Matches quarterlySegmentTone in lib/stats.ts (which cannot be runtime-imported in a client component because it imports lib/db.ts).
+function segmentTone(prev: number, next: number, metric: "count" | "value"): QuarterlySegmentTone {
+  if (next === prev) return "flat";
+  if (metric === "count") return next > prev ? "red" : "green";
+  return next > prev ? "green" : "red";
+}
+
+const SEGMENT_TONES: readonly QuarterlySegmentTone[] = ["green", "red", "flat"];
+
+const GRADIENT_TEXT_CLASS: Record<QuarterlySegmentTone, string> = {
+  green: "text-accent",
+  red: "text-danger",
+  flat: "text-chart-ink",
+};
+
+const HOVER_TEXT_CLASS: Record<QuarterlySegmentTone, string> = {
+  green: "text-accent",
+  red: "text-danger",
+  flat: "text-ink",
+};
+
+const STROKE_CLASS: Record<QuarterlySegmentTone, string> = {
+  green: "stroke-accent",
+  red: "stroke-danger",
+  flat: "stroke-chart-ink",
+};
 
 function formatQuarterLabel(q: string): string {
   const m = /^Q([1-4])\s*(?:20)?(\d{2})$/i.exec(q.trim());
@@ -81,12 +109,31 @@ export function PossessionsOverTimeChart({
     pad.left + (data.length === 1 ? innerW / 2 : (i / (data.length - 1)) * innerW);
   const y = (val: number) => pad.top + innerH - (val / yMax) * innerH;
 
-  const line = data
-    .map((d, i) => `${i === 0 ? "M" : "L"} ${x(i).toFixed(1)} ${y(getVal(d)).toFixed(1)}`)
-    .join(" ");
-  const area = `${line} L ${x(data.length - 1).toFixed(1)} ${(pad.top + innerH).toFixed(1)} L ${x(0).toFixed(1)} ${(
-    pad.top + innerH
-  ).toFixed(1)} Z`;
+  const baselineY = (pad.top + innerH).toFixed(1);
+  const segments = data.slice(0, -1).map((d, i) => {
+    const v0 = getVal(d);
+    const v1 = getVal(data[i + 1]);
+    const tone = segmentTone(v0, v1, metric);
+    const x0 = x(i).toFixed(1);
+    const x1 = x(i + 1).toFixed(1);
+    const y0 = y(v0).toFixed(1);
+    const y1 = y(v1).toFixed(1);
+    return {
+      i,
+      tone,
+      x0,
+      x1,
+      y0,
+      y1,
+      areaPath: `M ${x0} ${y0} L ${x1} ${y1} L ${x1} ${baselineY} L ${x0} ${baselineY} Z`,
+    };
+  });
+
+  const pointTone = (i: number): QuarterlySegmentTone => {
+    if (segments.length === 0) return "flat";
+    if (i === 0) return segments[0].tone;
+    return segments[i - 1].tone;
+  };
 
   const ticks = [0, Math.round(yMax * 0.5), yMax];
 
@@ -109,10 +156,8 @@ export function PossessionsOverTimeChart({
   };
 
   const active = hoveredIdx !== null ? data[hoveredIdx] : null;
+  const activeToneClass = hoveredIdx !== null ? HOVER_TEXT_CLASS[pointTone(hoveredIdx)] : "text-ink";
   const latest = data[data.length - 1];
-  const gradientId = `possessionsOverTimeFill-${metric}`;
-  const textTone = isValue ? "text-clay" : "text-accent";
-  const strokeTone = isValue ? "stroke-clay" : "stroke-accent";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -126,11 +171,11 @@ export function PossessionsOverTimeChart({
             <div className="flex items-center gap-2">
               <span className="font-semibold text-ink">{active.quarter}:</span>
               {isValue ? (
-                <span className={`tabular font-medium ${textTone}`}>
+                <span className={`tabular font-medium ${activeToneClass}`}>
                   {formatMoney(active.totalValue, currency)}
                 </span>
               ) : (
-                <span className={`tabular font-medium ${textTone}`}>
+                <span className={`tabular font-medium ${activeToneClass}`}>
                   {active.itemsCount} {active.itemsCount === 1 ? "item" : "items"}
                 </span>
               )}
@@ -158,10 +203,20 @@ export function PossessionsOverTimeChart({
             onTouchStart={handleTouchMove}
           >
             <defs>
-              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1" className={textTone}>
-                <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
-              </linearGradient>
+              {SEGMENT_TONES.map((tone) => (
+                <linearGradient
+                  key={tone}
+                  id={`possessionsSegmentFill-${metric}-${tone}`}
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                  className={GRADIENT_TEXT_CLASS[tone]}
+                >
+                  <stop offset="0%" stopColor="currentColor" stopOpacity="0.24" />
+                  <stop offset="100%" stopColor="currentColor" stopOpacity="0.02" />
+                </linearGradient>
+              ))}
             </defs>
 
             {ticks.map((t, i) => (
@@ -198,25 +253,36 @@ export function PossessionsOverTimeChart({
               />
             )}
 
-            <path d={area} fill={`url(#${gradientId})`} />
-            <path
-              d={line}
-              fill="none"
-              className={strokeTone}
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            {segments.map((seg) => (
+              <g key={seg.i}>
+                <path
+                  d={seg.areaPath}
+                  fill={`url(#possessionsSegmentFill-${metric}-${seg.tone})`}
+                  data-segment-tone={seg.tone}
+                />
+                <line
+                  x1={seg.x0}
+                  y1={seg.y0}
+                  x2={seg.x1}
+                  y2={seg.y1}
+                  className={STROKE_CLASS[seg.tone]}
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  data-segment-line={seg.tone}
+                />
+              </g>
+            ))}
 
             {data.map((d, i) => {
               const isHovered = hoveredIdx === i;
+              const strokeClass = STROKE_CLASS[pointTone(i)];
               return (
                 <g key={i}>
                   <circle
                     cx={x(i)}
                     cy={y(getVal(d))}
                     r={isHovered ? "5.5" : "3.5"}
-                    className={`fill-card ${strokeTone} transition-all ${isHovered ? "stroke-[3px]" : "stroke-2"}`}
+                    className={`fill-card ${strokeClass} transition-all ${isHovered ? "stroke-[3px]" : "stroke-2"}`}
                   />
                   <text
                     x={x(i)}

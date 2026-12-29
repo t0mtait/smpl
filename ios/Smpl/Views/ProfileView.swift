@@ -336,6 +336,7 @@ struct ProfileView: View {
 
     private func saveProfile() async {
         if needsEmailPassword && emailPassword.isEmpty {
+            error = nil
             showEmailPasswordSheet = true
             return
         }
