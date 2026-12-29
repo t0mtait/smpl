@@ -1,5 +1,5 @@
-import { buildCategoryHierarchy, computeStats } from "../lib/stats.ts";
-import type { Item, Disposal } from "../lib/db.ts";
+import { buildCategoryHierarchy, computeDashboardTiles, computeStats } from "../lib/stats.ts";
+import type { Item, Disposal, WishlistItem } from "../lib/db.ts";
 
 let passed = 0;
 let failed = 0;
@@ -162,6 +162,99 @@ const now = new Date(2026, 10, 23);
   eq("current quarter chart value equals totalValueOwned", last.totalValue, st.totalValueOwned);
   const h = buildCategoryHierarchy(items.filter((i) => i.status === "owned"));
   eq("hierarchy on owned items totals 150", h.totalValue, 150);
+}
+
+/* ------------------------------ dashboard tiles ------------------------------ */
+{
+  const makeWish = (overrides: Partial<WishlistItem> = {}): WishlistItem => ({
+    id: 1,
+    ownerId: 1,
+    name: "Test wish",
+    category: "misc",
+    subcategory: "",
+    price: 100,
+    url: "",
+    notes: "",
+    priority: 0,
+    cooldownDays: 0,
+    photoPath: null,
+    createdAt: "2026-10-15 00:00:00",
+    updatedAt: "2026-10-15 00:00:00",
+    ...overrides,
+  });
+  const tiles = (items: Item[], wishes: WishlistItem[] = [], tz = "UTC", at = now) =>
+    computeDashboardTiles(items, wishes, tz, at);
+  const ids = (list: { id: number }[]) => list.map((entry) => entry.id).join();
+
+  const quarter = tiles([
+    makeItem({ id: 1, offloadedDate: "2026-10-01" }),
+    makeItem({ id: 2, offloadedDate: "2026-12-31" }),
+    makeItem({ id: 3, offloadedDate: "2026-09-30" }),
+    makeItem({ id: 4, offloadedDate: "2027-01-01" }),
+    makeItem({ id: 5, offloadedDate: null }),
+    makeItem({ id: 6, status: "purgatory", offloadedDate: "2026-11-15" }),
+    makeItem({ id: 7, status: "sold", offloadedDate: "2026-11-15" }),
+  ]).endOfLife;
+  eq("end of life: only owned items due this quarter", `${quarter.total}:${ids(quarter.items)}`, "2:1,2");
+
+  const soonest = tiles([
+    makeItem({ id: 1, offloadedDate: "2026-12-20" }),
+    makeItem({ id: 2, name: "Beta", offloadedDate: "2026-11-05" }),
+    makeItem({ id: 3, offloadedDate: "2026-12-01" }),
+    makeItem({ id: 4, name: "Alpha", offloadedDate: "2026-11-05" }),
+    makeItem({ id: 5, offloadedDate: "2026-10-02" }),
+  ]).endOfLife;
+  eq("end of life: soonest first, three at most, all counted", `${soonest.total}:${ids(soonest.items)}`, "5:5,4,2");
+
+  const newYear = [makeItem({ id: 1, offloadedDate: "2026-12-31" })];
+  const instant = new Date("2027-01-01T03:00:00Z");
+  eq(
+    "end of life: the quarter is the account's own",
+    [
+      tiles(newYear, [], "America/Halifax", instant).endOfLife.total,
+      tiles(newYear, [], "UTC", instant).endOfLife.total,
+    ].join(),
+    "1,0"
+  );
+
+  const wished = (...prices: (number | null)[]) => {
+    const { count, value, unpriced } = tiles([], prices.map((price, i) => makeWish({ id: i + 1, price }))).wishlist;
+    return JSON.stringify([count, value, unpriced]);
+  };
+  eq("wishlist: known prices are added up", wished(100, null, 0), "[3,100,1]");
+  eq("wishlist: no known price is unknown, not zero", wished(null, null), "[2,null,2]");
+  eq("wishlist: a free wish is zero, not unknown", wished(0), "[1,0,0]");
+  eq("wishlist: empty", wished(), "[0,null,0]");
+
+  const staged = (id: number, purgatoryDate: string | null) => makeItem({ id, status: "purgatory", purgatoryDate });
+  const longest = tiles([
+    staged(1, "2026-11-20"),
+    staged(2, "2026-10-24"),
+    staged(3, "2026-09-01"),
+    staged(4, "2026-11-01"),
+  ]).purgatory;
+  eq(
+    "purgatory: longest first, three at most, all counted",
+    `${longest.total}:${ids(longest.items)}:${longest.items[1].days}`,
+    "4:3,2,4:30"
+  );
+
+  const odd = tiles([staged(1, null), staged(2, "2026-11-25")]).purgatory;
+  eq(
+    "purgatory: an unknown date is last, a future date is 0 days",
+    JSON.stringify(odd.items.map((i) => [i.id, i.days])),
+    "[[2,0],[1,null]]"
+  );
+
+  const items = [
+    makeItem({ id: 1, offloadedDate: "2026-12-20" }),
+    makeItem({ id: 2, offloadedDate: "2026-10-02" }),
+    staged(3, "2026-11-01"),
+    staged(4, "2026-09-01"),
+  ];
+  const wishes = [makeWish({ id: 2 }), makeWish({ id: 1 })];
+  tiles(items, wishes);
+  eq("the lists passed in keep their order", `${ids(items)}|${ids(wishes)}`, "1,2,3,4|2,1");
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -98,6 +98,7 @@ const { base } = main;
 
 let browser;
 let current = "start the server";
+const requests = []; // the last API traffic, printed when a step fails
 const step = async (name, fn) => {
   current = name;
   await fn();
@@ -124,12 +125,36 @@ try {
   page.setDefaultTimeout(10_000);
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(e.message));
+  const note = (request, mark, end = "") => {
+    const { pathname, search } = new URL(request.url());
+    if (!pathname.startsWith("/api/")) return;
+    const seconds = (performance.now() / 1000).toFixed(3);
+    requests.push(`${seconds} ${mark} ${request.method()} ${pathname}${search}${end}`);
+    if (requests.length > 40) requests.shift();
+  };
+  page.on("request", (r) => note(r, ">"));
+  page.on("response", (r) => note(r.request(), "<", ` ${r.status()}`));
+  page.on("requestfailed", (r) => note(r, "x", ` ${r.failure()?.errorText}`));
   const cspMessages = [];
   page.on("console", (m) => {
     if (/Content Security Policy/i.test(m.text())) cspMessages.push(m.text());
   });
 
   const row = (name) => page.locator("tbody tr", { hasText: name });
+
+  /**
+   * Does `act` and waits until the save it causes is answered. The page shows a
+   * change before it is saved, so loading a page earlier than that can show old data.
+   */
+  const savedBy = async (method, url, act) => {
+    const [answer] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === method && url.test(r.url())),
+      act(),
+    ]);
+    assert(answer.ok(), `${method} ${answer.url()} returned ${answer.status()}`);
+  };
+  const ONE_ITEM = /\/api\/items\/\d+$/;
+  const STAGE = /\/api\/items\/\d+\/purgatory$/;
 
   await step("security headers on a page and an API response", async () => {
     for (const url of ["/welcome", "/api/auth/session"]) {
@@ -188,14 +213,14 @@ try {
   });
 
   await step("stage it to Purgatory with the flame action", async () => {
-    await row(ITEM).getByRole("button", { name: "Move to Purgatory" }).click();
+    await savedBy("POST", STAGE, () => row(ITEM).getByRole("button", { name: "Move to Purgatory" }).click());
     await row(ITEM).waitFor({ state: "detached" });
     await page.goto(`${base}/purgatory`);
     await row(ITEM).waitFor();
   });
 
   await step("restore it to Inventory", async () => {
-    await row(ITEM).getByRole("button", { name: "Restore back to inventory" }).click();
+    await savedBy("DELETE", STAGE, () => row(ITEM).getByRole("button", { name: "Restore back to inventory" }).click());
     await row(ITEM).waitFor({ state: "detached" });
     await page.goto(`${base}/items`);
     await row(ITEM).waitFor();
@@ -237,7 +262,9 @@ try {
   });
 
   await step("undo: money-not-spent goes back down", async () => {
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await savedBy("POST", /\/api\/wishlist\/restore$/, () =>
+      page.getByRole("button", { name: "Undo", exact: true }).click()
+    );
     await row(WISH).waitFor();
     await page.getByRole("button", { name: /kept by skipping/ }).waitFor({ state: "detached" });
     await page.reload();
@@ -300,15 +327,16 @@ try {
       return route.continue();
     };
     await page.route(url, handler);
-    return async (outcome) => {
+    return async (outcome, until) => {
       const answered = page.waitForResponse((r) => r.request().method() === method && url.test(r.url()));
       open(outcome);
-      await answered;
+      // Keep the route until what follows the save is answered too: taking it away
+      // while a request is starting can lose that request's answer.
+      const [answer] = await Promise.all([answered, until]);
+      if (outcome === "save") assert(answer.ok(), `${method} ${answer.url()} returned ${answer.status()}`);
       await page.unroute(url, handler);
     };
   };
-  const ONE_ITEM = /\/api\/items\/\d+$/;
-  const STAGE = /\/api\/items\/\d+\/purgatory$/;
   const nav = (name) => page.locator("aside nav").getByRole("link", { name: new RegExp(`^${name}`) });
   const flame = (name) => row(name).getByRole("button", { name: "Move to Purgatory" });
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -339,8 +367,7 @@ try {
     await editBrand("Instant one", "First");
     await editBrand("Instant one", "Second");
     const last = page.waitForResponse((r) => r.request().postData()?.includes("Second") ?? false);
-    await release("save");
-    await last;
+    await release("save", last);
     await row("Instant one").getByText("Second", { exact: true }).waitFor();
     await page.reload();
     await row("Instant one").getByText("Second", { exact: true }).waitFor();
@@ -397,7 +424,7 @@ try {
     await undo.click();
     await row("Instant one").waitFor();
     const undone = page.waitForResponse((r) => r.request().method() === "DELETE" && STAGE.test(r.url()));
-    await release("save");
+    await release("save", undone);
     assert((await undone).ok(), "the undo was not saved");
     await page.reload();
     await row("Instant one").waitFor();
@@ -1046,9 +1073,11 @@ try {
         const root = document.documentElement;
         const main = document.querySelector("main");
         const style = getComputedStyle(main);
-        const [first, second] = [...main.querySelectorAll("section.card")].map(rect);
+        const cards = [...main.querySelectorAll("section.card")].map(rect);
+        const [first, second] = cards.slice(-2);
         const box = rect(main);
         return {
+          cards,
           first,
           second,
           left: box.x + parseFloat(style.paddingLeft),
@@ -1071,9 +1100,17 @@ try {
       assert(b.first.height <= 561, `${at} the tiles are ${b.first.height}px tall`);
       const [before, after] = [b.first.x - b.left, b.right - b.second.right];
       assert(near(before, after), `${at} there is ${before}px to the left and ${after}px to the right`);
-      const [above, below] = [b.first.y - b.header, b.window - b.first.bottom];
+      const [above, below] = [b.cards[0].y - b.header, b.window - b.first.bottom];
       assert(near(above, below, 12), `${at} there is ${above}px above and ${below}px below`);
       assert(b.tall <= 0 && b.wide <= 0, `${at} the page scrolls (${b.wide}, ${b.tall})`);
+      assert(b.cards.length === 5, `${at} there are ${b.cards.length} tiles`);
+      const small = b.cards.slice(0, 3);
+      for (const card of small) {
+        assert(near(card.y, small[0].y), `${at} the small tiles are not level`);
+        assert(near(card.width, small[0].width) && near(card.height, small[0].height), `${at} the small tiles differ in size`);
+        assert(card.bottom <= b.first.y, `${at} a small tile ends below the charts' top`);
+      }
+      assert(near(small[0].x, b.first.x) && near(small[2].right, b.second.right), `${at} the small tiles are not as wide as the charts`);
     }
     await page.setViewportSize({ width: 1440, height: 560 });
     const short = await boxes();
@@ -1081,7 +1118,11 @@ try {
     assert(short.first.bottom <= 560 && short.second.bottom <= 560, "a tile ends below a short window");
     await page.setViewportSize({ width: 390, height: 900 });
     const phone = await boxes();
-    assert(phone.second.y >= phone.first.bottom, "the tiles are not stacked at 390px");
+    assert(phone.cards.length === 5, `there are ${phone.cards.length} tiles at 390px`);
+    assert(
+      phone.cards.every((card, i) => i === 0 || card.y >= phone.cards[i - 1].bottom),
+      "the tiles are not stacked at 390px"
+    );
     assert(near(phone.first.x, phone.second.x), "the stacked tiles do not line up");
     assert(phone.wide <= 0, `the page scrolls sideways by ${phone.wide}px at 390px`);
     await page.setViewportSize(DESKTOP);
@@ -1233,7 +1274,7 @@ try {
     await loading.waitFor({ state: "detached" });
     await quarterSection.waitFor();
     const real = await boxes(page.locator("main section.card"));
-    assert(bones.length === 2 && real.length === 2, `${bones.length} bones for ${real.length} tiles`);
+    assert(bones.length === 5 && real.length === 5, `${bones.length} bones for ${real.length} tiles`);
     for (const [i, bone] of bones.entries()) {
       for (const side of ["x", "y", "width", "height"]) {
         assert(Math.abs(bone[side] - real[i][side]) <= 1, `tile ${i}: ${side} is ${bone[side]}, then ${real[i][side]}`);
@@ -1274,6 +1315,7 @@ try {
   const bareQuarter = bareTile("Possessions by quarter");
   const bareCategory = bareTile("Items by category");
   const bareButton = (name) => bareQuarter.getByRole("button", { name, exact: true });
+  const emptyHeights = {}; // the quarterly tile's height with no items, by width
 
   await step("an account without items says so in both charts", async () => {
     const registered = await bare.request.post(`${base}/api/auth/register`, {
@@ -1301,6 +1343,7 @@ try {
         assert(shown === 1, `${at}: the category ${what} shows ${shown} times`);
       }
       const { height } = await bareQuarter.boundingBox();
+      emptyHeights[width] = height;
       await bareButton("Value").click();
       await noValue.waitFor();
       assert((await noCount.count()) === 0, `${at}: the count message stays`);
@@ -1340,6 +1383,7 @@ try {
         value: await bareButton("Value").boundingBox(),
       });
       const before = await boxes();
+      const drawn = await chart.boundingBox();
       await bareButton("Value").click();
       await message.waitFor();
       assert(await bareQuarter.getByRole("heading", { name: "Possessions by quarter" }).isVisible(), `${at}: no heading`);
@@ -1352,12 +1396,25 @@ try {
       const text = await message.boundingBox();
       const [middle, centre] = [text.x + text.width / 2, tile.x + tile.width / 2];
       assert(Math.abs(middle - centre) <= 2, `${at}: the message's centre is ${middle}, the tile's ${centre}`);
+      // The element fills the space, so measure its words.
+      const words = await message.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents([...el.childNodes].find((node) => node.nodeType === Node.TEXT_NODE));
+        const { y, height } = range.getBoundingClientRect();
+        return y + height / 2;
+      });
+      const half = drawn.y + drawn.height / 2;
+      assert(Math.abs(words - half) <= 2, `${at}: the message's middle is ${words}, the chart's ${half}`);
       assert(text.x >= tile.x && text.x + text.width <= tile.x + tile.width, `${at}: the message is ${text.width}px wide in ${tile.width}px`);
       assert(text.y >= tile.y && text.y + text.height <= tile.y + tile.height, `${at}: the message ends at ${text.y + text.height}, the tile at ${tile.y + tile.height}`);
       await bareButton("Count").click();
       await chart.waitFor();
       const { height } = await bareQuarter.boundingBox();
       assert(Math.abs(height - before.quarter.height) <= 1, `${at}: the tile was ${before.quarter.height}px tall, then ${height}px`);
+      if (width in emptyHeights) {
+        const empty = emptyHeights[width];
+        assert(Math.abs(height - empty) <= 1, `${at}: the tile was ${empty}px tall with no items, then ${height}px`);
+      }
     }
     await bare.close();
   });
@@ -1455,6 +1512,241 @@ try {
       assert(await hint.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), `the hint is cut at ${width}px`);
       assert((await sideways(page)) <= 0, `the page scrolls sideways at ${width}px`);
     }
+    await page.setViewportSize(DESKTOP);
+  });
+
+  // ---- Dashboard tiles, chart names, deleted items (docs/dashboard-widgets.md) ----
+
+  // An account of its own, so the figures are exact.
+  const five = await browser.newContext({ viewport: DESKTOP });
+  const fivePage = await five.newPage();
+  fivePage.setDefaultTimeout(10_000);
+  fivePage.on("pageerror", (e) => pageErrors.push(e.message));
+  const WIDTHS = [1440, 1024, 390];
+  const TITLES = ["End of life this quarter", "Wishlist", "Longest in Purgatory"];
+  const heading = (title) => fivePage.getByRole("heading", { name: title, exact: true });
+  const tile = (title) => fivePage.locator("main section.card", { has: heading(title) });
+  const fiveAdd = async (url, data) => {
+    const r = await fivePage.request.post(`${base}${url}`, { data });
+    assert(r.ok(), `${url} returned ${r.status()}`);
+    return r.json();
+  };
+  const dashboard = async (width, height = 900) => {
+    await fivePage.setViewportSize({ width, height });
+    await fivePage.goto(`${base}/`);
+    await fivePage.waitForLoadState("networkidle");
+  };
+  const notCut = async (at) => {
+    for (const title of TITLES) {
+      assert(await heading(title).isVisible(), `${at}: no heading "${title}"`);
+      assert(await heading(title).evaluate((el) => el.scrollWidth <= el.clientWidth), `${at}: "${title}" is cut`);
+    }
+    assert((await sideways(fivePage)) <= 0, `${at}: the page scrolls sideways`);
+  };
+
+  await step("an empty dashboard has three quiet tiles", async () => {
+    const registered = await five.request.post(`${base}/api/auth/register`, {
+      data: { email: "smoke.five@example.com", password: "smoke-test-password-5", name: "Fifth" },
+    });
+    assert(registered.status() === 201, `registration returned ${registered.status()}`);
+    const texts = ["Nothing due this quarter.", "Nothing on your wishlist.", "Purgatory is empty."];
+    for (const width of WIDTHS) {
+      const at = `at ${width}px`;
+      await dashboard(width);
+      await notCut(at);
+      for (const [i, title] of TITLES.entries()) {
+        assert(await tile(title).getByText(texts[i], { exact: true }).isVisible(), `${at}: no "${texts[i]}"`);
+        assert((await tile(title).getByRole("link").count()) === 0, `${at}: a link in "${title}"`);
+      }
+    }
+  });
+
+  const [eol, wishes, purgatory] = TITLES.map(tile);
+  /** Each row of a tile as [name, figure]. */
+  const rows = (card) =>
+    card.locator('a[href^="/items/"]').evaluateAll((links) => links.map((a) => [...a.children].map((c) => c.textContent)));
+  const count = (card, place) => card.getByRole("link", { name: `4 items, show in ${place}`, exact: true });
+
+  await step("the dashboard tiles show what needs attention", async () => {
+    const { currentQuarter } = await (await fivePage.request.get(`${base}/api/stats`)).json();
+    const [, quarter, year] = /^Q(\d) (\d{4})$/.exec(currentQuarter);
+    const month = String(quarter * 3 - 2).padStart(2, "0");
+    const due = `${year}-${month}-01`;
+    for (const [name, currentValue] of [["Due A", 80], ["Due B"], ["Due C", 0], ["Due D", 5]]) {
+      await fiveAdd("/api/items", { name, category: "furniture", currentValue, offloadedDate: due });
+    }
+    await fiveAdd("/api/items", { name: "Due later", category: "furniture", offloadedDate: `${Number(year) + 2}-${month}-01` });
+    for (const [name, price] of [["Dear wish", 300], ["Free wish", 0], ["Unpriced wish"]]) {
+      await fiveAdd("/api/wishlist", { name, price });
+    }
+    for (const [i, name] of ["Old A", "Old B", "Old C", "Old D"].entries()) {
+      const { item } = await fiveAdd("/api/items", { name, category: "furniture" });
+      const r = await fivePage.request.patch(`${base}/api/items/${item.id}`, {
+        data: { status: "purgatory", purgatoryDate: `2024-0${i + 1}-01` },
+      });
+      assert(r.ok(), `moving ${name} returned ${r.status()}`);
+    }
+    for (const width of WIDTHS) {
+      const at = `at ${width}px`;
+      await dashboard(width);
+      await notCut(at);
+      const soon = JSON.stringify(await rows(eol));
+      assert(soon === JSON.stringify([["Due A", "$80"], ["Due B", "—"], ["Due C", "$0"]]), `${at}: end of life shows ${soon}`);
+      assert((await count(eol, "Inventory").textContent()) === "4", `${at}: end of life does not count 4`);
+      const figures = JSON.stringify(
+        await wishes
+          .locator('a[href="/wishlist"]')
+          .evaluate((a) => [...a.children].map((block) => [...block.children].map((c) => c.textContent)))
+      );
+      assert(
+        figures === JSON.stringify([["3", "items"], ["$300", "total · 1 without a price"]]),
+        `${at}: the wishlist shows ${figures}`
+      );
+      const old = await rows(purgatory);
+      assert(old.map(([name]) => name).join() === "Old A,Old B,Old C", `${at}: Purgatory shows ${JSON.stringify(old)}`);
+      const days = old.map(([, figure]) => Number(/^(\d+) days$/.exec(figure)?.[1]));
+      assert(days.every((d, i) => d > 300 && (i === 0 || d < days[i - 1])), `${at}: the days are ${JSON.stringify(old)}`);
+      assert((await count(purgatory, "Purgatory").textContent()) === "4", `${at}: Purgatory does not count 4`);
+      if (width === 390) {
+        for (const link of await fivePage.locator('main section.card a[href^="/items/"]').all()) {
+          const { height } = await link.boundingBox();
+          assert(height >= 44, `a row is ${height}px tall at 390px`);
+        }
+      }
+    }
+  });
+
+  await step("the dashboard tiles lead to their items", async () => {
+    const follow = async (link, url) => {
+      await dashboard(1440);
+      await link.click();
+      await fivePage.waitForURL(url);
+    };
+    const titled = (name) => fivePage.getByRole("heading", { name, exact: true }).waitFor();
+    await follow(eol.getByRole("link", { name: /^Due A/ }), /\/items\/\d+$/);
+    await titled("Due A");
+    await follow(count(eol, "Inventory"), `${base}/items?sort=offloaded&direction=asc`);
+    const first = fivePage.locator("tbody tr").first();
+    await first.waitFor();
+    assert(/Due/.test(await first.textContent()), `the first row is ${await first.textContent()}`);
+    await follow(wishes.locator('a[href="/wishlist"]'), `${base}/wishlist`);
+    await follow(purgatory.getByRole("link", { name: /^Old A/ }), /\/items\/\d+$/);
+    await titled("Old A");
+    await follow(count(purgatory, "Purgatory"), `${base}/purgatory`);
+  });
+
+  await step("the flow chart names its categories", async () => {
+    const add = (times, category) =>
+      Promise.all(Array.from({ length: times }, (_, i) => fiveAdd("/api/items", { name: `${category} ${i}`, category })));
+    await add(6, "electronics");
+    await add(5, "a very long category name");
+    for (let i = 1; i <= 20; i++) await add(1, `tiny-${i}`);
+    const section = fivePage.locator("section", { has: fivePage.getByRole("heading", { name: "Items by category" }) });
+    const chart = section.locator('svg[aria-label^="Hierarchical"]');
+    const names = () => chart.locator("text").allTextContents();
+    for (const [width, height] of [[1440, 900], [1280, 900], [1440, 560]]) {
+      const at = `at ${width}×${height}`;
+      await dashboard(width, height);
+      await chart.waitFor();
+      await until(
+        () => chart.evaluate((svg) => svg.getAnimations({ subtree: true }).every((a) => a.playState !== "running")),
+        `${at}: the chart keeps moving`
+      );
+      const { first, texts, tile: around } = await chart.evaluate((svg) => {
+        const box = (el) => {
+          const { left, right, top, bottom, height } = el.getBoundingClientRect();
+          return { left, right, top, bottom, height };
+        };
+        return {
+          first: svg.querySelector("g[aria-label]").getAttribute("aria-label").split(":")[0],
+          tile: box(svg.closest("section")),
+          // A group holds its pointer area, then its bar.
+          texts: [...svg.querySelectorAll("text")].map((text) => ({
+            name: text.textContent,
+            ...box(text),
+            bar: box(text.parentElement.querySelectorAll("rect")[1]),
+          })),
+        };
+      });
+      assert(texts[0]?.name === first, `${at}: the first name is ${texts[0]?.name}, not ${first}`);
+      assert(texts.some((t) => t.name === "A Very Long C…"), `${at}: no "A Very Long C…"`);
+      for (const t of texts) {
+        assert(t.height >= 9 && t.height <= 18, `${at}: "${t.name}" is ${t.height}px tall`);
+        assert(
+          t.left >= around.left - 1 && t.right <= around.right + 1 && t.top >= around.top - 1 && t.bottom <= around.bottom + 1,
+          `${at}: "${t.name}" leaves the tile`
+        );
+        assert(t.right <= t.bar.left, `${at}: "${t.name}" runs into its bar`);
+      }
+      for (let i = 1; i < texts.length; i++) {
+        assert(texts[i].top >= texts[i - 1].bottom - 1, `${at}: "${texts[i].name}" overlaps "${texts[i - 1].name}"`);
+      }
+      assert(texts.length < 23, `${at}: all ${texts.length} categories are named`);
+
+      const name = await chart.locator("text", { hasText: "Electronics" }).boundingBox();
+      await fivePage.mouse.click(name.x + name.width / 2, name.y + name.height / 2);
+      await until(async () => (await names()).join() === "Electronics", `${at}: the name did not drill down`);
+      await section.getByRole("button", { name: "All categories" }).locator("visible=true").click();
+      await until(async () => (await names()).length > 1, `${at}: the names did not come back`);
+    }
+    await five.close();
+  });
+
+  await step("Recently deleted is closed until it is opened", async () => {
+    const lost = ["Deleted lamp", "Deleted chair"];
+    for (const name of lost) {
+      const id = await addItem(name);
+      const r = await page.request.delete(`${base}/api/items/${id}`);
+      assert(r.ok(), `deleting ${name} returned ${r.status()}`);
+    }
+    const section = page.getByRole("region", { name: /^Recently deleted/ });
+    const toggle = section.getByRole("button", { name: /^Recently deleted \(\d+\)$/ });
+    const named = (name) => section.getByText(name, { exact: true });
+    const isOpen = async (open, at) => {
+      await until(
+        async () => (await toggle.getAttribute("aria-expanded")) === String(open),
+        `${at}: aria-expanded is not ${open}`
+      );
+      for (const name of lost) {
+        assert((await named(name).count()) === (open ? 1 : 0), `${at}: "${name}" ${open ? "does not show" : "shows"}`);
+      }
+    };
+    for (const width of WIDTHS) {
+      const at = `at ${width}px`;
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/account`);
+      await page.waitForLoadState("networkidle");
+      await isOpen(false, at);
+      await toggle.click();
+      await isOpen(true, at);
+      await toggle.press("Enter");
+      await isOpen(false, at);
+      assert((await sideways(page)) <= 0, `${at}: the page scrolls sideways`);
+    }
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await toggle.click();
+    await isOpen(true, "at 1440px");
+    const number = async () => Number(/\((\d+)\)/.exec(await toggle.textContent())[1]);
+    const before = await number();
+    const restore = section.locator("li", { hasText: "Deleted lamp" }).getByRole("button", { name: "Restore" });
+    await page.route(
+      /\/api\/items\/deleted$/,
+      (route) => route.fulfill({ status: 500, contentType: "application/json", body: '{"error":"Simulated failure."}' }),
+      { times: 1 }
+    );
+    await restore.click();
+    await named("Could not restore this item.").waitFor();
+    await isOpen(true, "after a failed restore");
+    await restore.click();
+    await named("Deleted lamp").waitFor({ state: "detached" });
+    assert((await toggle.getAttribute("aria-expanded")) === "true", "the list closed after a restore");
+    assert((await number()) === before - 1, `the number went from ${before} to ${await number()}`);
+    const { items } = await (await page.request.get(`${base}/api/items`)).json();
+    assert(items.some((item) => item.name === "Deleted lamp"), "the item was not restored");
+    await page.reload();
+    await toggle.waitFor();
+    assert((await toggle.getAttribute("aria-expanded")) === "false", "the list is open after a reload");
     await page.setViewportSize(DESKTOP);
   });
 
@@ -2561,6 +2853,7 @@ try {
   failed = true;
   console.error(`  FAIL ${current}\n       ${err instanceof Error ? err.message : err}`);
   console.error(`\nserver log (tail):\n${main.log().slice(-2000)}`);
+  console.error(`\nlast requests:\n${requests.join("\n")}`);
 } finally {
   await browser?.close();
   await main.stop();

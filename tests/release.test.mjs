@@ -88,7 +88,8 @@ commit("docs: four");
 head("features before the last release are not counted", "v1.1.1");
 
 git("tag", "v1.1.1");
-git("checkout", "--detach", "HEAD~1");
+// Has no release tag of its own, but v1.1.0 contains it.
+git("checkout", "--detach", "HEAD~2");
 head("an older commit already in a release gets no tag", null);
 
 git("checkout", "master");
