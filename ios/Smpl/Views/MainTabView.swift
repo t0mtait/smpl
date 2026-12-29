@@ -8,7 +8,13 @@ enum AppTab: Hashable {
 }
 
 struct MainTabView: View {
-    @State private var tab: AppTab = .inventory
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var library: LibraryStore
+
+    init(session: SessionStore) {
+        _library = StateObject(wrappedValue: LibraryStore(session: session))
+    }
 
     var body: some View {
         ZStack {
@@ -18,15 +24,28 @@ struct MainTabView: View {
             tabPage(.profile) { ProfileView() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SmplTabBar(selection: $tab)
+            VStack(spacing: 0) {
+                if let toast = library.toast {
+                    ToastView(toast: toast) { library.toast = nil }
+                }
+                SmplTabBar(selection: $router.tab)
+            }
+            .animation(.easeInOut(duration: 0.2), value: library.toast?.id)
+        }
+        .environmentObject(library)
+        // On opening, and on coming back: the share sheet or the web may have added something.
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            router.openKeptLink()
+            await library.refresh()
         }
     }
 
     private func tabPage<Content: View>(_ value: AppTab, @ViewBuilder content: () -> Content) -> some View {
         content()
-            .opacity(tab == value ? 1 : 0)
-            .allowsHitTesting(tab == value)
-            .accessibilityHidden(tab != value)
+            .opacity(router.tab == value ? 1 : 0)
+            .allowsHitTesting(router.tab == value)
+            .accessibilityHidden(router.tab != value)
     }
 }
 
@@ -73,5 +92,40 @@ struct SmplTabBar: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
+/// A short confirmation above the tab bar, with an optional Undo.
+private struct ToastView: View {
+    let toast: Toast
+    let close: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(toast.message)
+                .font(Theme.sans(14))
+                .foregroundStyle(Theme.brandFg)
+                .lineLimit(2)
+            Spacer(minLength: 8)
+            if let undo = toast.undo {
+                Button("Undo") {
+                    close()
+                    Task { await undo() }
+                }
+                .font(Theme.sans(14, weight: .semibold))
+                .foregroundStyle(Theme.brandFg)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Theme.brand)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .task(id: toast.id) {
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { close() }
+        }
     }
 }

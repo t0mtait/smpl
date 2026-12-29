@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 enum APIClientError: LocalizedError {
     case invalidURL
@@ -32,18 +35,19 @@ enum APIClientError: LocalizedError {
 final class APIClient {
     var baseURL: URL
     private let session: URLSession
+    private let cookies: HTTPCookieStorage
     private let decoder = JSONDecoder()
-    private let encoder = JSONEncoder()
 
-    init(baseURL: URL) {
+    init(baseURL: URL, cookies: HTTPCookieStorage = .shared) {
         self.baseURL = baseURL
+        self.cookies = cookies
         let config = URLSessionConfiguration.default
         config.httpCookieAcceptPolicy = .always
         config.httpShouldSetCookies = true
-        config.httpCookieStorage = HTTPCookieStorage.shared
+        config.httpCookieStorage = cookies
         config.timeoutIntervalForRequest = 20
-        self.session = URLSession(configuration: config)
-        HTTPCookieStorage.shared.cookieAcceptPolicy = .always
+        session = URLSession(configuration: config)
+        cookies.cookieAcceptPolicy = .always
     }
 
     func updateBaseURL(_ url: URL) {
@@ -51,14 +55,10 @@ final class APIClient {
     }
 
     func clearCookies() {
-        guard let host = baseURL.host else { return }
-        let cookies = HTTPCookieStorage.shared.cookies ?? []
-        for cookie in cookies where cookie.domain.contains(host) || cookie.domain == host {
-            HTTPCookieStorage.shared.deleteCookie(cookie)
-        }
-        // Host-only cookies for 127.0.0.1 / localhost.
-        for cookie in cookies where cookie.name == "smpl_session" || cookie.name == "declutter_session" {
-            HTTPCookieStorage.shared.deleteCookie(cookie)
+        let host = baseURL.host ?? ""
+        for cookie in cookies.cookies ?? []
+        where cookie.domain.contains(host) || cookie.name == "smpl_session" || cookie.name == "declutter_session" {
+            cookies.deleteCookie(cookie)
         }
     }
 
@@ -118,21 +118,19 @@ final class APIClient {
         try await get("/api/wishlist")
     }
 
-    func addWishlistItem(name: String, price: Double?, url: String, notes: String, cooldownDays: Int) async throws -> WishlistItem {
-        var body: [String: Any] = [
-            "name": name,
-            "url": url,
-            "notes": notes,
-            "cooldownDays": cooldownDays,
-            "category": "misc",
-        ]
-        if let price {
-            body["price"] = price
-        } else {
-            body["price"] = NSNull()
-        }
+    func addWishlistItem(_ body: [String: Any]) async throws -> WishlistItem {
         let response: WishlistItemResponse = try await post("/api/wishlist", body: body)
         return response.item
+    }
+
+    func updateWishlistItem(id: Int, _ body: [String: Any]) async throws -> WishlistItem {
+        let response: WishlistItemResponse = try await send(path: "/api/wishlist/\(id)", method: "PATCH", body: body)
+        return response.item
+    }
+
+    func categories() async throws -> [CategoryGroup] {
+        let response: CategoriesResponse = try await get("/api/user/categories")
+        return response.categories
     }
 
     func skipWishlistItem(id: Int) async throws -> AvoidedTotals? {
@@ -157,6 +155,32 @@ final class APIClient {
     func items() async throws -> [InventoryItem] {
         let response: ItemsResponse = try await get("/api/items")
         return response.items
+    }
+
+    func createItem(_ body: [String: Any]) async throws -> InventoryItem {
+        let response: ItemResponse = try await post("/api/items", body: body)
+        return response.item
+    }
+
+    func updateItem(id: Int, _ body: [String: Any]) async throws -> InventoryItem {
+        let response: ItemResponse = try await send(path: "/api/items/\(id)", method: "PATCH", body: body)
+        return response.item
+    }
+
+    func uploadPhoto(itemID: Int, _ photo: PhotoUpload) async throws -> InventoryItem {
+        let boundary = "smpl-\(UUID().uuidString)"
+        let data = try await sendData(
+            path: "/api/items/\(itemID)/photo",
+            method: "POST",
+            content: photo.body(boundary: boundary),
+            contentType: "multipart/form-data; boundary=\(boundary)"
+        )
+        return try decode(ItemResponse.self, from: data).item
+    }
+
+    /// `date` is a local YYYY-MM-DD date, or nil for never used.
+    func setLastUsed(id: Int, date: String?) async throws -> InventoryItem {
+        try await updateItem(id: id, ["lastUsedAt": date ?? NSNull()])
     }
 
     func moveToPurgatory(id: Int) async throws -> InventoryItem {
@@ -186,9 +210,9 @@ final class APIClient {
         return response.item
     }
 
-    func photoData(path: String) async throws -> Data {
-        let name = (path as NSString).lastPathComponent
-        return try await sendData(path: "/api/photos/\(name)", method: "GET")
+    /// The small copy for lists, or the full photo.
+    func photoData(path: String, small: Bool) async throws -> Data {
+        try await sendData(path: small ? PhotoPath.list(path) : PhotoPath.full(path), method: "GET")
     }
 
     private struct OkResponse: Codable {
@@ -204,24 +228,28 @@ final class APIClient {
     }
 
     private func send<T: Decodable>(path: String, method: String, body: [String: Any]? = nil) async throws -> T {
-        let data = try await sendData(path: path, method: method, body: body)
+        let content = try body.map { try JSONSerialization.data(withJSONObject: $0, options: []) }
+        return try decode(T.self, from: await sendData(path: path, method: method, content: content))
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
         do {
-            return try decoder.decode(T.self, from: data)
+            return try decoder.decode(type, from: data)
         } catch {
             throw APIClientError.decoding
         }
     }
 
-    private func sendData(path: String, method: String, body: [String: Any]? = nil) async throws -> Data {
+    private func sendData(path: String, method: String, content: Data? = nil, contentType: String = "application/json") async throws -> Data {
         guard let url = URL(string: path, relativeTo: baseURL)?.absoluteURL else {
             throw APIClientError.invalidURL
         }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
+        if let content {
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+            request.httpBody = content
         }
 
         let data: Data
@@ -233,14 +261,22 @@ final class APIClient {
         } catch let error as URLError where error.code == .cancelled {
             throw error
         } catch {
-            throw APIClientError.network("Could not reach the smpl server. Check the address and try again.")
+            throw APIClientError.network("Could not reach smpl. Check your connection and try again.")
         }
 
         guard let http = response as? HTTPURLResponse else {
             throw APIClientError.network("The server sent an unexpected response.")
         }
 
-        if http.statusCode == 401 {
+        #if canImport(FoundationNetworking)
+        // Tests only: Foundation on Linux misses a lowercase set-cookie header.
+        if let header = http.value(forHTTPHeaderField: "set-cookie") {
+            HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": header], for: url).forEach(cookies.setCookie)
+        }
+        #endif
+
+        // Signing in answers 401 for a wrong password, with its own message.
+        if http.statusCode == 401, path != "/api/auth/login" {
             throw APIClientError.notSignedIn
         }
         if !(200...299).contains(http.statusCode) {

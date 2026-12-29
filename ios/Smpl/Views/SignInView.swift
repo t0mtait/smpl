@@ -8,6 +8,7 @@ struct SignInView: View {
     @State private var name = ""
     @State private var creatingAccount = false
     @State private var busy = false
+    @State private var showServer = AppConfig.server != AppConfig.defaultServer
 
     var body: some View {
         ScrollView {
@@ -31,9 +32,11 @@ struct SignInView: View {
                         ErrorBanner(message: error)
                     }
 
-                    SmplField(title: "Server", text: $session.serverURLString, keyboard: .URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                    if showServer {
+                        SmplField(title: "Server", text: $session.serverURLString, keyboard: .URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    }
 
                     if creatingAccount {
                         SmplField(title: "Name", text: $name)
@@ -63,6 +66,12 @@ struct SignInView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .smplCard()
+
+                if !showServer {
+                    Button("I host smpl. myself") { showServer = true }
+                        .font(Theme.sans(12))
+                        .foregroundStyle(Theme.muted)
+                }
             }
             .padding(20)
         }

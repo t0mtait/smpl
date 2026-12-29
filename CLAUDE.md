@@ -25,9 +25,13 @@ If Docker or the smoke test browser is unavailable, say so. Do not claim the che
 8. No new npm dependencies.
 9. Relative imports in `lib/` keep `.ts`. `lib/db.ts` stays the barrel for `lib/db/*`.
 10. New `lib/*.ts`: add it to the `tsc` list in `scripts/run-tests.mjs`; add a Dockerfile `COPY` if `lib/db/*`, `lib/storage.ts`, `lib/backup.ts` or a shipped script imports it. New tests need a `tsc` entry and a `runSuite` line.
-11. The iPhone app uses `/api/auth/{session,login,register}`, `/api/user/profile`, `/api/stats`, `/api/wishlist`, `/api/wishlist/[id]`, `/api/wishlist/[id]/convert`, `/api/items`, `/api/items/[id]/{purgatory,offload}`, `/api/photos/[name]`. Do not remove them or fields it reads.
+11. The iPhone app uses `/api/auth/{session,login,register}`, `/api/user/profile`, `/api/stats`, `/api/wishlist`, `/api/wishlist/[id]`, `/api/wishlist/[id]/convert`, `/api/items`, `/api/items/[id]`, `/api/items/[id]/{photo,purgatory,offload}`, `/api/photos/[name]`, `/api/photos/[name]/thumb`, `/api/user/categories`. Do not remove them or fields it reads.
 
 Use the existing design tokens and components. Keep UI copy short and plain.
+
+## iPhone app
+
+Read `ios/DEVELOPMENT.md` before touching `ios/`. There is no Mac: check with `ios/scripts/check.sh` (free), compile with the iOS workflow (free), then look at it on Revyl. **Revyl simulator minutes are limited. Use one short, planned session, and never leave one running: finish with `ios/scripts/preview.sh stop`.**
 
 ## Where things live
 

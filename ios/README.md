@@ -1,36 +1,23 @@
 # smpl. for iPhone
 
-> **Development is paused** until the web app has regular users. The code is kept, and the web API still supports it: `/api/auth/{session,login,register}`, `/api/user/profile`, `/api/stats`, `/api/wishlist`, `/api/wishlist/[id]`, `/api/wishlist/[id]/convert`, `/api/items`, `/api/items/[id]/{purgatory,offload}` and `/api/photos/[name]`.
+Native SwiftUI app for the smpl server. It uses the same accounts and APIs as the web app.
 
-Native SwiftUI client for the existing smpl server. Version 0.1 covers the core flows: sign in, wishlist cooldown, inventory, and Purgatory.
+To build, test or preview it, read [DEVELOPMENT.md](DEVELOPMENT.md). No Mac is needed.
 
-The app talks to the same cookie-session APIs as the web app. It does not rewrite the web client.
+## What it does
 
-## Run
+- **Wishlist:** add, edit, skip and buy; categories, store links and cooldown progress
+- **Inventory:** search, sort and filter; add and edit items with photos; mark as used today
+- **Purgatory:** the 30-day countdown, keep, and let go
+- **Profile:** stats, offloaded items, settings, notifications and appearance
+- **Share sheet:** put a product link from another app on the wishlist
+- **Widget:** money not spent, and what to decide next
+- **Notifications:** when a cooldown or purgatory wait ends
 
-1. Start the smpl server (`npm run dev` in the repo root).
-2. Open `ios/Smpl.xcodeproj` in Xcode, or build from the command line:
+It connects to `https://gosmpl.app`. If you host smpl. yourself, tap "I host smpl. myself" on the sign-in screen and enter your address.
 
-```bash
-xcodebuild -project ios/Smpl.xcodeproj -scheme Smpl -destination 'platform=iOS Simulator,name=iPhone 27.2' build
-```
+Left out: import, billing, sharing lists and social sign-in.
 
-3. On the sign-in screen, point the server URL at your install. The simulator default is `http://127.0.0.1:3000`.
-4. Sign in with an existing smpl account, or create one if the server has no users yet.
+Notifications are planned on the phone. A change made on the web, or from the share sheet, reaches them the next time the app opens.
 
-## Scope
-
-Included:
-
-- Sign in and sign out with the session cookie
-- Inventory as the first screen, with search, sort, collapsible category/usage filters beside the title, and category plus subcategory tags
-- Prices show the currency symbol only, such as `$45`
-- Wishlist with cooldown progress, add, skip, and buy
-- Purgatory with the 30-day countdown, keep, and let go
-- Profile with stats, name/email/currency settings, and appearance (including dark mode)
-
-Tab order is Wishlist, Inventory, Purgatory, Profile.
-
-Left out of this version: sharing, import, billing, offloaded history, and social sign-in.
-
-Money follows the server: a blank price is unknown (`—`), and `0` is free. Calendar dates stay `YYYY-MM-DD` local strings.
+A blank price is unknown (`—`), and `0` is free.

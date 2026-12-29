@@ -2,14 +2,12 @@ import SwiftUI
 
 struct PurgatoryView: View {
     @EnvironmentObject private var session: SessionStore
-    @State private var items: [InventoryItem] = []
-    @State private var error: String?
-    @State private var loading = true
+    @EnvironmentObject private var library: LibraryStore
     @State private var pendingKeep: InventoryItem?
     @State private var pendingLetGo: InventoryItem?
 
     private var parked: [InventoryItem] {
-        items.filter(\.isPurgatory).sorted { lhs, rhs in
+        library.items.filter(\.isPurgatory).sorted { lhs, rhs in
             (lhs.purgatoryDate ?? "") < (rhs.purgatoryDate ?? "")
         }
     }
@@ -17,7 +15,7 @@ struct PurgatoryView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if loading && items.isEmpty {
+                if !library.hasLoaded && library.error == nil {
                     ProgressView().tint(Theme.accent)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -27,7 +25,7 @@ struct PurgatoryView: View {
                                 .font(Theme.sans(13))
                                 .foregroundStyle(Theme.muted)
 
-                            if let error {
+                            if let error = library.error {
                                 ErrorBanner(message: error)
                             }
 
@@ -39,7 +37,7 @@ struct PurgatoryView: View {
                             } else {
                                 VStack(spacing: 0) {
                                     ForEach(parked) { item in
-                                        NavigationLink(value: item) {
+                                        NavigationLink(value: item.id) {
                                             PurgatoryRow(item: item, currency: session.currency)
                                         }
                                         .buttonStyle(.plain)
@@ -85,7 +83,7 @@ struct PurgatoryView: View {
                         .padding(.bottom, 28)
                     }
                     .safeAreaPadding(.bottom, 24)
-                    .refreshable { await load() }
+                    .refreshable { await library.refresh() }
                 }
             }
             .smplScreen()
@@ -97,53 +95,19 @@ struct PurgatoryView: View {
                         .foregroundStyle(Theme.ink)
                 }
             }
-            .navigationDestination(for: InventoryItem.self) { item in
-                ItemDetailView(item: item, currency: session.currency)
-            }
+            .navigationDestination(for: Int.self) { ItemDetailView(itemID: $0) }
             .confirmationDialog("Keep this item?", isPresented: Binding(
                 get: { pendingKeep != nil },
                 set: { if !$0 { pendingKeep = nil } }
             ), titleVisibility: .visible) {
                 Button("Return to inventory") {
                     if let item = pendingKeep {
-                        Task { await keep(item) }
+                        Task { await library.keep(item) }
                     }
                 }
                 Button("Leave in Purgatory", role: .cancel) { pendingKeep = nil }
             }
-            .sheet(item: $pendingLetGo) { item in
-                LetGoSheet(item: item) {
-                    await load()
-                }
-            }
-            .task { await load() }
-            .onAppear { Task { await load() } }
-        }
-    }
-
-    private func load() async {
-        loading = true
-        defer { loading = false }
-        do {
-            items = try await session.api.items()
-            error = nil
-        } catch APIClientError.notSignedIn {
-            session.handleUnauthorized()
-        } catch {
-            if APIClientError.isCancellation(error) { return }
-            self.error = error.localizedDescription
-        }
-    }
-
-    private func keep(_ item: InventoryItem) async {
-        pendingKeep = nil
-        do {
-            _ = try await session.api.keepFromPurgatory(id: item.id)
-            await load()
-        } catch APIClientError.notSignedIn {
-            session.handleUnauthorized()
-        } catch {
-            self.error = error.localizedDescription
+            .sheet(item: $pendingLetGo) { LetGoSheet(item: $0) }
         }
     }
 }
@@ -185,10 +149,9 @@ private struct PurgatoryRow: View {
 }
 
 struct LetGoSheet: View {
-    @EnvironmentObject private var session: SessionStore
+    @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
     let item: InventoryItem
-    var onDone: () async -> Void
 
     @State private var disposition: Disposition = .donated
     @State private var amountText = ""
@@ -253,27 +216,14 @@ struct LetGoSheet: View {
     private func save() async {
         busy = true
         defer { busy = false }
-        var amount: Double? = nil
-        let trimmed = amountText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if disposition == .sold, !trimmed.isEmpty {
-            guard let parsed = Double(trimmed), parsed >= 0 else {
-                error = "Sale amount must be a number, or left blank if unknown."
-                return
-            }
-            amount = parsed
+        let parsed: Double?? = disposition == .sold ? Money.parse(amountText).amount : .some(nil)
+        guard let amount = parsed else {
+            error = "Sale amount must be a number, or left blank if unknown."
+            return
         }
         do {
-            _ = try await session.api.offload(
-                id: item.id,
-                disposition: disposition,
-                amount: amount,
-                date: Formatters.todayLocal(),
-                notes: notes
-            )
-            await onDone()
+            try await library.offload(item, disposition: disposition, amount: amount, notes: notes.trimmed)
             dismiss()
-        } catch APIClientError.notSignedIn {
-            session.handleUnauthorized()
         } catch {
             self.error = error.localizedDescription
         }
