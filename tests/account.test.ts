@@ -147,9 +147,13 @@ const future = new Date(Date.now() + 86400000).toISOString();
   db.updateUserProfile(alice.id, { avatarPath: "u-alice-avatar.jpg" });
   db.insertPhotoTrash("u-alice-trashed.jpg", alice.id, Date.now());
   db.insertPhotoTrash("u-bob-trashed.jpg", bob.id, Date.now());
+  const aliceCode = db.createMobileAuthCode(alice.id);
+  const bobCode = db.createMobileAuthCode(bob.id);
 
   const removed = db.deleteUserAccount(alice.id);
   check("delete returns the account", removed !== null);
+  eq("deleted account mobile auth codes are gone", db.consumeMobileAuthCode(aliceCode), null);
+  eq("other account keeps its mobile auth code", db.consumeMobileAuthCode(bobCode), bob.id);
   check("delete lists the item photo", removed?.photoPaths.includes("u-alice-camera.jpg") === true);
   check("delete lists the wish photo", removed?.photoPaths.includes("u-alice-wish.jpg") === true);
   check("delete leaves other users' wish photos out", removed?.photoPaths.includes("u-bob-wish.jpg") === false);

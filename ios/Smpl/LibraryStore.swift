@@ -93,25 +93,61 @@ final class LibraryStore: ObservableObject {
         })
     }
 
-    func saveWish(id: Int?, _ body: [String: Any]) async throws {
+    func restore(_ item: InventoryItem) async {
+        await attempt {
+            self.put(try await self.api.restoreItem(id: item.id))
+        }
+    }
+
+    @discardableResult
+    func saveWish(id: Int?, _ body: [String: Any]) async throws -> WishlistItem {
         let saved = try await call {
             if let id { return try await self.api.updateWishlistItem(id: id, body) }
             return try await self.api.addWishlistItem(body)
         }
-        if let index = wishlist.firstIndex(where: { $0.id == saved.id }) {
-            wishlist[index] = saved
-        } else {
-            wishlist.insert(saved, at: 0)
-        }
-        changed()
+        putWish(saved)
         if id == nil { await remindersBecameUseful() }
+        return saved
+    }
+
+    @discardableResult
+    func uploadWishlistPhoto(wishID: Int, _ photo: PhotoUpload) async throws -> WishlistItem {
+        let saved = try await call { try await self.api.uploadWishlistPhoto(wishID: wishID, photo) }
+        putWish(saved)
+        return saved
     }
 
     func skip(_ wish: WishlistItem) async {
         await attempt {
-            if let totals = try await self.api.skipWishlistItem(id: wish.id) { self.avoided = totals }
+            let resp = try await self.api.removeWishlistItem(id: wish.id, avoided: true)
+            if let totals = resp.avoided { self.avoided = totals }
             self.wishlist.removeAll { $0.id == wish.id }
             self.changed()
+            let deleted = resp.deletedItem ?? wish
+            self.toast = Toast(message: "Skipped \(wish.name)") { [weak self] in
+                await self?.restoreWish(deleted, avoidedId: resp.avoidedId)
+            }
+        }
+    }
+
+    func deleteWish(_ wish: WishlistItem) async {
+        await attempt {
+            let resp = try await self.api.removeWishlistItem(id: wish.id, avoided: false)
+            if let totals = resp.avoided { self.avoided = totals }
+            self.wishlist.removeAll { $0.id == wish.id }
+            self.changed()
+            let deleted = resp.deletedItem ?? wish
+            self.toast = Toast(message: "Removed \(wish.name)") { [weak self] in
+                await self?.restoreWish(deleted, avoidedId: nil)
+            }
+        }
+    }
+
+    private func restoreWish(_ wish: WishlistItem, avoidedId: Int?) async {
+        await attempt {
+            let resp = try await self.api.restoreWishlistItem(wish, avoidedId: avoidedId)
+            self.avoided = resp.avoided
+            self.putWish(resp.item)
         }
     }
 
@@ -139,6 +175,15 @@ final class LibraryStore: ObservableObject {
             items[index] = item
         } else {
             items.insert(item, at: 0)
+        }
+        changed()
+    }
+
+    private func putWish(_ wish: WishlistItem) {
+        if let index = wishlist.firstIndex(where: { $0.id == wish.id }) {
+            wishlist[index] = wish
+        } else {
+            wishlist.insert(wish, at: 0)
         }
         changed()
     }

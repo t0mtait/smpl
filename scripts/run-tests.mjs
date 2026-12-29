@@ -58,6 +58,7 @@ const tsc = spawnSync(
     "tests/maintenance.test.ts",
     "tests/photo-names.test.ts",
     "tests/wishlist-photos.test.ts",
+    "tests/mobile-auth.test.ts",
     "lib/db.ts",
     "lib/db/connection.ts",
     "lib/db/migrations.ts",
@@ -98,6 +99,8 @@ const tsc = spawnSync(
     "lib/maintenance.ts",
     "lib/stripe.ts",
     "lib/stripe-sync.ts",
+    "lib/oauth.ts",
+    "lib/apple-auth.ts",
     "--outDir",
     OUT,
     "--module",
@@ -171,6 +174,7 @@ runSuite("deleted", [path.join(OUT, "tests", "deleted.test.js")]);
 runSuite("maintenance", [path.join(OUT, "tests", "maintenance.test.js")]);
 runSuite("photo-names", [path.join(OUT, "tests", "photo-names.test.js")]);
 runSuite("wishlist-photos", [path.join(OUT, "tests", "wishlist-photos.test.js")]);
+runSuite("mobile-auth", [path.join(OUT, "tests", "mobile-auth.test.js")]);
 runSuite("import", [path.join(ROOT, "tests", "import.test.mjs")]);
 runSuite("restore-drill", [path.join(ROOT, "tests", "restore-drill.test.mjs")]);
 runSuite("csv-import", [path.join(ROOT, "tests", "csv-import.test.mjs")]);

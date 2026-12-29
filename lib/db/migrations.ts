@@ -548,6 +548,30 @@ function migrateV11(d: DatabaseSync): void {
   }
 }
 
+/** One-time exchange codes for mobile OAuth sign-in. */
+function migrateV12(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    d.exec(`
+      CREATE TABLE IF NOT EXISTS mobile_auth_codes (
+        token_hash TEXT PRIMARY KEY,
+        user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        expires_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_mobile_auth_codes_user ON mobile_auth_codes(user_id);
+    `);
+    d.exec("PRAGMA user_version = 12;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
@@ -560,6 +584,7 @@ const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 9, run: migrateV9 },
   { version: 10, run: migrateV10 },
   { version: 11, run: migrateV11 },
+  { version: 12, run: migrateV12 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

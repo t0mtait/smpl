@@ -63,6 +63,20 @@ struct AuthResponse: Codable {
     let user: User
 }
 
+struct AuthProvidersResponse: Codable, Equatable {
+    let google: Bool
+    let apple: Bool
+}
+
+enum ProfileRules {
+    static func needsPasswordForEmailChange(currentEmail: String, newEmail: String, hasPassword: Bool) -> Bool {
+        guard hasPassword else { return false }
+        let current = currentEmail.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let next = newEmail.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return !next.isEmpty && next != current
+    }
+}
+
 struct APIErrorBody: Codable {
     let error: String?
 }
@@ -129,7 +143,14 @@ struct WishlistItemResponse: Codable {
 
 struct SkipWishlistResponse: Codable {
     let ok: Bool?
+    let avoidedId: Int?
+    let deletedItem: WishlistItem?
     let avoided: AvoidedTotals?
+}
+
+struct RestoreWishlistResponse: Codable {
+    let item: WishlistItem
+    let avoided: AvoidedTotals
 }
 
 struct InventoryItem: Codable, Identifiable, Equatable, Hashable {
@@ -210,7 +231,7 @@ struct ConvertResponse: Codable {
 }
 
 enum Disposition: String, CaseIterable, Identifiable {
-    case sold, donated, disposed
+    case sold, donated, disposed, closed
 
     var id: String { rawValue }
 
@@ -219,6 +240,7 @@ enum Disposition: String, CaseIterable, Identifiable {
         case .sold: return "Sold"
         case .donated: return "Donated"
         case .disposed: return "Disposed"
+        case .closed: return "Closed"
         }
     }
 }

@@ -28,6 +28,16 @@ trap cleanup EXIT
 
 swift_box() { docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e SMPL_TEST_SERVER="http://127.0.0.1:$PORT" -v "$PWD:/w" -w /w "$IMAGE" "$@"; }
 
+echo "Checking PrivacyInfo.xcprivacy"
+python3 -c '
+import plistlib
+with open("Smpl/PrivacyInfo.xcprivacy", "rb") as f:
+    p = plistlib.load(f)
+assert p.get("NSPrivacyTracking") is False, "NSPrivacyTracking must be false"
+assert p.get("NSPrivacyAccessedAPITypes"), "NSPrivacyAccessedAPITypes missing"
+assert p.get("NSPrivacyCollectedDataTypes"), "NSPrivacyCollectedDataTypes missing"
+'
+
 echo "Checking Swift syntax"
 swift_box bash -c 'swiftc -frontend -parse $(find Core UI Smpl Share Widget Tests -name "*.swift")'
 

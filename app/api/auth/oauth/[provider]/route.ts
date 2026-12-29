@@ -6,7 +6,7 @@ import {
   createOAuthState,
   getAppBaseUrl,
   getGoogleAuthUrl,
-  isGoogleConfigured,
+  isGoogleConfiguredNow,
 } from "@/lib/oauth";
 
 export const runtime = "nodejs";
@@ -18,12 +18,13 @@ export async function GET(req: Request, { params }: Ctx) {
   const { provider } = await params;
   const url = new URL(req.url);
   const returnTo = safeReturnTo(url.searchParams.get("returnTo"), "/");
+  const client = url.searchParams.get("client") === "ios" ? "ios" : undefined;
 
   const baseUrl = getAppBaseUrl(req.headers);
   const redirectUri = `${baseUrl}/api/auth/oauth/${provider}/callback`;
 
   if (provider === "google") {
-    if (!isGoogleConfigured) {
+    if (!isGoogleConfiguredNow()) {
       // Refuse cleanly instead of redirecting to Google with an
       // unusable client id, which lands the user on Google's
       // "client not found" page.
@@ -32,7 +33,7 @@ export async function GET(req: Request, { params }: Ctx) {
         { status: 400 }
       );
     }
-    const state = createOAuthState("google", returnTo);
+    const state = createOAuthState("google", returnTo, client);
     (await cookies()).set("oauth_state", state, {
       httpOnly: true,
       sameSite: "lax",

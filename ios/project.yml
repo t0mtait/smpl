@@ -17,6 +17,9 @@ schemes:
     build:
       targets:
         Smpl: all
+    test:
+      targets:
+        - SmplTests
     run:
       config: Debug
     archive:
@@ -56,6 +59,7 @@ targets:
       - path: Core
       - path: UI
       - path: Smpl/Fonts
+      - path: Smpl/PrivacyInfo.xcprivacy
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.smpl.ios.share
@@ -72,9 +76,20 @@ targets:
       - path: Core
       - path: UI/Theme.swift
       - path: Smpl/Fonts
+      - path: Smpl/PrivacyInfo.xcprivacy
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.smpl.ios.widget
         GENERATE_INFOPLIST_FILE: false
         INFOPLIST_FILE: Widget/Info.plist
         CODE_SIGN_ENTITLEMENTS: Smpl.entitlements
+  SmplTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Core
+      - path: Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.smpl.ios.tests
+        GENERATE_INFOPLIST_FILE: true

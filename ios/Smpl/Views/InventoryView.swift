@@ -1,67 +1,5 @@
 import SwiftUI
 
-enum InventorySortKey: String, CaseIterable, Identifiable {
-    case name, category, value, acquired, added
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .name: return "Name"
-        case .category: return "Category"
-        case .value: return "Value"
-        case .acquired: return "Acquired"
-        case .added: return "Added"
-        }
-    }
-
-    var defaultAscending: Bool {
-        switch self {
-        case .name, .category: return true
-        case .value, .acquired, .added: return false
-        }
-    }
-
-    func directionLabel(ascending: Bool) -> String {
-        switch self {
-        case .name, .category:
-            return ascending ? "A to Z" : "Z to A"
-        case .value:
-            return ascending ? "Low to high" : "High to low"
-        case .acquired, .added:
-            return ascending ? "Oldest first" : "Newest first"
-        }
-    }
-}
-
-enum InventoryUsageFilter: String, CaseIterable, Identifiable {
-    case all, heavy, occasional, rare
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .all: return "All usage"
-        case .heavy: return "Heavy use"
-        case .occasional: return "Occasional"
-        case .rare: return "Rare / never"
-        }
-    }
-
-    func matches(_ item: InventoryItem) -> Bool {
-        switch self {
-        case .all:
-            return true
-        case .heavy:
-            return item.useFrequency == "daily" || item.useFrequency == "weekly"
-        case .occasional:
-            return item.useFrequency == "monthly" || item.useFrequency == "seasonal" || item.useFrequency == "unknown"
-        case .rare:
-            return item.useFrequency == "rare" || item.useFrequency == "never"
-        }
-    }
-}
-
 struct InventoryView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var library: LibraryStore
@@ -83,17 +21,14 @@ struct InventoryView: View {
     }
 
     private var owned: [InventoryItem] {
-        let filtered = ownedAll.filter { item in
-            let matchesQuery = query.isEmpty
-                || item.name.localizedCaseInsensitiveContains(query)
-                || item.location.localizedCaseInsensitiveContains(query)
-                || item.category.localizedCaseInsensitiveContains(query)
-                || item.subcategory.localizedCaseInsensitiveContains(query)
-                || item.brand.localizedCaseInsensitiveContains(query)
-            let matchesCategory = categoryFilter == "all" || item.category == categoryFilter
-            return matchesQuery && matchesCategory && usageFilter.matches(item)
-        }
-        return filtered.sorted(by: compare)
+        InventoryFilter.apply(
+            items: ownedAll,
+            query: query,
+            category: categoryFilter,
+            usage: usageFilter,
+            sortKey: sortKey,
+            ascending: sortAscending
+        )
     }
 
     private var filtersActive: Bool {
@@ -339,50 +274,6 @@ struct InventoryView: View {
             return "\(owned.count) owned · \(sort)"
         }
         return "\(owned.count) of \(ownedAll.count) owned · \(sort)"
-    }
-
-    private func compare(_ lhs: InventoryItem, _ rhs: InventoryItem) -> Bool {
-        let result: ComparisonResult
-        switch sortKey {
-        case .name:
-            result = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
-        case .category:
-            result = lhs.category.localizedCaseInsensitiveCompare(rhs.category)
-        case .value:
-            result = compareOptionalNumber(lhs.currentValue, rhs.currentValue)
-        case .acquired:
-            result = compareOptionalDate(lhs.purchaseDate, rhs.purchaseDate)
-        case .added:
-            result = lhs.createdAt.localizedStandardCompare(rhs.createdAt)
-        }
-        if result == .orderedSame {
-            let name = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
-            if name == .orderedSame { return lhs.id < rhs.id }
-            return name == .orderedAscending
-        }
-        return sortAscending ? result == .orderedAscending : result == .orderedDescending
-    }
-
-    /// Unknown values sort last in both directions, matching the web inventory.
-    private func compareOptionalNumber(_ lhs: Double?, _ rhs: Double?) -> ComparisonResult {
-        switch (lhs, rhs) {
-        case (nil, nil): return .orderedSame
-        case (nil, _): return sortAscending ? .orderedDescending : .orderedAscending
-        case (_, nil): return sortAscending ? .orderedAscending : .orderedDescending
-        case let (l?, r?):
-            if l == r { return .orderedSame }
-            return l < r ? .orderedAscending : .orderedDescending
-        }
-    }
-
-    private func compareOptionalDate(_ lhs: String?, _ rhs: String?) -> ComparisonResult {
-        switch (lhs, rhs) {
-        case (nil, nil), ("", ""): return .orderedSame
-        case (nil, _), ("", _): return sortAscending ? .orderedDescending : .orderedAscending
-        case (_, nil), (_, ""): return sortAscending ? .orderedAscending : .orderedDescending
-        case let (l?, r?):
-            return l.localizedStandardCompare(r)
-        }
     }
 }
 

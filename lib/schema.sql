@@ -209,3 +209,11 @@ CREATE TABLE IF NOT EXISTS photo_trash (
   trashed_at INTEGER NOT NULL  -- Unix milliseconds
 );
 CREATE INDEX IF NOT EXISTS idx_photo_trash_time ON photo_trash(trashed_at);
+
+-- One-time exchange codes for mobile OAuth sign-in.
+CREATE TABLE IF NOT EXISTS mobile_auth_codes (
+  token_hash TEXT PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mobile_auth_codes_user ON mobile_auth_codes(user_id);

@@ -77,4 +77,4 @@ Known problems:
 ## What still needs a real iPhone or a paid Apple account
 
 - The camera.
-- TestFlight, the App Store and installing on a phone. The app group must be registered for the app, the share sheet and the widget.
+- TestFlight, the App Store and installing on a phone. The app group (`group.app.smpl.ios`), Sign in with Apple capability (`com.apple.developer.applesignin`), and Keychain Sharing access group (`SmplKeychainAccessGroup` in `Info.plist` plus matching Team ID in `Smpl.entitlements`) must be registered for the app, the share sheet and the widget.

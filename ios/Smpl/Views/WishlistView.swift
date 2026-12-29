@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 struct WishlistView: View {
@@ -118,9 +119,14 @@ struct WishlistView: View {
                         Task { await library.skip(item) }
                     }
                 }
+                Button("Remove without counting", role: .destructive) {
+                    if let item = pendingSkip {
+                        Task { await library.deleteWish(item) }
+                    }
+                }
                 Button("Keep waiting", role: .cancel) { pendingSkip = nil }
             } message: {
-                Text(pendingSkip.map { "\($0.name) leaves the wishlist. If it has a price, that amount is added to money not spent." } ?? "")
+                Text(pendingSkip.map { "\($0.name) leaves the wishlist. If it has a price, skipping adds that amount to money not spent." } ?? "")
             }
             .confirmationDialog("Move this into inventory?", isPresented: Binding(
                 get: { pendingBuy != nil },
@@ -194,6 +200,7 @@ struct WishDetailView: View {
     @State private var editing = false
     @State private var confirmSkip = false
     @State private var confirmBuy = false
+    @State private var showPhoto = false
 
     var body: some View {
         Group {
@@ -215,6 +222,19 @@ struct WishDetailView: View {
             VStack(spacing: 16) {
                 if let error = library.error {
                     ErrorBanner(message: error)
+                }
+                if let path = item.photoPath, !path.isEmpty {
+                    Button { showPhoto = true } label: {
+                        PhotoView(path: path, size: .full, contentMode: .fill)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 240)
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Photo of \(item.name)")
+                    .accessibilityHint("Shows it full screen")
+                    .fullScreenCover(isPresented: $showPhoto) { FullPhotoView(path: path, name: item.name) }
                 }
                 WishlistRow(item: item, currency: session.currency, showsNotes: false)
                     .background(Theme.card)
@@ -254,6 +274,7 @@ struct WishDetailView: View {
         .sheet(isPresented: $editing) { WishFormView(item: item) }
         .confirmationDialog("Skip this impulse?", isPresented: $confirmSkip, titleVisibility: .visible) {
             Button("Skip — money not spent") { Task { await library.skip(item) } }
+            Button("Remove without counting", role: .destructive) { Task { await library.deleteWish(item) } }
             Button("Keep waiting", role: .cancel) {}
         }
         .confirmationDialog("Move this into inventory?", isPresented: $confirmBuy, titleVisibility: .visible) {
@@ -283,16 +304,21 @@ struct WishDetailView: View {
 struct WishFormView: View {
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
-    private let itemID: Int?
-    private let original: WishlistDraft
+    private let isNew: Bool
+    @State private var saved: WishlistItem?
+    @State private var original: WishlistDraft
     @State private var draft: WishlistDraft
+    @State private var photo: UIImage?
+    @State private var picked: PhotosPickerItem?
+    @State private var showCamera = false
     @State private var error: String?
     @State private var busy = false
 
     init(item: WishlistItem?, link: SharedLink? = nil) {
-        itemID = item?.id
         let start = item.map { WishlistDraft(item: $0) } ?? WishlistDraft(name: link?.title ?? "", url: link?.url ?? "")
-        original = start
+        isNew = item == nil
+        _saved = State(initialValue: item)
+        _original = State(initialValue: start)
         _draft = State(initialValue: start)
     }
 
@@ -303,9 +329,10 @@ struct WishFormView: View {
                     if let error {
                         ErrorBanner(message: error)
                     }
+                    photoCard
                     WishlistFields(draft: $draft, groups: library.categories)
                     SmplPrimaryButton(
-                        title: itemID == nil ? "Add" : "Save",
+                        title: isNew ? "Add" : "Save",
                         busy: busy,
                         disabled: !draft.canSave,
                         action: { Task { await save() } }
@@ -315,25 +342,95 @@ struct WishFormView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .smplScreen()
-            .navigationTitle(itemID == nil ? "Wait on it" : "Edit")
+            .navigationTitle(isNew ? "Wait on it" : "Edit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(isNew && saved != nil ? "Done" : "Cancel") { dismiss() }
                         .font(Theme.sans(14))
                 }
             }
         }
-        .interactiveDismissDisabled(draft != original)
+        .interactiveDismissDisabled(busy || photo != nil || draft != original)
+        .onChange(of: picked) { _, item in
+            guard let item else { return }
+            Task { await load(item) }
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraView { photo = $0 }
+                .ignoresSafeArea()
+        }
+    }
+
+    private var photoCard: some View {
+        HStack(spacing: 14) {
+            Group {
+                if let photo {
+                    Image(uiImage: photo)
+                        .resizable()
+                        .scaledToFill()
+                } else if let path = saved?.photoPath, !path.isEmpty {
+                    PhotoView(path: path, size: .list)
+                } else {
+                    ZStack {
+                        Theme.wash
+                        SmplIcon(name: "IconBox", size: 24)
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+            .frame(width: 88, height: 88)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 12) {
+                if CameraView.isAvailable {
+                    Button("Take a photo") { showCamera = true }
+                }
+                PhotosPicker("Choose a photo", selection: $picked, matching: .images)
+            }
+            .font(Theme.sans(15, weight: .medium))
+            .foregroundStyle(Theme.accent)
+            Spacer()
+        }
+        .smplCard()
+    }
+
+    private func load(_ item: PhotosPickerItem) async {
+        if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+            photo = image
+            error = nil
+        } else {
+            error = "That photo could not be opened. Try another one."
+        }
+        picked = nil
     }
 
     private func save() async {
         busy = true
         defer { busy = false }
+        error = nil
         do {
-            let body = try draft.body(changedFrom: itemID == nil ? nil : original)
-            if !body.isEmpty { try await library.saveWish(id: itemID, body) }
-            dismiss()
+            let body = try draft.body(changedFrom: saved == nil ? nil : original)
+            let item: WishlistItem
+            if let saved, body.isEmpty {
+                item = saved
+            } else {
+                item = try await library.saveWish(id: saved?.id, body)
+            }
+            saved = item
+            original = draft
+            guard let photo else { return dismiss() }
+            guard let upload = PhotoUpload(photo) else {
+                error = "Saved, but that photo could not be read. Choose another one."
+                return
+            }
+            do {
+                _ = try await library.uploadWishlistPhoto(wishID: item.id, upload)
+                dismiss()
+            } catch {
+                self.error = "Saved, but the photo did not upload. Try again, or add it later."
+            }
         } catch {
             self.error = error.localizedDescription
         }

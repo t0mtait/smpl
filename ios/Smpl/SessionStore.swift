@@ -13,6 +13,7 @@ final class SessionStore: ObservableObject {
 
     @Published private(set) var phase = Phase.restoring
     @Published private(set) var user: User?
+    @Published private(set) var providers = AuthProvidersResponse(google: false, apple: false)
     @Published var lastError: String?
     @Published var serverURLString: String
 
@@ -67,8 +68,65 @@ final class SessionStore: ObservableObject {
         }
     }
 
+    func loadProviders() async {
+        guard let url = AppConfig.serverURL(serverURLString) else {
+            providers = AuthProvidersResponse(google: false, apple: false)
+            return
+        }
+        do {
+            providers = try await APIClient(baseURL: url, cookies: AppConfig.cookies).authProviders()
+        } catch {
+            if !APIClientError.isCancellation(error) {
+                providers = AuthProvidersResponse(google: false, apple: false)
+            }
+        }
+    }
+
+    func prepareGoogleSignInURL() -> URL? {
+        lastError = nil
+        guard applyServerURL() else { return nil }
+        return URL(string: "/api/auth/oauth/google?client=ios", relativeTo: api.baseURL)?.absoluteURL
+    }
+
+    func finishGoogleSignIn(callbackURL: URL) async -> Bool {
+        lastError = nil
+        let items = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        if let err = items.first(where: { $0.name == "error" })?.value, !err.isEmpty {
+            lastError = err
+            return false
+        }
+        guard let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty else {
+            lastError = "Google sign-in did not return an authorization code."
+            return false
+        }
+        do {
+            signedIn(try await api.exchangeOAuthCode(code))
+            return true
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
+    func signInWithApple(identityToken: String, nonce: String, name: String?) async -> Bool {
+        lastError = nil
+        guard applyServerURL() else { return false }
+        do {
+            signedIn(try await api.signInWithApple(identityToken: identityToken, nonce: nonce, name: name))
+            return true
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
     func signOut() async {
         try? await api.logout()
+        signedOut()
+    }
+
+    func deleteAccount(confirmation: String, password: String?) async throws {
+        try await api.deleteAccount(confirmation: confirmation, password: password)
         signedOut()
     }
 
@@ -85,9 +143,10 @@ final class SessionStore: ObservableObject {
         phase = .signedIn
     }
 
-    /// Nothing of the account may stay on the phone: no reminders, no widget.
+    /// Nothing of the account may stay on the phone: no reminders, no widget, no cached photos.
     private func signedOut() {
         api.clearCookies()
+        PhotoCache.clear()
         user = nil
         phase = .signedOut
         Notifications.removeAll()
