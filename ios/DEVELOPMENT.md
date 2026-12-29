@@ -20,7 +20,7 @@ For people and agents. There is no Mac, so nothing here needs one.
 
 Step 1 needs Docker and `npm ci`. It does not type-check SwiftUI; only step 2 does. Read compile errors in the workflow log, fix them all, then push once.
 
-After adding, moving or deleting a Swift file, or editing `project.yml`, run `ios/scripts/xcodegen.sh` and commit `Smpl.xcodeproj`. Never edit the project file by hand.
+File names must be unique across all folders. After adding, moving or deleting a Swift file, or editing `project.yml`, run `ios/scripts/xcodegen.sh` and commit `Smpl.xcodeproj`. Never edit the project file by hand.
 
 ## Layout
 
