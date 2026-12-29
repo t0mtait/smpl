@@ -11,8 +11,10 @@ permissions:
   contents: read
 
 jobs:
+  # Three jobs side by side, so the slowest one sets the time.
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,14 +22,47 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
       - run: npm run lint
-      # Smoke before check: the build generates next-env.d.ts, which git
-      # ignores and tsc needs.
+      # Writes next-env.d.ts, which git ignores and tsc needs.
+      - run: npx next typegen
+      - run: npm run check
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      # No --with-deps: the runner has the libraries Chromium needs, and apt has
+      # stalled for over ten minutes.
+      - run: npx playwright install chromium
       - run: npm run smoke
+
+  # The tables in WebKit, which needs system libraries: the image has them.
+  # Keep its version the same as playwright in package.json.
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run smoke -- tables
         env:
           SMOKE_WEBKIT: "1"
-      - run: npm run check
+          HOME: /root
 
   docker:
     runs-on: ubuntu-latest
@@ -45,7 +80,7 @@ jobs:
   # workflow fails, so a failed release must not fail it.
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    needs: [test, docker]
+    needs: [test, smoke, webkit, docker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
