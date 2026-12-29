@@ -40,7 +40,10 @@ export async function GET(_req: Request, { params }: Ctx) {
     console.warn("[photos] Could not read a small copy:", err);
     return null;
   });
-  if (small) return image(small.buffer, "image/jpeg", "private, max-age=31536000, immutable");
+  if (small) {
+    const smallType = thumb.endsWith(".thumb.webp") ? "image/webp" : "image/jpeg";
+    return image(small.buffer, smallType, "private, max-age=31536000, immutable");
+  }
 
   let original: Awaited<ReturnType<typeof getFile>>;
   try {

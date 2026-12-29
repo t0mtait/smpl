@@ -44,6 +44,7 @@ export async function POST(_req: Request, { params }: Ctx) {
           buffer: file.buffer,
           contentType: file.contentType || "application/octet-stream",
           thumb: thumb?.buffer ?? null,
+          thumbContentType: thumbKey?.endsWith(".thumb.webp") ? "image/webp" : "image/jpeg",
         });
         item = setItemPhotoFile(user.id, item.id, filename) ?? item;
       }

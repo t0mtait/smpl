@@ -389,7 +389,10 @@ struct ProfileView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { showEmailPasswordSheet = false }
+                    Button("Cancel") {
+                        emailPassword = ""
+                        showEmailPasswordSheet = false
+                    }
                         .font(Theme.sans(14))
                 }
             }

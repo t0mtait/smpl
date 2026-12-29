@@ -9,21 +9,34 @@ export const THUMB_MAX_BYTES = 20 * 1024;
 export type PhotoSubject = number | `w${number}`;
 
 const WITH_THUMB = /^u\d+-item-w?\d+-\d+-t\.[a-z0-9]+$/;
+const WITH_WEBP_THUMB = /^u\d+-item-w?\d+-\d+-tw\.[a-z0-9]+$/;
 const THUMB_SUFFIX = ".thumb.jpg";
+const WEBP_THUMB_SUFFIX = ".thumb.webp";
 
 /** The name for a new photo. The owner's id comes first, so accounts never collide. */
-export function itemPhotoName(ownerId: number, subject: PhotoSubject, ext: string, hasThumb: boolean, now = Date.now()): string {
-  return `u${ownerId}-item-${subject}-${now}${hasThumb ? "-t" : ""}.${ext}`;
+export function itemPhotoName(
+  ownerId: number,
+  subject: PhotoSubject,
+  ext: string,
+  hasThumb: boolean | "webp",
+  now = Date.now()
+): string {
+  const suffix = hasThumb === "webp" ? "-tw" : hasThumb ? "-t" : "";
+  return `u${ownerId}-item-${subject}-${now}${suffix}.${ext}`;
 }
 
 /** The name of a photo's small copy, or null when it has none. */
 export function thumbName(photoPath: string): string | null {
-  return WITH_THUMB.test(photoPath) ? `${photoPath}${THUMB_SUFFIX}` : null;
+  if (WITH_THUMB.test(photoPath)) return `${photoPath}${THUMB_SUFFIX}`;
+  if (WITH_WEBP_THUMB.test(photoPath)) return `${photoPath}${WEBP_THUMB_SUFFIX}`;
+  return null;
 }
 
 /** The photo a stored file belongs to: itself, unless it is a small copy. */
 export function photoOf(name: string): string {
-  return name.endsWith(THUMB_SUFFIX) ? name.slice(0, -THUMB_SUFFIX.length) : name;
+  if (name.endsWith(THUMB_SUFFIX)) return name.slice(0, -THUMB_SUFFIX.length);
+  if (name.endsWith(WEBP_THUMB_SUFFIX)) return name.slice(0, -WEBP_THUMB_SUFFIX.length);
+  return name;
 }
 
 /** Where a list gets an item's photo: the small copy if there is one. */

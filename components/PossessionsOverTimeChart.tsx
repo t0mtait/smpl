@@ -2,15 +2,8 @@
 
 import { useState } from "react";
 import { formatMoney, getCurrencySymbol } from "@/lib/format";
-import type { QuarterlySegmentTone } from "@/lib/stats";
+import { quarterlySegmentTone, type QuarterlySegmentTone } from "@/lib/domain";
 import { MetricToggle, type Metric } from "@/components/MetricToggle";
-
-// Matches quarterlySegmentTone in lib/stats.ts (which cannot be runtime-imported in a client component because it imports lib/db.ts).
-function segmentTone(prev: number, next: number, metric: "count" | "value"): QuarterlySegmentTone {
-  if (next === prev) return "flat";
-  if (metric === "count") return next > prev ? "red" : "green";
-  return next > prev ? "green" : "red";
-}
 
 const SEGMENT_TONES: readonly QuarterlySegmentTone[] = ["green", "red", "flat"];
 
@@ -113,7 +106,7 @@ export function PossessionsOverTimeChart({
   const segments = data.slice(0, -1).map((d, i) => {
     const v0 = getVal(d);
     const v1 = getVal(data[i + 1]);
-    const tone = segmentTone(v0, v1, metric);
+    const tone = quarterlySegmentTone(v0, v1, metric);
     const x0 = x(i).toFixed(1);
     const x1 = x(i + 1).toFixed(1);
     const y0 = y(v0).toFixed(1);
