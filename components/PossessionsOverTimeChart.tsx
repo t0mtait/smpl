@@ -57,8 +57,12 @@ export function PossessionsOverTimeChart({
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         {header}
-        <div className="flex flex-1 min-h-[120px] items-center justify-center text-sm text-muted">
-          {isValue ? "No valuation history yet." : "No possession history yet."}
+        {/* The space of the line and the chart below, so switching views never resizes the tile. */}
+        <div className="mb-2 min-h-[18px]" />
+        <div className="relative min-h-0 flex-1">
+          <div className="flex aspect-[3/2] max-h-[360px] w-full items-center justify-center text-sm text-muted lg:absolute lg:inset-0 lg:aspect-auto lg:h-full lg:max-h-none">
+            {isValue ? "No valuation history yet." : "No possession history yet."}
+          </div>
         </div>
       </div>
     );
