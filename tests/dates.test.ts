@@ -15,7 +15,7 @@ import {
   todayIn,
 } from "../lib/dates.ts";
 import { wishlistDaysWaiting } from "../lib/domain.ts";
-import { formatDate, formatQuarter } from "../lib/format.ts";
+import { formatDate, formatDays, formatQuarter } from "../lib/format.ts";
 
 let passed = 0;
 let failed = 0;
@@ -101,6 +101,15 @@ const lateLA = new Date("2026-03-11T06:30:00Z");
   eq("formatQuarter handles YYYY QN", formatQuarter("2024 Q3"), "2024 Q3");
   eq("formatQuarter handles QN YYYY", formatQuarter("Q3 2024"), "2024 Q3");
   eq("formatQuarter handles YYYY-QN", formatQuarter("2026-Q1"), "2026 Q1");
+}
+
+/* ---------------------------------------------------------- formatDays */
+
+{
+  eq("formatDays: an unknown date is a dash", formatDays(null), "—");
+  eq("formatDays: 0 is today", formatDays(0), "Today");
+  eq("formatDays: one day", formatDays(1), "1 day");
+  eq("formatDays: more days", formatDays(2), "2 days");
 }
 
 /* ------------------------------------------------------- quarterToOrder & orderToQuarter */

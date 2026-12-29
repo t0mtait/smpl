@@ -44,6 +44,8 @@ function InventoryInner({
   const [category, setCategory] = useState(params.get("category") ?? "all");
   const [subcategory, setSubcategory] = useState(params.get("subcategory") ?? "all");
   const [acquired, setAcquired] = useState(params.get("acquired") ?? "all");
+  const eolParam = params.get("eol") === "this_quarter" ? "this_quarter" : "all";
+  const [endOfLife, setEndOfLife] = useState(eolParam);
   const [page, setPage] = useState(1);
   const initialSortKey = (params.get("sort") as SortKey) ?? DEFAULT_SORT.key;
   const initialSortDir = (params.get("direction") as SortDirection) ?? DEFAULT_SORT.direction;
@@ -60,6 +62,9 @@ function InventoryInner({
     const sDir = params.get("direction") as SortDirection | null;
     if (sKey) setSort({ key: sKey, direction: sDir || "asc" });
   }, [params]);
+
+  // Follows the address both ways: Inventory in the menu shows everything again.
+  useEffect(() => setEndOfLife(eolParam), [eolParam]);
 
   // General edit popup state (opened from clicking on the item name)
   const [editingItem, setEditingItem] = useState<Item | null>(null);
@@ -103,15 +108,15 @@ function InventoryInner({
   );
 
   const filtered = useMemo(
-    () => filterItems(items, { query, status, category, subcategory, acquired }, tz),
-    [items, status, category, subcategory, acquired, query, tz]
+    () => filterItems(items, { query, status, category, subcategory, acquired, endOfLife }, tz),
+    [items, status, category, subcategory, acquired, endOfLife, query, tz]
   );
 
   const sorted = useMemo(() => sortItems(filtered, sort, tz), [filtered, sort, tz]);
 
   useEffect(() => {
     setPage(1);
-  }, [query, status, category, subcategory, acquired]);
+  }, [query, status, category, subcategory, acquired, endOfLife]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -161,6 +166,7 @@ function InventoryInner({
         onCategoryChange={(value) => { setCategory(value); setSubcategory("all"); }}
         subcategory={subcategory} onSubcategoryChange={setSubcategory}
         acquired={acquired} onAcquiredChange={setAcquired}
+        endOfLife={endOfLife} onEndOfLifeChange={setEndOfLife}
         categories={categories} subcategories={subcategories}
         names={items.map((i) => i.name)}
       />

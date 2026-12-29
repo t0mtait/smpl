@@ -1,7 +1,7 @@
 "use client";
 
 import { useTimezone } from "@/components/TimezoneProvider";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import Link from "next/link";
 import { formatCategory } from "@/lib/format";
 import { currentQuarterIn } from "@/lib/dates";
@@ -21,11 +21,29 @@ export type ItemsFilterBarProps = {
   onSubcategoryChange: (value: string) => void;
   acquired: string;
   onAcquiredChange: (value: string) => void;
+  endOfLife: string;
+  onEndOfLifeChange: (value: string) => void;
   categories: string[];
   subcategories: string[];
   /** Item names for the search placeholder. */
   names: string[];
 };
+
+function ActiveFilter({ children, onClear }: { children: ReactNode; onClear: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-accent-soft/45 px-4 py-2.5 rounded-xl border border-accent/40">
+      <div className="flex items-center gap-2">
+        <span className="inline-flex items-center rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-fg">
+          Active filter
+        </span>
+        <span className="text-ink-soft">{children}</span>
+      </div>
+      <button type="button" onClick={onClear} className="text-accent hover:underline font-semibold">
+        Clear filter ×
+      </button>
+    </div>
+  );
+}
 
 /**
  * The Inventory toolbar: search, usage / category / acquired filters and
@@ -44,6 +62,8 @@ export function ItemsFilterBar({
   onSubcategoryChange,
   acquired,
   onAcquiredChange,
+  endOfLife,
+  onEndOfLifeChange,
   categories,
   subcategories,
   names,
@@ -128,26 +148,18 @@ export function ItemsFilterBar({
       </header>
 
       {acquired !== "all" && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-accent-soft/45 px-4 py-2.5 rounded-xl border border-accent/40">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent-fg">
-              Active filter
-            </span>
-            <span className="text-ink-soft">
-              Showing items acquired in{" "}
-              <strong className="text-ink font-semibold">
-                {acquired === "this_quarter" ? `this quarter (${currentQuarterIn(tz)})` : acquired}
-              </strong>
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => onAcquiredChange("all")}
-            className="text-accent hover:underline font-semibold"
-          >
-            Clear filter ×
-          </button>
-        </div>
+        <ActiveFilter onClear={() => onAcquiredChange("all")}>
+          Showing items acquired in{" "}
+          <strong className="text-ink font-semibold">
+            {acquired === "this_quarter" ? `this quarter (${currentQuarterIn(tz)})` : acquired}
+          </strong>
+        </ActiveFilter>
+      )}
+      {endOfLife !== "all" && (
+        <ActiveFilter onClear={() => onEndOfLifeChange("all")}>
+          Showing items with end of life{" "}
+          <strong className="text-ink font-semibold">this quarter ({currentQuarterIn(tz)})</strong>
+        </ActiveFilter>
       )}
     </>
   );

@@ -27,6 +27,7 @@ import {
   type SortKey,
 } from "../lib/sort.ts";
 import { daysFromNow } from "../lib/dates.ts";
+import { computeDashboardTiles } from "../lib/stats.ts";
 
 let passed = 0;
 let failed = 0;
@@ -359,6 +360,37 @@ function names(items: Item[]): string[] {
   eqList("acquired filter all keeps both",
     names(filterItems([thisQItem, oldItem], { query: "", status: "all", category: "all", acquired: "all" })),
     ["Bought This Quarter", "Bought Long Ago"]);
+
+  const now = new Date("2026-11-23T12:00:00Z");
+  const all = { query: "", status: "all", category: "all" };
+  const due = ["2026-10-01", "2026-12-31", "2026-09-30", "2027-01-01", "2025-11-15", null].map((offloadedDate, i) =>
+    item({ id: 40 + i, name: `Due ${i + 1}`, offloadedDate })
+  );
+  const thisQuarter = filterItems(due, { ...all, endOfLife: "this_quarter" }, "UTC", now);
+
+  eqList("end of life filter: only this quarter", names(thisQuarter), ["Due 1", "Due 2"]);
+
+  eqList("end of life filter: all keeps everything",
+    [filterItems(due, { ...all, endOfLife: "all" }, "UTC", now).length, filterItems(due, all, "UTC", now).length],
+    [6, 6]);
+
+  const newYear = new Date("2027-01-01T03:00:00Z");
+  const lastDay = [item({ id: 50, name: "Last Day", offloadedDate: "2026-12-31" })];
+  eqList("end of life filter: the quarter is the account's own",
+    ["America/Halifax", "UTC"].map((tz) => filterItems(lastDay, { ...all, endOfLife: "this_quarter" }, tz, newYear).length),
+    [1, 0]);
+
+  eqList("end of life filter: combines with the search",
+    names(filterItems([
+      item({ id: 60, name: "Desk", offloadedDate: "2026-10-01" }),
+      item({ id: 61, name: "Chair", offloadedDate: "2026-10-01" }),
+    ], { ...all, query: "desk", endOfLife: "this_quarter" }, "UTC", now)),
+    ["Desk"]);
+
+  const tile = computeDashboardTiles(due, [], "UTC", now).endOfLife;
+  eqList("end of life filter: the same items as the dashboard tile",
+    [tile.total, tile.items.map((i) => i.id)],
+    [thisQuarter.length, sortItems(thisQuarter, { key: "offloaded", direction: "asc" }).map((i) => i.id)]);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

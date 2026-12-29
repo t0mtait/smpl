@@ -35,6 +35,8 @@ export interface InventoryFilters {
   category: string;
   subcategory?: string;
   acquired?: string;
+  /** "this_quarter" keeps items whose Est. EOL is in the current quarter. Anything else keeps all. */
+  endOfLife?: string;
 }
 
 /**
@@ -233,21 +235,24 @@ export function sortItems(items: readonly Item[], sort: SortState, tz: string = 
 export function filterItems(
   items: readonly Item[],
   filters: InventoryFilters,
-  tz: string = "UTC"
+  tz: string = "UTC",
+  now: Date = new Date()
 ): Item[] {
   const query = filters.query.trim().toLowerCase();
   const targetAcquiredOrder =
     filters.acquired && filters.acquired !== "all"
       ? filters.acquired === "this_quarter" || filters.acquired === "current_quarter"
-        ? quarterToOrder(currentQuarterIn(tz))
+        ? quarterToOrder(currentQuarterIn(tz, now))
         : quarterToOrder(filters.acquired)
       : null;
+  const dueOrder = filters.endOfLife === "this_quarter" ? quarterToOrder(currentQuarterIn(tz, now)) : null;
 
   return items.filter((item) => {
     if (targetAcquiredOrder !== null) {
       const itemOrder = quarterToOrder(item.purchaseDate);
       if (itemOrder !== targetAcquiredOrder) return false;
     }
+    if (dueOrder !== null && quarterToOrder(item.offloadedDate) !== dueOrder) return false;
     if (filters.status !== "all") {
       const key = itemStatusRankKey(item);
       const isOffloaded = isOffloadedItem(item);
