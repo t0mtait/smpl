@@ -6,11 +6,15 @@ struct WishlistView: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var router: AppRouter
     @State private var showAdd = false
-    @State private var pendingSkip: WishlistItem?
+    @State private var pendingRemove: WishlistItem?
     @State private var pendingBuy: WishlistItem?
+    @State private var selection: Set<Int> = []
+    @State private var opened: Int?
+    @State private var confirmRemove = false
+    @State private var confirmBuy = false
 
     private var items: [WishlistItem] { library.wishlist }
-    private var avoided: AvoidedTotals { library.avoided }
+    private var chosen: [WishlistItem] { items.filter { selection.contains($0.id) } }
 
     var body: some View {
         NavigationStack {
@@ -21,11 +25,6 @@ struct WishlistView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            HStack(spacing: 12) {
-                                totalTile("Money not spent", Formatters.money(avoided.total, currency: session.currency))
-                                totalTile("Impulses let pass", String(avoided.count))
-                            }
-
                             if let error = library.error {
                                 ErrorBanner(message: error)
                             }
@@ -44,23 +43,26 @@ struct WishlistView: View {
 
                                 VStack(spacing: 0) {
                                     ForEach(items) { item in
-                                        NavigationLink(value: item.id) {
+                                        SelectableRow(id: item.id, selection: $selection) {
+                                            opened = item.id
+                                        } content: {
                                             WishlistRow(item: item, currency: session.currency)
                                         }
-                                        .buttonStyle(.plain)
-                                        HStack(spacing: 8) {
-                                            Button("Skip") { pendingSkip = item }
-                                                .font(Theme.sans(12, weight: .medium))
-                                                .foregroundStyle(Theme.clay)
-                                                .skipDialog(item, isPresented: $pendingSkip.holds(item), library: library)
-                                            Button("Bought") { pendingBuy = item }
-                                                .font(Theme.sans(12, weight: .medium))
-                                                .foregroundStyle(Theme.accent)
-                                                .buyDialog(item, isPresented: $pendingBuy.holds(item), library: library)
-                                            Spacer()
+                                        if selection.isEmpty {
+                                            HStack(spacing: 16) {
+                                                Button("Add to inventory") { pendingBuy = item }
+                                                    .font(Theme.sans(12, weight: .medium))
+                                                    .foregroundStyle(Theme.accent)
+                                                    .buyDialog([item], isPresented: $pendingBuy.holds(item), library: library)
+                                                Button("Remove") { pendingRemove = item }
+                                                    .font(Theme.sans(12, weight: .medium))
+                                                    .foregroundStyle(Theme.danger)
+                                                    .removeDialog([item], isPresented: $pendingRemove.holds(item), library: library)
+                                                Spacer()
+                                            }
+                                            .padding(.horizontal, 12)
+                                            .padding(.bottom, 10)
                                         }
-                                        .padding(.horizontal, 12)
-                                        .padding(.bottom, 10)
                                         if item.id != items.last?.id {
                                             Divider().overlay(Theme.lineSoft)
                                         }
@@ -85,41 +87,39 @@ struct WishlistView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Wishlist")
+                    Text(selection.isEmpty ? "Wishlist" : "\(selection.count) selected")
                         .font(Theme.display(20))
                         .foregroundStyle(Theme.ink)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showAdd = true
-                    } label: {
-                        SmplIcon(name: "IconPlus", size: 20)
-                            .foregroundStyle(Theme.ink)
+                if selection.isEmpty {
+                    ProfileButton()
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showAdd = true
+                        } label: {
+                            SmplIcon(name: "IconPlus", size: 20)
+                                .foregroundStyle(Theme.ink)
+                        }
+                        .accessibilityLabel("Add to wishlist")
                     }
-                    .accessibilityLabel("Add to wishlist")
+                } else {
+                    SelectionToolbar(selection: $selection, visible: items.map(\.id))
                 }
             }
-            .navigationDestination(for: Int.self) { WishDetailView(itemID: $0) }
+            .navigationDestination(item: $opened) { WishDetailView(itemID: $0) }
             .sheet(isPresented: $showAdd) { WishFormView(item: nil) }
             .sheet(item: $router.sharedLink) { WishFormView(item: nil, link: $0) }
         }
-    }
-
-    private func totalTile(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased())
-                .font(Theme.sans(11, weight: .semibold))
-                .tracking(1.2)
-                .foregroundStyle(Theme.muted)
-            Text(value)
-                .font(Theme.display(32))
-                .foregroundStyle(Theme.ink)
+        .selectionBar($selection, visible: items.map(\.id)) {
+            SelectionButton(title: "Add to inventory", icon: "IconCheck", color: Theme.accent, background: Theme.accentSoft) {
+                confirmBuy = true
+            }
+            .buyDialog(chosen, isPresented: $confirmBuy, library: library)
+            SelectionButton(title: "Remove", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) {
+                confirmRemove = true
+            }
+            .removeDialog(chosen, isPresented: $confirmRemove, library: library)
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .smplCard()
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -176,7 +176,7 @@ struct WishDetailView: View {
     let itemID: Int
 
     @State private var editing = false
-    @State private var confirmSkip = false
+    @State private var confirmRemove = false
     @State private var confirmBuy = false
     @State private var showPhoto = false
 
@@ -189,7 +189,7 @@ struct WishDetailView: View {
                     .smplScreen()
             }
         }
-        // Skipped or bought: go back to the list.
+        // Removed or bought: go back to the list.
         .onChange(of: library.wish(itemID) == nil) { _, gone in
             if gone { dismiss() }
         }
@@ -234,10 +234,10 @@ struct WishDetailView: View {
                     }
                 }
                 HStack(spacing: 12) {
-                    button("Skip", icon: "IconUndo", color: Theme.clay, background: Theme.claySoft) { confirmSkip = true }
-                        .skipDialog(item, isPresented: $confirmSkip, library: library)
-                    button("Bought", icon: "IconCheck", color: Theme.accent, background: Theme.accentSoft) { confirmBuy = true }
-                        .buyDialog(item, isPresented: $confirmBuy, library: library)
+                    button("Add to inventory", icon: "IconCheck", color: Theme.accent, background: Theme.accentSoft) { confirmBuy = true }
+                        .buyDialog([item], isPresented: $confirmBuy, library: library)
+                    button("Remove", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) { confirmRemove = true }
+                        .removeDialog([item], isPresented: $confirmRemove, library: library)
                 }
             }
             .padding(16)
@@ -255,19 +255,7 @@ struct WishDetailView: View {
     }
 
     private func button(_ title: String, icon: String, color: Color, background: Color, perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            HStack(spacing: 8) {
-                SmplIcon(name: icon, size: 16)
-                Text(title)
-                    .font(Theme.sans(15, weight: .medium))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .foregroundStyle(color)
-            .background(background)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        }
-        .buttonStyle(.plain)
+        SelectionButton(title: title, icon: icon, color: color, background: background, action: perform)
     }
 }
 

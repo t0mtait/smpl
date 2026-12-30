@@ -9,8 +9,10 @@ struct InventoryView: View {
     @State private var qualityFilter: InventoryQualityFilter = .all
     @State private var sortKey: InventorySortKey = .acquired
     @State private var sortAscending = false
-    @State private var pendingPurgatory: InventoryItem?
-    @State private var pendingDelete: InventoryItem?
+    @State private var selection: Set<Int> = []
+    @State private var opened: Int?
+    @State private var confirmPurgatory = false
+    @State private var confirmDelete = false
     @State private var showAdd = false
     @State private var filtersExpanded = false
 
@@ -37,6 +39,8 @@ struct InventoryView: View {
     private var filtersActive: Bool {
         categoryFilter != "all" || usageFilter != .all || qualityFilter != .all
     }
+
+    private var chosen: [InventoryItem] { owned.filter { selection.contains($0.id) } }
 
     var body: some View {
         NavigationStack {
@@ -86,18 +90,10 @@ struct InventoryView: View {
                                 } else {
                                     VStack(spacing: 0) {
                                         ForEach(owned) { item in
-                                            NavigationLink(value: item.id) {
+                                            SelectableRow(id: item.id, selection: $selection) {
+                                                opened = item.id
+                                            } content: {
                                                 InventoryRow(item: item, currency: session.currency)
-                                            }
-                                            .buttonStyle(.plain)
-                                            .contextMenu {
-                                                Button("Move to Purgatory") { pendingPurgatory = item }
-                                                Button("Delete", role: .destructive) { pendingDelete = item }
-                                            }
-                                            .purgatoryDialog(item, isPresented: $pendingPurgatory.holds(item), library: library)
-                                            .background {
-                                                // A view of its own: two dialogs on one view get in each other's way.
-                                                Color.clear.deleteDialog(item, isPresented: $pendingDelete.holds(item), library: library)
                                             }
                                             if item.id != owned.last?.id {
                                                 Divider().overlay(Theme.lineSoft)
@@ -123,60 +119,73 @@ struct InventoryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Inventory")
+                    Text(selection.isEmpty ? "Inventory" : "\(selection.count) selected")
                         .font(Theme.display(20))
                         .foregroundStyle(Theme.ink)
                 }
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            filtersExpanded.toggle()
+                if selection.isEmpty {
+                    ProfileButton()
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                filtersExpanded.toggle()
+                            }
+                        } label: {
+                            SmplIcon(name: "IconFilter", size: 20)
+                                .foregroundStyle(filtersExpanded || filtersActive ? Theme.accent : Theme.ink)
                         }
-                    } label: {
-                        SmplIcon(name: "IconFilter", size: 20)
-                            .foregroundStyle(filtersExpanded || filtersActive ? Theme.accent : Theme.ink)
-                    }
-                    .accessibilityLabel(filtersExpanded ? "Hide filters" : "Show filters")
-                }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Menu {
-                        Section("Sort") {
-                            ForEach(InventorySortKey.allCases) { key in
-                                Button {
-                                    if sortKey == key {
-                                        sortAscending.toggle()
-                                    } else {
-                                        sortKey = key
-                                        sortAscending = key.defaultAscending
-                                    }
-                                } label: {
-                                    if sortKey == key {
-                                        Label(
-                                            "\(key.label) · \(key.directionLabel(ascending: sortAscending))",
-                                            systemImage: sortAscending ? "arrow.up" : "arrow.down"
-                                        )
-                                    } else {
-                                        Text(key.label)
+                        .accessibilityLabel(filtersExpanded ? "Hide filters" : "Show filters")
+                        Menu {
+                            Section("Sort") {
+                                ForEach(InventorySortKey.allCases) { key in
+                                    Button {
+                                        if sortKey == key {
+                                            sortAscending.toggle()
+                                        } else {
+                                            sortKey = key
+                                            sortAscending = key.defaultAscending
+                                        }
+                                    } label: {
+                                        if sortKey == key {
+                                            Label(
+                                                "\(key.label) · \(key.directionLabel(ascending: sortAscending))",
+                                                systemImage: sortAscending ? "arrow.up" : "arrow.down"
+                                            )
+                                        } else {
+                                            Text(key.label)
+                                        }
                                     }
                                 }
                             }
+                        } label: {
+                            SmplIcon(name: "IconSort", size: 20)
+                                .foregroundStyle(Theme.ink)
                         }
-                    } label: {
-                        SmplIcon(name: "IconSort", size: 20)
-                            .foregroundStyle(Theme.ink)
+                        .accessibilityLabel("Sort inventory")
+                        Button {
+                            showAdd = true
+                        } label: {
+                            SmplIcon(name: "IconPlus", size: 20)
+                                .foregroundStyle(Theme.ink)
+                        }
+                        .accessibilityLabel("Add an item")
                     }
-                    .accessibilityLabel("Sort inventory")
-                    Button {
-                        showAdd = true
-                    } label: {
-                        SmplIcon(name: "IconPlus", size: 20)
-                            .foregroundStyle(Theme.ink)
-                    }
-                    .accessibilityLabel("Add an item")
+                } else {
+                    SelectionToolbar(selection: $selection, visible: owned.map(\.id))
                 }
             }
-            .navigationDestination(for: Int.self) { ItemDetailView(itemID: $0) }
+            .navigationDestination(item: $opened) { ItemDetailView(itemID: $0) }
             .sheet(isPresented: $showAdd) { ItemFormView(item: nil) }
+        }
+        .selectionBar($selection, visible: owned.map(\.id)) {
+            SelectionButton(title: "Move to Purgatory", icon: "IconFlame", color: Theme.clay, background: Theme.claySoft) {
+                confirmPurgatory = true
+            }
+            .purgatoryDialog(chosen, isPresented: $confirmPurgatory, library: library)
+            SelectionButton(title: "Delete", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) {
+                confirmDelete = true
+            }
+            .deleteDialog(chosen, isPresented: $confirmDelete, library: library)
         }
     }
 

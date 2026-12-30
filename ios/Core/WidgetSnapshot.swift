@@ -11,17 +11,18 @@ struct WidgetSnapshot: Codable, Equatable {
 
     private static let key = "smpl.widget"
 
-    let currency: String
-    let avoidedTotal: Double
-    let avoidedCount: Int
     let waits: [Wait]
 
-    init(currency: String, avoided: AvoidedTotals, wishlist: [WishlistItem]) {
-        self.currency = currency
-        avoidedTotal = avoided.total
-        avoidedCount = avoided.count
+    init(wishlist: [WishlistItem]) {
         waits = wishlist.map { Wait(name: $0.name, createdAt: $0.createdAt, cooldownDays: $0.cooldownDays) }
     }
+
+    private init(waits: [Wait]) {
+        self.waits = waits
+    }
+
+    /// For the widget gallery.
+    static let sample = WidgetSnapshot(waits: [Wait(name: "Walking boots", createdAt: "2026-01-01 12:00:00", cooldownDays: 14)])
 
     /// The item whose wait ends first, and its days left (0 is ready now).
     func next(on date: Date, calendar: Calendar = Formatters.localCalendar) -> (name: String, days: Int)? {

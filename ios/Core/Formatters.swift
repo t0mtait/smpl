@@ -1,5 +1,10 @@
 import Foundation
 
+extension Array where Element == String {
+    /// The one name, or how many there are.
+    var summary: String { count == 1 ? self[0] : "\(count) items" }
+}
+
 enum Formatters {
     static func money(_ value: Double?, currency: String) -> String {
         guard let value, value.isFinite else { return "—" }

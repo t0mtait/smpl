@@ -184,6 +184,11 @@ final class SharingTests: XCTestCase {
         XCTAssertEqual(SharedLink(url: "https://a.example/", text: nil).title, "")
     }
 
+    func testASelectionIsNamedByItsOneItemOrItsCount() {
+        XCTAssertEqual(["Lamp"].summary, "Lamp")
+        XCTAssertEqual(["Lamp", "Sofa"].summary, "2 items")
+    }
+
     func testAKeptLinkIsTakenOnce() {
         let defaults = UserDefaults(suiteName: "smpl.tests.\(UUID().uuidString)")!
         let link = SharedLink(url: "https://a.example/", text: "Boots")
@@ -194,7 +199,6 @@ final class SharingTests: XCTestCase {
 
     func testTheWidgetShowsTheWaitThatEndsFirst() {
         let snapshot = WidgetSnapshot(
-            currency: "USD", avoided: AvoidedTotals(total: 40, count: 1),
             wishlist: [wish(["name": "Later", "cooldownDays": 30]), wish(["name": "Sooner", "cooldownDays": 5])]
         )
         let utc = calendar("UTC")
@@ -506,13 +510,12 @@ final class ModelDecodingTests: XCTestCase {
         let wishlistResp = try decoder.decode(WishlistResponse.self, from: Data(wishlistRespJSON.utf8))
         XCTAssertEqual(wishlistResp.items.count, 1)
 
-        let skipJSON = #"{"ok":true,"avoidedId":12,"deletedItem":\#(wishJSON),"avoided":{"total":75,"count":3}}"#
-        let skipResp = try decoder.decode(SkipWishlistResponse.self, from: Data(skipJSON.utf8))
-        XCTAssertEqual(skipResp.avoidedId, 12)
-        XCTAssertEqual(skipResp.deletedItem?.id, 9)
+        let removeJSON = #"{"ok":true,"avoidedId":null,"deletedItem":\#(wishJSON),"avoided":{"total":75,"count":3}}"#
+        let removeResp = try decoder.decode(RemoveWishlistResponse.self, from: Data(removeJSON.utf8))
+        XCTAssertEqual(removeResp.deletedItem?.id, 9)
 
         let restoreJSON = #"{"item":\#(wishJSON),"avoided":{"total":30,"count":2}}"#
-        let restoreResp = try decoder.decode(RestoreWishlistResponse.self, from: Data(restoreJSON.utf8))
+        let restoreResp = try decoder.decode(WishlistItemResponse.self, from: Data(restoreJSON.utf8))
         XCTAssertEqual(restoreResp.item.id, 9)
 
         let itemJSON = #"{"id":4,"name":"Lamp","brand":"Flos","category":"home","subcategory":"Lighting","quality":"high","description":"","location":"Desk","purchaseDate":"2025-01-01","purgatoryDate":null,"offloadedDate":"2026-12-01","disposalAmount":null,"purchasePrice":100,"currentValue":80,"status":"closed","lastUsedAt":null,"useFrequency":"daily","photoPath":null,"createdAt":"2025-01-01","updatedAt":"2026-12-01"}"#

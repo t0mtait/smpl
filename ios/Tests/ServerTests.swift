@@ -27,7 +27,7 @@ final class ServerTests: XCTestCase {
         api.clearCookies()
         let signedOut = try await api.sessionUser()
         XCTAssertNil(signedOut)
-        _ = try await api.register(email: "ios-\(UUID().uuidString.lowercased())@example.com", password: "password-123", name: "Tester")
+        _ = try await api.register(email: "ios-\(UUID().uuidString.lowercased())@example.com", password: "password-123")
     }
 
     func testAWrongPasswordIsExplained() async throws {
@@ -131,21 +131,15 @@ final class ServerTests: XCTestCase {
         let bought = try await api.convertWishlistItem(id: wish.id, purchasePrice: wish.price)
         XCTAssertNil(bought.purchasePrice)
 
-        // Delete without counting
-        let typo = try await api.addWishlistItem(["name": "Typo", "price": 50])
-        let delResp = try await api.removeWishlistItem(id: typo.id, avoided: false)
-        XCTAssertNil(delResp.avoidedId)
-        XCTAssertEqual(delResp.avoided, AvoidedTotals(total: 0, count: 0))
-
-        // Skip + undo via restore
-        let skipped = try await api.addWishlistItem(["name": "Hat", "price": 15])
-        let skipResp = try await api.removeWishlistItem(id: skipped.id, avoided: true)
-        XCTAssertEqual(skipResp.avoided, AvoidedTotals(total: 15, count: 1))
-        let deletedItem = try XCTUnwrap(skipResp.deletedItem)
-        let restored = try await api.restoreWishlistItem(deletedItem, avoidedId: skipResp.avoidedId)
-        XCTAssertEqual(restored.avoided, AvoidedTotals(total: 0, count: 0))
-        XCTAssertEqual(restored.item.name, "Hat")
-        XCTAssertEqual(restored.item.createdAt, deletedItem.createdAt)
+        // Remove, then undo
+        let hat = try await api.addWishlistItem(["name": "Hat", "price": 15])
+        let response = try await api.removeWishlistItem(id: hat.id)
+        let deletedItem = try XCTUnwrap(response.deletedItem)
+        let left = try await api.wishlist().items
+        XCTAssertFalse(left.contains { $0.id == hat.id })
+        let restored = try await api.restoreWishlistItem(deletedItem)
+        XCTAssertEqual(restored.name, "Hat")
+        XCTAssertEqual(restored.createdAt, deletedItem.createdAt)
     }
 
     func testEmailChangePasswordCheckTokenStoreAndAccountDeletion() async throws {
@@ -192,7 +186,7 @@ final class ServerTests: XCTestCase {
         XCTAssertNil(afterDelete)
 
         // Deleting an account with omitted password also succeeds.
-        _ = try await api.register(email: "ios-omit-\(UUID().uuidString.lowercased())@example.com", password: "password-123", name: "Omit")
+        _ = try await api.register(email: "ios-omit-\(UUID().uuidString.lowercased())@example.com", password: "password-123")
         try await api.deleteAccount(confirmation: "delete my account", password: nil)
         let afterOmitDelete = try await api.sessionUser()
         XCTAssertNil(afterOmitDelete)

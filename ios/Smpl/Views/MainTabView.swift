@@ -4,7 +4,6 @@ enum AppTab: Hashable {
     case wishlist
     case inventory
     case purgatory
-    case profile
 }
 
 struct MainTabView: View {
@@ -21,7 +20,6 @@ struct MainTabView: View {
             tabPage(.wishlist) { WishlistView() }
             tabPage(.inventory) { InventoryView() }
             tabPage(.purgatory) { PurgatoryView() }
-            tabPage(.profile) { ProfileView() }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
@@ -57,7 +55,6 @@ struct SmplTabBar: View {
             tab(.wishlist, title: "Wishlist", icon: "IconHeart")
             tab(.inventory, title: "Inventory", icon: "IconBox")
             tab(.purgatory, title: "Purgatory", icon: "IconFlame")
-            tab(.profile, title: "Profile", icon: "IconPerson")
         }
         .padding(.top, 10)
         .padding(.bottom, 8)

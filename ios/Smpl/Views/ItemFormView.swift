@@ -130,7 +130,7 @@ struct ItemFormView: View {
                 SmplField(title: "Value", text: $draft.value, keyboard: .decimalPad)
             }
             QuarterFields(title: "Acquired", value: $draft.acquired)
-            QuarterFields(title: saved?.isOffloaded == true ? "Offloaded" : "Planned replacement", value: $draft.replacement)
+            QuarterFields(title: saved?.isOffloaded == true ? "Offloaded" : "Planned EOL", value: $draft.replacement)
         }
         .smplCard()
     }

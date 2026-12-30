@@ -92,7 +92,7 @@ struct ItemDetailView: View {
             }
         }
         .sheet(isPresented: $editing) { ItemFormView(item: item) }
-        .sheet(isPresented: $lettingGo) { LetGoSheet(item: item) }
+        .sheet(isPresented: $lettingGo) { LetGoSheet(items: [item]) }
     }
 
     private func facts(_ item: InventoryItem) -> some View {
@@ -121,45 +121,36 @@ struct ItemDetailView: View {
 
     @ViewBuilder
     private func actions(_ item: InventoryItem) -> some View {
-        if item.isOwned {
-            action("Move to Purgatory", icon: "IconFlame", color: Theme.clay, background: Theme.claySoft) {
-                confirmPurgatory = true
-            }
-            .purgatoryDialog(item, isPresented: $confirmPurgatory, library: library)
-        } else if item.isPurgatory {
+        if item.isPurgatory {
             HStack(spacing: 12) {
                 action("Keep", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
-                    Task { await library.keep(item) }
+                    Task { await library.keep([item]) }
                 }
                 action("Let go", icon: "IconTrash", color: Theme.clay, background: Theme.claySoft) {
                     lettingGo = true
                 }
             }
-        } else if item.isOffloaded {
-            action("Restore to inventory", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
-                Task { await library.restore(item) }
+        }
+        HStack(spacing: 12) {
+            if item.isOwned {
+                action("Move to Purgatory", icon: "IconFlame", color: Theme.clay, background: Theme.claySoft) {
+                    confirmPurgatory = true
+                }
+                .purgatoryDialog([item], isPresented: $confirmPurgatory, library: library)
+            } else if item.isOffloaded {
+                action("Restore", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
+                    Task { await library.restore([item]) }
+                }
             }
+            action("Delete item", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) {
+                confirmDelete = true
+            }
+            .deleteDialog([item], isPresented: $confirmDelete, library: library)
         }
-        action("Delete item", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) {
-            confirmDelete = true
-        }
-        .deleteDialog(item, isPresented: $confirmDelete, library: library)
     }
 
     private func action(_ title: String, icon: String, color: Color, background: Color, perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            HStack(spacing: 8) {
-                SmplIcon(name: icon, size: 16)
-                Text(title)
-                    .font(Theme.sans(15, weight: .medium))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .foregroundStyle(color)
-            .background(background)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        }
-        .buttonStyle(.plain)
+        SelectionButton(title: title, icon: icon, color: color, background: background, action: perform)
     }
 
     private func labeled(_ title: String, _ value: String) -> some View {

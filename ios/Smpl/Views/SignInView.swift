@@ -8,7 +8,6 @@ struct SignInView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var confirmation = ""
-    @State private var name = ""
     @State private var creatingAccount = false
     @State private var busy = false
     @State private var appleNonce: String?
@@ -22,7 +21,7 @@ struct SignInView: View {
                         .font(Theme.display(32))
                         .foregroundStyle(Theme.ink)
                     Text(creatingAccount
-                         ? "Your wishlist, inventory, and Purgatory belong to you alone."
+                         ? "Your wishlist, inventory, and purgatory belong to you alone."
                          : "Sign in to pick up where you left off.")
                         .font(Theme.sans(14))
                         .foregroundStyle(Theme.muted)
@@ -33,10 +32,6 @@ struct SignInView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if let error = session.lastError {
                         ErrorBanner(message: error)
-                    }
-
-                    if creatingAccount {
-                        SmplField(title: "Name", text: $name)
                     }
 
                     SmplField(title: "Email", text: $email, keyboard: .emailAddress)
@@ -146,7 +141,7 @@ struct SignInView: View {
         busy = true
         Task {
             if creatingAccount {
-                _ = await session.register(email: email, password: password, name: name)
+                _ = await session.register(email: email, password: password)
             } else {
                 _ = await session.signIn(email: email, password: password)
             }

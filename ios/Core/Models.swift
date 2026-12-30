@@ -119,41 +119,16 @@ struct WishlistItem: Codable, Identifiable, Equatable {
     }
 }
 
-struct AvoidedTotals: Codable, Equatable {
-    let total: Double
-    let count: Int
-
-    init(total: Double, count: Int) {
-        self.total = total
-        self.count = count
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        total = try c.decodeIfPresent(Double.self, forKey: .total) ?? 0
-        count = try c.decodeIfPresent(Int.self, forKey: .count) ?? 0
-    }
-}
-
 struct WishlistResponse: Codable {
     let items: [WishlistItem]
-    let avoided: AvoidedTotals
 }
 
 struct WishlistItemResponse: Codable {
     let item: WishlistItem
 }
 
-struct SkipWishlistResponse: Codable {
-    let ok: Bool?
-    let avoidedId: Int?
+struct RemoveWishlistResponse: Codable {
     let deletedItem: WishlistItem?
-    let avoided: AvoidedTotals?
-}
-
-struct RestoreWishlistResponse: Codable {
-    let item: WishlistItem
-    let avoided: AvoidedTotals
 }
 
 struct InventoryItem: Codable, Identifiable, Equatable, Hashable {
@@ -167,7 +142,7 @@ struct InventoryItem: Codable, Identifiable, Equatable, Hashable {
     let location: String
     let purchaseDate: String?
     let purgatoryDate: String?
-    /// When it left. On an item still owned, the planned replacement date.
+    /// When it left. On an item still owned, the planned EOL date.
     let offloadedDate: String?
     /// What it sold for. `nil` was never recorded, `0` was free.
     let disposalAmount: Double?
