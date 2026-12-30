@@ -5,12 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PAGE_SIZE, Pagination } from "@/components/ui";
 import type { WishlistItem } from "@/lib/db";
 import { CATEGORIES, formatCategory, getCurrencySymbol } from "@/lib/format";
-import { useWrites } from "@/components/WritesProvider";
 import { useBulkSelection } from "@/components/table/useBulkSelection";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { IconHeart, IconPlus } from "@/components/icons";
-import WishlistAvoidedModal from "./WishlistAvoidedModal";
 import WishlistConvertModal from "./WishlistConvertModal";
 import WishlistMobileList from "./WishlistMobileList";
 import { useCellEditing } from "@/components/table/useCellEditing";
@@ -26,26 +24,21 @@ import { useWishlistConvert } from "./useWishlistConvert";
 import { ConvertedNotice } from "./WishlistNotices";
 
 const COMMON_CATEGORIES = CATEGORIES;
-const NONE_AVOIDED = { total: 0, count: 0 };
 
 export default function WishlistClient({
   currency,
-  initialAvoided = NONE_AVOIDED,
   initialItems,
   initialCategories,
 }: {
   currency?: string;
-  initialAvoided?: { total: number; count: number };
   initialItems: WishlistItem[];
   initialCategories: UserCategoryGroup[];
 }) {
   const tz = useTimezone();
   const currencySymbol = getCurrencySymbol(currency);
-  const writes = useWrites();
   const [error, setError] = useState<string | null>(null);
-  const actions = useWishlistActions(initialItems, initialAvoided, currency, setError);
-  const { items, avoided } = actions;
-  const [showAvoided, setShowAvoided] = useState(false);
+  const actions = useWishlistActions(initialItems, setError);
+  const { items } = actions;
 
   // Filters, search, sorting and paging
   const [query, setQuery] = useState("");
@@ -72,7 +65,7 @@ export default function WishlistClient({
   const { userCategories, subOptions } = useUserCategories(initialCategories);
 
   // Multi-select bulk actions
-  const [confirmBulkRemoval, setConfirmBulkRemoval] = useState<"skip" | "remove" | null>(null);
+  const [confirmBulkRemoval, setConfirmBulkRemoval] = useState(false);
   const [confirmBulkConvert, setConfirmBulkConvert] = useState(false);
   const [showBulkCategoryModal, setShowBulkCategoryModal] = useState(false);
 
@@ -130,7 +123,7 @@ export default function WishlistClient({
     const ids = [...selectedIds];
     if (ids.length === 0) return;
     clear();
-    setConfirmBulkRemoval(null);
+    setConfirmBulkRemoval(false);
     setConfirmBulkConvert(false);
     setShowBulkCategoryModal(false);
     // Select them again after a failure, so trying again is one tap.
@@ -142,8 +135,6 @@ export default function WishlistClient({
       <WishlistToolbar
         itemCount={items.length}
         totalCost={items.reduce((sum, i) => sum + (i.price ?? 0), 0)}
-        avoided={avoided}
-        onShowAvoided={() => setShowAvoided(true)}
         searchInputRef={searchInputRef}
         query={query}
         onQueryChange={setQuery}
@@ -188,8 +179,6 @@ export default function WishlistClient({
         />
       )}
 
-      <WishlistAvoidedModal open={showAvoided} onClose={() => setShowAvoided(false)} onTotals={(totals) => { actions.setAvoided(totals); writes.invalidate(); }} />
-
       {/* ---------------- Content / Items List ---------------- */}
       {error && (
         <div className="card border-danger-line bg-danger-soft p-4 text-sm text-danger flex items-center justify-between gap-3">
@@ -220,7 +209,7 @@ export default function WishlistClient({
             items={paginatedItems}
             selectedIds={selectedIds}
             onToggleOne={toggleOne}
-            onSkip={(item) => actions.skip(item)}
+            onRemove={actions.remove}
             onConvert={openConvert}
             onEdit={setEditingItem}
           />
@@ -237,7 +226,7 @@ export default function WishlistClient({
             categoryOptions={categoryOptions}
             subOptions={subOptions}
             onOpen={setEditingItem}
-            onSkip={(item) => actions.skip(item)}
+            onRemove={actions.remove}
             onConvert={openConvert}
           />
 

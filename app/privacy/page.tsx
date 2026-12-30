@@ -24,6 +24,7 @@ export default function PrivacyPage() {
           <li>A session cookie that keeps you signed in.</li>
           <li>A cookie used only during Google sign-in, which lasts 10 minutes.</li>
           <li>Your theme choice.</li>
+          <li>A note that you have just signed up, so the introduction shows once.</li>
           <li>The wishlist you try before signing up. It stays in your browser until you make an account.</li>
           <li>A note that the current visit has already been counted.</li>
         </ul>
@@ -31,7 +32,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Usage events">
         <p>
-          We count a few actions, such as visiting the landing page, signing up and skipping a wishlist item. The
+          We count a few actions, such as visiting the landing page, signing up and adding a wishlist item. The
           counts are first-party only and are tied to your account when you are signed in. If you delete your
           account, they are no longer linked to you. They are kept 180 days. There are no advertising trackers, and your data is never
           sold.

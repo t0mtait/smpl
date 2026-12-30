@@ -24,6 +24,8 @@ enum ThemeTokens {
     static let wash = ColorPair(light: (232, 228, 219), dark: (34, 33, 30))
     static let line = ColorPair(light: (206, 200, 189), dark: (51, 50, 45))
     static let lineSoft = ColorPair(light: (222, 217, 207), dark: (36, 35, 32))
+    /// The edge of a field or button: 3:1 on card and paper.
+    static let lineStrong = ColorPair(light: (138, 132, 119), dark: (112, 109, 100))
     static let ink = ColorPair(light: (22, 21, 18), dark: (236, 234, 227))
     static let inkSoft = ColorPair(light: (52, 51, 45), dark: (201, 198, 188))
     static let muted = ColorPair(light: (82, 79, 71), dark: (156, 153, 142))

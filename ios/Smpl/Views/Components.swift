@@ -15,6 +15,7 @@ struct SmplIcon: View {
 }
 
 struct BrandMark: View {
+    @Environment(\.colorScheme) private var colorScheme
     var size: CGFloat = 48
 
     var body: some View {
@@ -23,6 +24,13 @@ struct BrandMark: View {
             .scaledToFit()
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
+            .overlay {
+                // The mark is nearly black, so on dark paper it needs an edge.
+                if colorScheme == .dark {
+                    RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
+                        .strokeBorder(Theme.lineStrong, lineWidth: 1)
+                }
+            }
             .accessibilityLabel("smpl.")
     }
 }
@@ -40,7 +48,7 @@ struct ProgressRing: View {
                 .stroke(Theme.line, lineWidth: 3)
             Circle()
                 .trim(from: 0, to: max(0.001, min(progress, 1)))
-                .stroke(complete ? completeColor : Theme.accent.opacity(0.75), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .stroke(complete ? completeColor : Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             Text(label)
                 .font(Theme.sans(11, weight: .semibold))
@@ -81,6 +89,7 @@ struct CategoryTag: View {
             }
         }
         .clipShape(TagShape())
+        .overlay(TagShape().stroke(pair.fg.opacity(0.45), lineWidth: 1))
         .accessibilityLabel(sub.isEmpty ? Formatters.category(category) : "\(Formatters.category(category)), \(sub)")
     }
 

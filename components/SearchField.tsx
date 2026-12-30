@@ -30,7 +30,7 @@ export function SearchField({
         Search
       </label>
       <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
           <IconSearch width={15} height={15} />
         </span>
         <input

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createWishlistItem, getAvoidedTotals, listWishlist, parseWishlistPriority, recordAvoidedWishlistItem, trackEvent } from "@/lib/db";
+import { createWishlistItem, getAvoidedTotals, listWishlist, parseWishlistPriority, trackEvent } from "@/lib/db";
 import type { WishlistInput } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { sanitizeExternalUrl } from "@/lib/domain";
@@ -21,11 +21,6 @@ export async function POST(req: Request) {
   const name = cleanText(body.name, "", 200);
   if (!name) {
     return NextResponse.json({ error: "Item name is required" }, { status: 400 });
-  }
-
-  if (body.avoided === true) {
-    recordAvoidedWishlistItem(user.id, name, parseMoneyInput(body.price));
-    return NextResponse.json({ ok: true, avoided: getAvoidedTotals(user.id) }, { status: 201 });
   }
 
   const priority = body.priority !== undefined ? parseWishlistPriority(body.priority) : 50;

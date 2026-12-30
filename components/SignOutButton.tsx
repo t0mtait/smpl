@@ -25,7 +25,7 @@ export function SignOutButton({ className }: { className?: string } = {}) {
       disabled={busy}
       className={
         className ??
-        "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink disabled:opacity-50"
+        "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-paper hover:text-ink"
       }
     >
       <span className={className ? undefined : "text-muted"}>

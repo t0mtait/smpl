@@ -7,6 +7,7 @@ enum Theme {
     static let wash = adaptive(ThemeTokens.wash)
     static let line = adaptive(ThemeTokens.line)
     static let lineSoft = adaptive(ThemeTokens.lineSoft)
+    static let lineStrong = adaptive(ThemeTokens.lineStrong)
     static let ink = adaptive(ThemeTokens.ink)
     static let inkSoft = adaptive(ThemeTokens.inkSoft)
     static let muted = adaptive(ThemeTokens.muted)

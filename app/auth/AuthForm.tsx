@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Suspense } from "react";
+import { markNewAccount } from "@/components/WelcomeModal";
 import { LegalLinks } from "@/components/LegalPage";
 
 interface Props {
@@ -52,6 +53,7 @@ function AuthFormInner({ mode, googleEnabled = false }: Props) {
         setBusy(false);
         return;
       }
+      if (isRegister) markNewAccount();
       router.replace(next);
       router.refresh();
     } catch {
@@ -159,7 +161,7 @@ function AuthFormInner({ mode, googleEnabled = false }: Props) {
             <div>
               <a
                 href={`/api/auth/oauth/google?returnTo=${encodeURIComponent(next)}`}
-                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-line bg-paper px-4 py-2.5 text-xs font-medium text-ink transition hover:border-ink/30 hover:bg-wash"
+                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-line-strong bg-paper px-4 py-2.5 text-xs font-medium text-ink transition hover:border-ink/30 hover:bg-wash"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24">
                   <path

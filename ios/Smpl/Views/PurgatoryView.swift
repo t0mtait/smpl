@@ -54,27 +54,11 @@ struct PurgatoryView: View {
                                         }
                                         if selection.isEmpty {
                                             HStack(spacing: 8) {
-                                                Button {
-                                                    pendingKeep = item
-                                                } label: {
-                                                    HStack(spacing: 4) {
-                                                        SmplIcon(name: "IconUndo", size: 14)
-                                                        Text("Keep")
-                                                    }
-                                                }
-                                                .font(Theme.sans(12, weight: .medium))
-                                                .foregroundStyle(Theme.accent)
-                                                .keepDialog([item], isPresented: $pendingKeep.holds(item), library: library)
-                                                Button {
+                                                RowButton(title: "Keep", color: Theme.accent) { pendingKeep = item }
+                                                    .keepDialog([item], isPresented: $pendingKeep.holds(item), library: library)
+                                                RowButton(title: "Let go", color: Theme.clay) {
                                                     lettingGo = LettingGo(items: [item])
-                                                } label: {
-                                                    HStack(spacing: 4) {
-                                                        SmplIcon(name: "IconTrash", size: 14)
-                                                        Text("Let go")
-                                                    }
                                                 }
-                                                .font(Theme.sans(12, weight: .medium))
-                                                .foregroundStyle(Theme.clay)
                                                 Spacer()
                                             }
                                             .padding(.horizontal, 12)
@@ -118,11 +102,11 @@ struct PurgatoryView: View {
             .sheet(item: $lettingGo) { LetGoSheet(items: $0.items) }
         }
         .selectionBar($selection, visible: parked.map(\.id)) {
-            SelectionButton(title: "Keep", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
+            SolidButton(title: "Keep", icon: "IconUndo", color: Theme.accent) {
                 confirmKeep = true
             }
             .keepDialog(chosen, isPresented: $confirmKeep, library: library)
-            SelectionButton(title: "Let go", icon: "IconTrash", color: Theme.clay, background: Theme.claySoft) {
+            SolidButton(title: "Let go", icon: "IconTrash", color: Theme.clay) {
                 lettingGo = LettingGo(items: chosen)
             }
         }
@@ -198,12 +182,10 @@ struct LetGoSheet: View {
                             } label: {
                                 Text(value.label)
                                     .font(Theme.sans(13, weight: .medium))
-                                    .foregroundStyle(disposition == value ? Theme.brandFg : Theme.inkSoft)
                                     .frame(maxWidth: .infinity)
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 8)
-                                    .background(disposition == value ? Theme.brand : Theme.wash)
-                                    .clipShape(Capsule())
+                                    .choice(selected: disposition == value, in: Capsule())
                             }
                             .buttonStyle(.plain)
                         }

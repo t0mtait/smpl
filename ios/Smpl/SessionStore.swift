@@ -15,6 +15,8 @@ final class SessionStore: ObservableObject {
     @Published private(set) var user: User?
     @Published private(set) var providers = AuthProvidersResponse(google: false, apple: false)
     @Published var lastError: String?
+    /// The three pages a new account sees.
+    @Published var showIntroduction = false
 
     let api: APIClient
 
@@ -56,7 +58,7 @@ final class SessionStore: ObservableObject {
     func register(email: String, password: String) async -> Bool {
         lastError = nil
         do {
-            signedIn(try await api.register(email: email, password: password))
+            signedIn(try await api.register(email: email, password: password), isNew: true)
             return true
         } catch {
             lastError = error.localizedDescription
@@ -91,7 +93,7 @@ final class SessionStore: ObservableObject {
             return false
         }
         do {
-            signedIn(try await api.exchangeOAuthCode(code))
+            signedIn(try await api.exchangeOAuthCode(code), isNew: items.contains { $0.name == "new" })
             return true
         } catch {
             lastError = error.localizedDescription
@@ -102,7 +104,8 @@ final class SessionStore: ObservableObject {
     func signInWithApple(identityToken: String, nonce: String, name: String?) async -> Bool {
         lastError = nil
         do {
-            signedIn(try await api.signInWithApple(identityToken: identityToken, nonce: nonce, name: name))
+            let response = try await api.signInWithApple(identityToken: identityToken, nonce: nonce, name: name)
+            signedIn(response.user, isNew: response.created == true)
             return true
         } catch {
             lastError = error.localizedDescription
@@ -128,8 +131,9 @@ final class SessionStore: ObservableObject {
         user = next
     }
 
-    private func signedIn(_ next: User) {
+    private func signedIn(_ next: User, isNew: Bool = false) {
         user = next
+        showIntroduction = isNew
         phase = .signedIn
     }
 
@@ -138,6 +142,7 @@ final class SessionStore: ObservableObject {
         api.clearCookies()
         PhotoCache.clear()
         user = nil
+        showIntroduction = false
         phase = .signedOut
         Notifications.removeAll()
         WidgetBridge.clear()

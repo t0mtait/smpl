@@ -57,6 +57,8 @@ struct SessionResponse: Codable {
 
 struct AuthResponse: Codable {
     let user: User
+    /// True when signing in with Apple made the account.
+    let created: Bool?
 }
 
 struct AuthProvidersResponse: Codable, Equatable {

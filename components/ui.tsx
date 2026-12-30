@@ -200,7 +200,7 @@ export function CategoryTag({
   const subText = hasSub ? subcategory!.trim() : "+ sub";
   const subStyle = hasSub
     ? getSubcategoryStyle(subcategory, category)
-    : "bg-wash text-muted/80";
+    : "bg-wash text-muted";
 
   return (
     <span

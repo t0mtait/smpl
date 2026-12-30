@@ -10,6 +10,7 @@ To build, test or preview it, read [DEVELOPMENT.md](DEVELOPMENT.md). No Mac is n
 - **Inventory:** search and sort; filter by category, usage and quality; add, edit and delete items with photos
 - **Purgatory:** the 30-day countdown, keep, and let go
 - **Bulk actions:** hold a row in any list to select it, then act on everything selected
+- **Introduction:** three pages after signing up, and later from Profile
 - **Profile:** stats, offloaded items, settings, notifications and appearance
 - **Share sheet:** put a product link from another app on the wishlist
 - **Widget:** what to decide next

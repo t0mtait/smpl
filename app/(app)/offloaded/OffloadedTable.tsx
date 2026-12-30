@@ -104,7 +104,7 @@ export function OffloadedTable({
                   <button type="button" onClick={() => onOpen(item)} className="font-medium text-ink hover:text-accent transition-colors text-left block max-w-full cursor-pointer" title="Click to edit item"><ItemNameContent item={item} /></button>
                 </th>
                 <td className={`${CELL} ${COL.brand} text-[13px] text-ink-soft`}>
-                  <InlineCell editing={isEditing(item.id, "brand")} onStartEdit={() => startEdit(item.id, "brand")} type="text" value={item.brand || ""} onSave={(v) => saveInline(item.id, { brand: v.trim() })} onCancel={cancelEdit} title="Click to edit brand" className="max-w-full">{item.brand ? <span className="truncate">{item.brand}</span> : <span className="text-muted/60">—</span>}</InlineCell>
+                  <InlineCell editing={isEditing(item.id, "brand")} onStartEdit={() => startEdit(item.id, "brand")} type="text" value={item.brand || ""} onSave={(v) => saveInline(item.id, { brand: v.trim() })} onCancel={cancelEdit} title="Click to edit brand" className="max-w-full">{item.brand ? <span className="truncate">{item.brand}</span> : <span className="text-muted">—</span>}</InlineCell>
                 </td>
                 <td className={`${CELL} ${COL.category} whitespace-nowrap`}>
                   {isEditing(item.id, "category") ? (
@@ -120,10 +120,10 @@ export function OffloadedTable({
                 </td>
                 <td className={`${CELL_R} ${COL.return} truncate tabular text-[13px] font-medium text-ink`}>{item.status === "sold" ? formatMoney(saleAmounts[item.id] ?? null) : "—"}</td>
                 <td className={`${CELL_R} tabular text-[13px]`}>
-                  <InlineCell editing={isEditing(item.id, "acquired")} onStartEdit={() => startEdit(item.id, "acquired")} type="text" value={item.purchaseDate || ""} placeholder="YYYY-MM-DD or Q1 2024" editorClassName="tabular text-right !px-1" onSave={(v) => saveInline(item.id, { purchaseDate: v.trim() || null })} onCancel={cancelEdit} title="Click to edit acquired date">{item.purchaseDate ? <span className={`${QUARTER_CHIP} ${getYearStyle(item.purchaseDate)}`}>{formatQuarter(item.purchaseDate)}</span> : <span className="text-muted/60">—</span>}</InlineCell>
+                  <InlineCell editing={isEditing(item.id, "acquired")} onStartEdit={() => startEdit(item.id, "acquired")} type="text" value={item.purchaseDate || ""} placeholder="YYYY-MM-DD or Q1 2024" editorClassName="tabular text-right !px-1" onSave={(v) => saveInline(item.id, { purchaseDate: v.trim() || null })} onCancel={cancelEdit} title="Click to edit acquired date">{item.purchaseDate ? <span className={`${QUARTER_CHIP} ${getYearStyle(item.purchaseDate)}`}>{formatQuarter(item.purchaseDate)}</span> : <span className="text-muted">—</span>}</InlineCell>
                 </td>
                 <td className={`${CELL_R} tabular text-[13px]`}>
-                  <InlineCell editing={isEditing(item.id, "offloaded")} onStartEdit={() => startEdit(item.id, "offloaded")} type="text" value={item.offloadedDate || ""} placeholder="YYYY-MM-DD or Q1 2024" editorClassName="tabular text-right !px-1" onSave={(v) => saveInline(item.id, { offloadedDate: v.trim() || null })} onCancel={cancelEdit} title="Click to edit offloaded date">{item.offloadedDate ? <span className={`${QUARTER_CHIP} ${getYearStyle(item.offloadedDate)}`}>{formatQuarter(item.offloadedDate)}</span> : <span className="text-muted/60">—</span>}</InlineCell>
+                  <InlineCell editing={isEditing(item.id, "offloaded")} onStartEdit={() => startEdit(item.id, "offloaded")} type="text" value={item.offloadedDate || ""} placeholder="YYYY-MM-DD or Q1 2024" editorClassName="tabular text-right !px-1" onSave={(v) => saveInline(item.id, { offloadedDate: v.trim() || null })} onCancel={cancelEdit} title="Click to edit offloaded date">{item.offloadedDate ? <span className={`${QUARTER_CHIP} ${getYearStyle(item.offloadedDate)}`}>{formatQuarter(item.offloadedDate)}</span> : <span className="text-muted">—</span>}</InlineCell>
                 </td>
                 <td className={`${CELL_R} ${COL.actions}`}>
                   <div className="inline-flex items-center justify-end gap-1">

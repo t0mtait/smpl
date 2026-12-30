@@ -42,6 +42,9 @@ struct SmplField: View {
     var secure: Bool = false
     var multiline: Bool = false
 
+    /// The system's placeholder grey is too faint on a card.
+    private var placeholder: Text { Text(title).foregroundStyle(Theme.muted) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title.uppercased())
@@ -50,20 +53,21 @@ struct SmplField: View {
                 .foregroundStyle(Theme.muted)
             Group {
                 if secure {
-                    SecureField(title, text: $text)
+                    SecureField(title, text: $text, prompt: placeholder)
                 } else {
-                    TextField(title, text: $text, axis: multiline ? .vertical : .horizontal)
+                    TextField(title, text: $text, prompt: placeholder, axis: multiline ? .vertical : .horizontal)
                         .lineLimit(multiline ? 2...6 : 1...1)
                         .keyboardType(keyboard)
                 }
             }
             .font(Theme.sans(15))
+            .foregroundStyle(Theme.ink)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(Theme.card)
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(Theme.line, lineWidth: 1)
+                    .stroke(Theme.lineStrong, lineWidth: 1)
             )
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
@@ -98,10 +102,50 @@ struct SmplPrimaryButton: View {
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(disabled && !busy ? Theme.line : Color.clear, lineWidth: 1)
+                    .stroke(disabled && !busy ? Theme.lineStrong : Color.clear, lineWidth: 1)
             )
         }
         .disabled(disabled || busy)
+        .buttonStyle(SmplButtonStyle())
+    }
+}
+
+/// One of a row of choices. The ones not chosen keep an edge, so they read as buttons.
+struct ChoiceBackground<S: InsettableShape>: ViewModifier {
+    let selected: Bool
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(selected ? Theme.brandFg : Theme.ink)
+            .background(selected ? Theme.brand : Theme.card, in: shape)
+            .overlay(shape.strokeBorder(selected ? Theme.brand : Theme.lineStrong, lineWidth: 1))
+            .contentShape(shape)
+    }
+}
+
+extension View {
+    func choice<S: InsettableShape>(selected: Bool, in shape: S) -> some View {
+        modifier(ChoiceBackground(selected: selected, shape: shape))
+    }
+}
+
+/// A small button in a list row.
+struct RowButton: View {
+    let title: String
+    let color: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Theme.sans(12, weight: .semibold))
+                .foregroundStyle(color)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .overlay(Capsule().strokeBorder(color, lineWidth: 1))
+                .contentShape(Capsule())
+        }
         .buttonStyle(SmplButtonStyle())
     }
 }
@@ -142,7 +186,7 @@ struct SmplPicker<Value: Hashable>: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(Theme.line, lineWidth: 1)
+                        .stroke(Theme.lineStrong, lineWidth: 1)
                 )
             }
             .accessibilityLabel(title)

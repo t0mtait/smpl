@@ -135,7 +135,7 @@ export function ItemsTable({
                     editing={isEditing(item.id, "brand")} onStartEdit={() => startEdit(item.id, "brand")}
                     onSave={(v) => saveInline(item.id, { brand: v.trim() })} onCancel={cancelEdit}
                     type="text" value={item.brand || ""} title="Click to edit brand" className="max-w-full">
-                    {item.brand ? <span className="truncate">{item.brand}</span> : <span className="text-muted/60">—</span>}
+                    {item.brand ? <span className="truncate">{item.brand}</span> : <span className="text-muted">—</span>}
                   </InlineCell>
                 </td>
 

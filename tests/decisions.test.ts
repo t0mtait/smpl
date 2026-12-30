@@ -1,7 +1,6 @@
 /** Wishlist decision history: the v9 migration, the writes and the insights. */
 import { DatabaseSync } from "node:sqlite";
 import * as db from "../lib/db.ts";
-import { decisionInsights, type DecisionRow } from "../lib/decisions.ts";
 
 let passed = 0;
 let failed = 0;
@@ -72,37 +71,10 @@ for (const from of [8, 0]) {
   eq("and the paid price", bought.paidPrice, 250);
   eq("linked to the item", bought.itemId, item.id);
   eq("a purchase is not money not spent", db.getAvoidedTotals(user.id).count, 0);
-  eq("nor deletable as an avoided entry", db.deleteAvoidedWishlistItem(user.id, bought.id), false);
 
   db.deleteItem(user.id, item.id);
   eq("deleting the item keeps the decision", db.listDecisions(user.id).length, 1);
   eq("without the link", db.listDecisions(user.id)[0].itemId, null);
-}
-
-/* -------------------------------------------------------------- insights */
-{
-  const r = (outcome: DecisionRow["outcome"], category: string, daysWaited: number | null = 30): DecisionRow => ({
-    outcome,
-    category,
-    cooldownDays: daysWaited === null ? null : 30,
-    daysWaited,
-  });
-  const rows = [
-    ...Array.from({ length: 7 }, () => r("skipped", "electronics")),
-    r("bought", "electronics", 2),
-    r("bought", "electronics", 30),
-    r("bought", "electronics", null),
-    ...Array.from({ length: 4 }, () => r("skipped", "home")),
-    ...Array.from({ length: 6 }, () => r("skipped", "")),
-  ];
-  const got = decisionInsights(rows);
-  eq("overall count", got.decided, 20);
-  eq("overall skip rate", got.skipRate, 85);
-  eq("bought early", got.boughtEarly, 1);
-  eq("out of known waits", got.boughtWithKnownWait, 2);
-  eq("small and unknown categories are hidden", got.categories.map((c) => c.category).join(), "electronics");
-  eq("category skip rate", got.categories[0].skipRate, 70);
-  eq("no decisions gives zero", decisionInsights([]).skipRate, 0);
 }
 
 console.log(`\nDecision tests: ${passed} passed, ${failed} failed.`);

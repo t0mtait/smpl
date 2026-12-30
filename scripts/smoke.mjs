@@ -338,28 +338,25 @@ try {
   await step("a wishlist row opens the edit sheet", async () => {
     await row(WISH).click({ position: { x: 200, y: 8 } });
     const sheet = page.getByRole("dialog");
-    await sheet.getByRole("button", { name: /Skip/ }).waitFor();
-    await sheet.getByRole("button", { name: /Remove without counting/ }).waitFor();
-    await sheet.getByRole("button", { name: /Bought/ }).waitFor();
+    await sheet.getByRole("button", { name: "Remove from wishlist" }).waitFor();
+    await sheet.getByRole("button", { name: "Add to inventory" }).waitFor();
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
   });
 
-  await step("skip it: money-not-spent goes up", async () => {
-    await row(WISH).getByRole("button", { name: "Skip", exact: true }).click();
-    await page.getByRole("button", { name: /\$300 kept by skipping 1 purchase/ }).waitFor();
+  await step("remove it from the wishlist", async () => {
+    await row(WISH).getByRole("button", { name: "Remove", exact: true }).click();
     await row(WISH).waitFor({ state: "detached" });
   });
 
-  await step("undo: money-not-spent goes back down", async () => {
+  await step("undo brings the wish back", async () => {
     await savedBy("POST", /\/api\/wishlist\/restore$/, () =>
       page.getByRole("button", { name: "Undo", exact: true }).click()
     );
     await row(WISH).waitFor();
-    await page.getByRole("button", { name: /kept by skipping/ }).waitFor({ state: "detached" });
     await page.reload();
     await row(WISH).waitFor();
-    assert((await page.getByRole("button", { name: /kept by skipping/ }).count()) === 0, "skipped total came back");
+    assert(!/skip|not spent/i.test(await page.locator("main").innerText()), "the wishlist still mentions skipping");
   });
 
   await step("Account shows the plan card with no “Coming soon”", async () => {
@@ -577,16 +574,14 @@ try {
     await row("Imported kettle").waitFor();
   });
 
-  await step("a failed skip puts the wish and the total back", async () => {
+  await step("a failed removal puts the wish back", async () => {
     await page.goto(`${base}/wishlist`);
     const release = await holdSaves("DELETE", /\/api\/wishlist\/\d+$/);
-    await row(WISH).getByRole("button", { name: "Skip", exact: true }).click();
+    await row(WISH).getByRole("button", { name: "Remove", exact: true }).click();
     await row(WISH).waitFor({ state: "detached" });
-    await page.getByRole("button", { name: /\$300 kept by skipping 1 purchase/ }).waitFor();
     await release("fail");
     await row(WISH).waitFor();
     await failure.waitFor();
-    await page.getByRole("button", { name: /kept by skipping/ }).waitFor({ state: "detached" });
   });
 
   await step("a slow page shows its skeleton, and a recent page opens without waiting", async () => {
@@ -2587,15 +2582,15 @@ try {
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
 
-    await row(name).getByRole("button", { name: "Skip", exact: true }).click();
-    await until(async () => (await get(thumbUrl(photoPath))).status() === 404, "the skipped wish's photo is still served");
+    await row(name).getByRole("button", { name: "Remove", exact: true }).click();
+    await until(async () => (await get(thumbUrl(photoPath))).status() === 404, "the removed wish's photo is still served");
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await isShown();
     await until(async () => (await saved()) === photoPath, "the undone wish lost its photo");
     await isSmall(thumbUrl(photoPath));
 
-    await row(name).getByRole("button", { name: "Mark as bought" }).click();
-    await page.getByRole("button", { name: "Confirm purchase" }).click();
+    await row(name).getByRole("button", { name: "Add to inventory" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Add to inventory" }).click();
     await row(name).waitFor({ state: "detached" });
     const bought = async () => (await listed("/api/items")).find((item) => item.name === name);
     await until(async () => Boolean(await bought()), "the bought wish is not an item");
@@ -2949,7 +2944,7 @@ try {
     }
   });
 
-  await step("bulk skip and remove keep wish photos for Undo", async () => {
+  await step("a bulk removal keeps wish photos for Undo", async () => {
     const names = ["Bulk wish one", "Bulk wish two"];
     const paths = [];
     for (const name of names) {
@@ -2957,8 +2952,7 @@ try {
       paths.push((await uploadWish(item.id, { photo: picture, thumb: small })).photoPath);
     }
     for (const [title, confirm] of [
-      ["Skip selected items: counts as money not spent", "Skip selected"],
-      ["Remove selected items without counting them", "Remove selected"],
+      ["Remove selected items from the wishlist", "Remove selected"],
     ]) {
       await searchFor(page, "/wishlist", "Bulk wish");
       for (const name of names) await page.getByLabel(`Select ${name}`).locator("visible=true").check();
@@ -3241,6 +3235,28 @@ try {
     });
     assert(!canvasCheck, canvasCheck);
     await page.setViewportSize(DESKTOP);
+  });
+
+  await step("a new account sees the introduction once", async () => {
+    const fresh = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const fp = await fresh.newPage();
+      await fp.goto(`${base}/auth/register`);
+      await fp.fill("#email", "introduction@example.com");
+      await fp.fill("#password", PASSWORD);
+      await fp.getByRole("button", { name: "Create account", exact: true }).click();
+      const intro = fp.getByRole("dialog");
+      for (const [title, next] of [["Inventory", "Next"], ["Purgatory", "Next"], ["Wishlist", "Get started"]]) {
+        await intro.getByRole("heading", { name: title, exact: true }).waitFor();
+        await intro.getByRole("button", { name: next, exact: true }).click();
+      }
+      await intro.waitFor({ state: "detached" });
+      await fp.reload();
+      await fp.waitForLoadState("networkidle");
+      assert((await intro.count()) === 0, "the introduction came back");
+    } finally {
+      await fresh.close();
+    }
   });
 
   await step("public and account pages contain no open-source or self-host copy", async () => {

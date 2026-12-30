@@ -79,8 +79,8 @@ const FEATURES = [
   },
   {
     icon: <IconCash width={20} height={20} />,
-    title: "Money not spent",
-    body: "Every time you skip something you were tempted by, its price is added to a running total of what stayed in your pocket.",
+    title: "Know what you paid",
+    body: "Keep what each thing cost next to what it is worth now. A price you never recorded stays blank instead of counting as zero.",
   },
   {
     icon: <IconRecycle width={20} height={20} />,
@@ -92,7 +92,7 @@ const FEATURES = [
 const STEPS = [
   { n: "1", title: "Add what you want", body: "See something you're tempted by? Add it with its price instead of checking out." },
   { n: "2", title: "Let it cool down", body: "A timer runs for 30 days, or whatever you set. Most cravings fade before it ends." },
-  { n: "3", title: "Buy it or skip it", body: "Still want it? Buy it on purpose. Not anymore? Skip it and watch your money-not-spent total grow." },
+  { n: "3", title: "Buy it or let it go", body: "Still want it? Buy it on purpose and add it to your inventory. Not anymore? Remove it from the list." },
 ];
 
 function Check({ children }: { children: React.ReactNode }) {
@@ -309,12 +309,6 @@ export default async function WelcomePage() {
                     <td className="bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">30-day Purgatory removes emotional friction before deciding</td>
                     <td className="break-words px-2.5 py-3.5 sm:px-4 text-muted">Passive row edits with zero momentum</td>
                     <td className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 text-muted">No decluttering or decision pipeline</td>
-                  </tr>
-                  <tr>
-                    <td className="break-words px-2.5 py-3.5 sm:px-4 font-semibold text-ink">Money Not Spent</td>
-                    <td className="bg-accent-soft/30 break-words px-2.5 py-3.5 sm:px-4 font-medium text-accent">Running total of purchases you skipped, with the price of each</td>
-                    <td className="break-words px-2.5 py-3.5 sm:px-4 text-muted">Manual formulas you have to remember to update</td>
-                    <td className="hidden sm:table-cell break-words px-2.5 py-3.5 sm:px-4 text-muted">No running totals or progress</td>
                   </tr>
                   <tr>
                     <td className="break-words px-2.5 py-3.5 sm:px-4 font-semibold text-ink">Data Ownership</td>

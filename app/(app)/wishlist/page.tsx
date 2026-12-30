@@ -1,6 +1,6 @@
 import { requireUser } from "@/lib/auth";
 import { listUserCategories } from "@/lib/db";
-import { getCachedAvoided, getCachedWishlist } from "@/lib/queries";
+import { getCachedWishlist } from "@/lib/queries";
 import WishlistClient from "./WishlistClient";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,6 @@ export default async function WishlistPage() {
   return (
     <WishlistClient
       currency={user.currency || "USD"}
-      initialAvoided={getCachedAvoided(user.id)}
       initialItems={wishlistItems}
       initialCategories={listUserCategories(user.id)}
     />

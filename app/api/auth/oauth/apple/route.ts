@@ -73,6 +73,7 @@ export async function POST(req: Request) {
 
   const existingLink = findOAuthAccount("apple", info.providerId);
   let userId: number;
+  let created = false;
   if (existingLink) {
     userId = existingLink.userId;
   } else {
@@ -89,6 +90,7 @@ export async function POST(req: Request) {
       const displayName = providedName || info.email.split("@")[0];
       const newUser = createUser(info.email, displayName, "");
       userId = newUser.id;
+      created = true;
       if (countUsers() === 1) {
         claimBootstrapData(userId);
       }
@@ -107,5 +109,5 @@ export async function POST(req: Request) {
     token,
     sessionCookieOptions(expiresAt, await isSecureRequest())
   );
-  return NextResponse.json({ user });
+  return NextResponse.json({ user, created });
 }

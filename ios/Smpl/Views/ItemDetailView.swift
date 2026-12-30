@@ -124,34 +124,34 @@ struct ItemDetailView: View {
     private func actions(_ item: InventoryItem) -> some View {
         if item.isPurgatory {
             HStack(spacing: 12) {
-                action("Keep", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
+                action("Keep", icon: "IconUndo", color: Theme.accent) {
                     Task { await library.keep([item]) }
                 }
-                action("Let go", icon: "IconTrash", color: Theme.clay, background: Theme.claySoft) {
+                action("Let go", icon: "IconTrash", color: Theme.clay) {
                     lettingGo = true
                 }
             }
         }
         HStack(spacing: 12) {
             if item.isOwned {
-                action("Move to Purgatory", icon: "IconFlame", color: Theme.clay, background: Theme.claySoft) {
+                action("Move to Purgatory", icon: "IconFlame", color: Theme.clay) {
                     confirmPurgatory = true
                 }
                 .purgatoryDialog([item], isPresented: $confirmPurgatory, library: library)
             } else if item.isOffloaded {
-                action("Restore", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
+                action("Restore", icon: "IconUndo", color: Theme.accent) {
                     Task { await library.restore([item]) }
                 }
             }
-            action("Delete item", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) {
+            action("Delete item", icon: "IconTrash", color: Theme.danger) {
                 confirmDelete = true
             }
             .deleteDialog([item], isPresented: $confirmDelete, library: library)
         }
     }
 
-    private func action(_ title: String, icon: String, color: Color, background: Color, perform: @escaping () -> Void) -> some View {
-        SelectionButton(title: title, icon: icon, color: color, background: background, action: perform)
+    private func action(_ title: String, icon: String, color: Color, perform: @escaping () -> Void) -> some View {
+        SolidButton(title: title, icon: icon, color: color, action: perform)
     }
 
     private func labeled(_ title: String, _ value: String) -> some View {

@@ -475,7 +475,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
           )}
           <div>
             <label className="label" htmlFor="offloadedQuarter">
-              {isOffloadedItem(item ?? { status: "owned" }) ? "Date offloaded" : "Planned replacement / Est. EOL"}
+              {isOffloadedItem(item ?? { status: "owned" }) ? "Date offloaded" : "Planned EOL"}
               <span className="ml-1 font-normal text-muted">optional</span>
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -576,7 +576,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
             </div>
           ) : (
             <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-xl border border-dashed border-line bg-wash/60 text-muted">
-              <span className="text-xs font-medium text-muted/70">No photo</span>
+              <span className="text-xs font-medium text-muted">No photo</span>
             </div>
           )}
 

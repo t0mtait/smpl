@@ -10,8 +10,8 @@ enum InventorySortKey: String, CaseIterable, Identifiable {
         case .name: return "Name"
         case .category: return "Category"
         case .value: return "Value"
-        case .acquired: return "Acquired"
-        case .added: return "Added"
+        case .acquired: return "Date acquired"
+        case .added: return "Date added"
         }
     }
 

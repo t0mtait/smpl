@@ -432,7 +432,7 @@ export function InteractivePreviewWidget() {
                       setWishConverted(true);
                       showToast("Converted Breville Barista to active inventory!");
                     }}
-                    className={`btn-primary text-xs py-1.5 px-3 ${simulatedDays < 30 ? "opacity-40 cursor-not-allowed" : ""}`}
+                    className="btn-primary text-xs py-1.5 px-3"
                   >
                     Convert into Owned Inventory
                   </button>
@@ -704,7 +704,7 @@ export function TestimonialsSection() {
 const FAQS: { q: string; a: React.ReactNode }[] = [
   {
     q: "How is smpl. different from a spreadsheet or Notion template?",
-    a: "Spreadsheets list things; they don't make you wait. smpl. is built around decisions: a wishlist cooldown that stops impulse buys, a money-not-spent counter, and a 30-day purgatory for things you're unsure about letting go.",
+    a: "Spreadsheets list things; they don't make you wait. smpl. is built around decisions: a wishlist cooldown that stops impulse buys, and a 30-day purgatory for things you're unsure about letting go.",
   },
   {
     q: "How does the 30-day Purgatory work?",
@@ -712,7 +712,7 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "What is the Wishlist impulse cooldown?",
-    a: "Instead of checking out immediately, you add the thing to your smpl. wishlist. It starts a cooling-off timer, 30 days by default, or any length you choose per item. The Cooldown column shows how far through the wait you are. When it ends, you can buy it knowingly, or skip it and watch your money-not-spent total grow.",
+    a: "Instead of checking out immediately, you add the thing to your smpl. wishlist. It starts a cooling-off timer, 30 days by default, or any length you choose per item. The Cooldown column shows how far through the wait you are. When it ends, you can buy it knowingly, or remove it from the list.",
   },
   {
     q: "Is my personal inventory data private?",

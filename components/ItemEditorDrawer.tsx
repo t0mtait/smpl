@@ -224,7 +224,7 @@ export function ItemEditorDrawer({
   };
 
   const categoryChoices = userCategories.length > 0 ? userCategories.map((u) => u.category) : CATEGORIES;
-  const offloadLabel = isOffloaded ? "Date offloaded" : "Planned replacement / Est. EOL";
+  const offloadLabel = isOffloaded ? "Date offloaded" : "Planned EOL";
   // The full item page sends the visitor back here, filters intact.
   const query = searchParams.toString();
   const returnTo = query ? `${pathname}?${query}` : pathname;

@@ -147,16 +147,13 @@ export function WishlistEditorSheet({
       onSubmit={save}
       actions={
         <>
-          <button type="button" onClick={closeThen((wish) => actions.skip(wish))} className="btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs" title="Skip (counts as money not spent)">
+          <button type="button" onClick={closeThen(actions.remove)} className="btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
             <IconTrash width={14} height={14} />
-            Skip (count as saved)
+            Remove from wishlist
           </button>
-          <button type="button" onClick={closeThen((wish) => actions.skip(wish, false))} className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs" title="Remove without counting it as money not spent">
-            Remove without counting
-          </button>
-          <button type="button" onClick={closeThen(onConvert)} className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-accent hover:bg-accent-soft" title="Mark as bought and move to inventory">
+          <button type="button" onClick={closeThen(onConvert)} className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-accent hover:bg-accent-soft">
             <IconCheck width={14} height={14} />
-            Bought
+            Add to inventory
           </button>
         </>
       }

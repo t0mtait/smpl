@@ -15,7 +15,6 @@ import {
   removeWishlistItem,
   restoreWishlistItem,
 } from "../lib/db.ts";
-import { parseGuestAvoided } from "../lib/guest-wishlist.ts";
 import { fitTextFontSize } from "../lib/share-types.ts";
 import { cleanupOrphanedPhotos, purgeExpiredPhotos } from "../lib/storage.ts";
 import { formatFileSize } from "../lib/image-compression.ts";
@@ -167,11 +166,7 @@ async function run() {
   check("createZip produces non-empty buffer", zipBuffer.length > 0);
   check("createZip has standard zip header signature", zipBuffer.readUInt32LE(0) === 0x04034b50);
 
-  // 5. Guest avoided parsing & syncing
-  const parsedAvoided = parseGuestAvoided(JSON.stringify([{ name: "Watch", price: 199 }, { name: "", price: 10 }]));
-  eq("parseGuestAvoided filters empty names", parsedAvoided.length, 1);
-  eq("parseGuestAvoided keeps price", parsedAvoided[0]?.price, 199);
-
+  // 5. Money not spent, from before skipping was removed
   recordAvoidedWishlistItem(user.id, "Watch", 199);
   const avoidedTotals = getAvoidedTotals(user.id);
   eq("avoided count incremented", avoidedTotals.count, 1);

@@ -28,7 +28,7 @@ export default function WishlistConvertModal({
         className="card animate-rise w-full max-w-md space-y-4 p-6 shadow-xl"
       >
         <div className="flex items-center justify-between border-b border-line pb-3">
-          <h2 className="display text-xl">Bought item</h2>
+          <h2 className="display text-xl">Add to inventory</h2>
           <button type="button" onClick={onCancel} className="text-xs text-muted hover:text-ink">
             Cancel
           </button>
@@ -60,11 +60,11 @@ export default function WishlistConvertModal({
         </div>
 
         <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={onCancel} className="btn border border-line">
+          <button type="button" onClick={onCancel} className="btn border border-line-strong">
             Cancel
           </button>
-          <button type="submit" className="btn-primary" title="Confirm purchase (⌘+Enter / Ctrl+Enter)">
-            Confirm purchase
+          <button type="submit" className="btn-primary" title="Add to inventory (⌘+Enter / Ctrl+Enter)">
+            Add to inventory
           </button>
         </div>
       </form>

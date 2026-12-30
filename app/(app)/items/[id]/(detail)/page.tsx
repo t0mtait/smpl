@@ -80,7 +80,7 @@ export default async function ItemPage({
       ? [{ label: "Added to purgatory", value: formatDate(item.purgatoryDate) }]
       : [
           {
-            label: isOffloaded ? "Date offloaded" : "Planned replacement / Est. EOL",
+            label: isOffloaded ? "Date offloaded" : "Planned EOL",
             value: formatQuarter(item.offloadedDate),
           },
         ]),

@@ -30,14 +30,14 @@ export default function WishlistMobileList({
   items,
   selectedIds,
   onToggleOne,
-  onSkip,
+  onRemove,
   onConvert,
   onEdit,
 }: {
   items: WishlistItem[];
   selectedIds: Set<number>;
   onToggleOne: (id: number) => void;
-  onSkip: (item: WishlistItem) => void;
+  onRemove: (item: WishlistItem) => void;
   onConvert: (item: WishlistItem) => void;
   onEdit: (item: WishlistItem) => void;
 }) {
@@ -124,21 +124,21 @@ export default function WishlistMobileList({
             <div className="flex shrink-0 flex-col gap-1">
               <button
                 type="button"
-                onClick={(e) => { if (!isRepeatClick(e)) onSkip(item); }}
+                onClick={(e) => { if (!isRepeatClick(e)) onRemove(item); }}
                 className="btn-secondary px-2 py-1 text-[11px] text-danger"
-                title="Skip — counts as money not spent"
               >
-                Skip
+                Remove
               </button>
               <button
                 type="button"
                 onClick={() => onConvert(item)}
                 className="btn-secondary px-2 py-1 text-[11px] text-accent"
-                title="I bought this: move to owned inventory"
+                title="Add to inventory"
+                aria-label="Add to inventory"
               >
                 <span className="inline-flex items-center justify-center gap-1">
                   <IconCheck width={11} height={11} />
-                  Bought
+                  Add
                 </span>
               </button>
               <button

@@ -8,8 +8,6 @@ import { SearchField } from "@/components/SearchField";
 export function WishlistToolbar({
   itemCount,
   totalCost,
-  avoided,
-  onShowAvoided,
   searchInputRef,
   query,
   onQueryChange,
@@ -27,8 +25,6 @@ export function WishlistToolbar({
 }: {
   itemCount: number;
   totalCost: number;
-  avoided: { total: number; count: number };
-  onShowAvoided: () => void;
   searchInputRef: RefObject<HTMLInputElement | null>;
   query: string;
   onQueryChange: (value: string) => void;
@@ -76,12 +72,6 @@ export function WishlistToolbar({
               {itemCount} {itemCount === 1 ? "item" : "items"} ·{" "}
               <span className="tabular font-semibold text-ink">{formatMoney(totalCost)}</span>
             </span>
-            {avoided.count > 0 && (
-              <button type="button" onClick={onShowAvoided} className="text-xs sm:text-sm text-accent font-medium hover:underline" title="See what you skipped">
-                <span className="tabular font-bold">{formatMoney(avoided.total)}</span> kept by skipping {avoided.count}{" "}
-                {avoided.count === 1 ? "purchase" : "purchases"}
-              </button>
-            )}
           </div>
           <button type="button" onClick={onToggleAdd} aria-expanded={showAddForm} className="btn-primary">
             <IconPlus width={16} height={16} />
