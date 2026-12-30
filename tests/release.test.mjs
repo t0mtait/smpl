@@ -114,7 +114,7 @@ check(
   "only a push to master is released",
   job.includes("if: github.event_name == 'push' && github.ref == 'refs/heads/master'")
 );
-check("a release waits for the tests and the image", job.includes("needs: [test, docker]"));
+check("a release waits for every check and the image", job.includes("needs: [test, smoke, webkit, docker]"));
 check(
   "a failed release does not fail the run",
   job.includes("continue-on-error: true") && job.includes("timeout-minutes: 5")

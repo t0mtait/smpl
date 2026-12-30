@@ -29,7 +29,7 @@ Verification suite:
 ```bash
 npm run lint     # ESLint
 npm run check    # TypeScript check, unit/integration suite, CSS contrast & token coverage
-npm run smoke    # production build + Playwright smoke suite against a throwaway DB
+npm run smoke    # production build + Playwright smoke areas in parallel (e.g. `npm run smoke -- tiles`)
 docker build -t smpl-check .
 ios/scripts/check.sh
 ```

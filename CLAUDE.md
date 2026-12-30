@@ -6,10 +6,12 @@ Next.js 16 app (App Router) on Node 22 with `node:sqlite`. **Pushing `master` de
 
 ```bash
 npm run lint
-npm run smoke
+npm run smoke -- <areas>   # the areas your change touches, see AREAS in scripts/smoke.mjs
 npm run check
 docker build -t smpl-check .
 ```
+
+CI runs every smoke area. Run them all (`npm run smoke`) when the change is not in a pull request, or can break any page.
 
 If Docker or the smoke test browser is unavailable, say so. Do not claim the check passed.
 
