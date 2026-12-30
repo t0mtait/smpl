@@ -32,83 +32,88 @@
   :root {
     --font-display: var(--font-sans);
     /* Warm paper neutrals — the whole app sits on these. */
-    --c-paper: 246 244 239;
+    --c-paper: 241 238 230;
     --c-card: 255 255 255;
-    --c-shell: 251 250 247;
-    --c-wash: 239 237 231;
+    --c-shell: 247 245 240;
+    --c-wash: 232 228 219;
 
-    --c-line: 228 224 216;
-    --c-line-soft: 238 235 228;
-    --c-line-strong: 206 201 188;
+    --c-line: 206 200 189;
+    --c-line-soft: 222 217 207;
+    --c-line-strong: 176 169 155;
 
-    --c-ink: 34 33 29;
-    --c-ink-soft: 71 71 64;
-    --c-ink-faint: 141 141 128;
-    --c-muted: 106 103 94;
+    --c-ink: 22 21 18;
+    --c-ink-soft: 52 51 45;
+    --c-ink-faint: 112 109 98;
+    --c-muted: 82 79 71;
 
     /* The inverted block: the mark, the primary button, the active
        nav item. It flips to a light block in dark mode, so the text
        on it flips with it. */
-    --c-brand: 34 33 29;
-    --c-brand-fg: 246 244 239;
-    --c-brand-hover: 58 56 51;
-    --c-brand-mark: 143 185 138;
+    --c-brand: 22 21 18;
+    --c-brand-fg: 247 245 240;
+    --c-brand-hover: 46 44 39;
+    --c-brand-mark: 126 173 120;
 
     /* Moss — kept, recommended, go. */
-    --c-accent: 77 107 70;
-    --c-accent-soft: 234 241 230;
-    --c-accent-solid: 63 92 57;
+    --c-accent: 53 84 47;
+    --c-accent-soft: 226 237 221;
+    --c-accent-solid: 45 74 40;
     --c-accent-fg: 255 255 255;
-    --c-accent-hover: 51 80 45;
-    --c-accent-mark: 111 154 99;
+    --c-accent-hover: 35 61 31;
+    --c-accent-mark: 78 122 68;
 
     /* Terracotta — disposed, warning, gone. */
-    --c-clay: 154 91 63;
-    --c-clay-soft: 251 240 234;
-    --c-clay-solid: 140 80 57;
+    --c-clay: 130 66 40;
+    --c-clay-soft: 248 233 225;
+    --c-clay-solid: 120 60 37;
     --c-clay-fg: 255 255 255;
-    --c-clay-hover: 122 70 50;
-    --c-clay-mark: 198 127 92;
-    --c-clay-line: 233 189 164;
+    --c-clay-hover: 102 50 30;
+    --c-clay-mark: 174 98 63;
+    --c-clay-line: 214 162 134;
 
-    --c-info: 3 105 161;
-    --c-info-soft: 239 247 252;
+    --c-info: 3 86 136;
+    --c-info-soft: 231 243 251;
 
-    --c-warn: 125 101 16;
-    --c-warn-soft: 251 243 221;
-    --c-warn-mark: 184 129 31;
+    --c-warn: 102 78 8;
+    --c-warn-soft: 249 239 210;
+    --c-warn-mark: 162 110 18;
 
-    --c-danger: 185 28 28;
-    --c-danger-soft: 253 242 241;
-    --c-danger-line: 242 201 198;
-    --c-danger-line-strong: 227 165 161;
+    --c-danger: 160 20 20;
+    --c-danger-soft: 252 236 234;
+    --c-danger-line: 234 182 178;
+    --c-danger-line-strong: 214 138 133;
 
-    --c-chart-ink: 111 110 102;
+    --c-chart-ink: 78 76 69;
 
     /* Chips — the muted editorial palette behind category and year tags.
        Eight warm pairs, each tuned so the text still clears AA on its own
        soft surface. They are deliberately low-saturation: a category tag
        is a label, not a signal, so it must not shout over the data. */
-    --c-chip-1: 77 107 70;
-    --c-chip-1-soft: 234 241 230;
-    --c-chip-2: 154 91 63;
-    --c-chip-2-soft: 251 240 234;
-    --c-chip-3: 70 94 122;
-    --c-chip-3-soft: 236 241 246;
-    --c-chip-4: 125 101 16;
-    --c-chip-4-soft: 251 243 221;
-    --c-chip-5: 117 84 122;
-    --c-chip-5-soft: 243 238 245;
-    --c-chip-6: 43 106 102;
-    --c-chip-6-soft: 232 243 242;
-    --c-chip-7: 140 78 86;
-    --c-chip-7-soft: 248 236 237;
-    --c-chip-8: 106 103 94;
-    --c-chip-8-soft: 239 237 231;
+    --c-chip-1: 53 84 47;
+    --c-chip-1-soft: 226 237 221;
+    --c-chip-2: 130 66 40;
+    --c-chip-2-soft: 248 233 225;
+    --c-chip-3: 48 73 102;
+    --c-chip-3-soft: 228 236 244;
+    --c-chip-4: 102 78 8;
+    --c-chip-4-soft: 249 239 210;
+    --c-chip-5: 94 62 100;
+    --c-chip-5-soft: 238 231 241;
+    --c-chip-6: 29 86 82;
+    --c-chip-6-soft: 224 239 238;
+    --c-chip-7: 118 56 65;
+    --c-chip-7-soft: 245 229 231;
+    --c-chip-8: 82 79 71;
+    --c-chip-8-soft: 232 228 219;
 
     /* Shadow ink. Black in dark mode, warm ink in light mode, so the
        lift reads as depth rather than as a grey smear. */
-    --c-shadow: 34 33 29;
+    --c-shadow: 22 21 18;
+
+    --flow-ribbon-opacity: 0.62;
+    --flow-ribbon-active-opacity: 0.84;
+    --flow-ribbon-dim-opacity: 0.18;
+    --flow-ribbon-stroke-opacity: 0.82;
 
     /* Native form controls (date pickers, select popups, scrollbars)
        follow the OS scheme unless we tell them otherwise. */
@@ -183,6 +188,11 @@
     --c-chip-8-soft: 34 33 30;
 
     --c-shadow: 0 0 0;
+
+    --flow-ribbon-opacity: 0.44;
+    --flow-ribbon-active-opacity: 0.72;
+    --flow-ribbon-dim-opacity: 0.14;
+    --flow-ribbon-stroke-opacity: 0.55;
 
     color-scheme: dark;
   }

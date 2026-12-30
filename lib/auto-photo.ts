@@ -1,11 +1,14 @@
 /**
- * Finds an openly licensed photo for an item on Openverse.
+ * Finds an openly licensed photo for an item on Openverse, and stores
+ * downloaded auto-photos (removing white backgrounds when applicable).
  *
- * No database or storage imports: the route owns those. `fetchImpl` is
- * injected so tests never touch the network. Only fixed paths are ever
- * requested, all on api.openverse.org, so a search result can never steer
- * the server to another address.
+ * `fetchImpl` is injected so tests never touch the network. Only fixed paths
+ * are ever requested, all on api.openverse.org, so a search result can never
+ * steer the server to another address.
  */
+import { removeWhiteBackground } from "./background-removal.ts";
+import { saveFile, saveItemPhoto } from "./storage.ts";
+
 const API = "https://api.openverse.org/v1";
 const USER_AGENT = "smpl/1.0 (+https://gosmpl.app)";
 const TIMEOUT_MS = 8000;
@@ -225,4 +228,31 @@ export async function downloadPhoto(
   } catch {
     return null;
   }
+}
+
+/**
+ * Store a downloaded auto-photo for an item, removing a white background when
+ * detected so the item gets a `-tw.webp` cutout and transparent `.thumb.webp`.
+ */
+export async function storeAutoPhoto(
+  ownerId: number,
+  itemId: number,
+  file: { buffer: Buffer; ext: string; contentType: string }
+): Promise<string> {
+  const processed = await removeWhiteBackground(file.buffer, file.ext, file.contentType);
+  if (processed.changed) {
+    return saveItemPhoto({
+      ownerId,
+      subject: itemId,
+      ext: "webp",
+      buffer: processed.buffer,
+      contentType: "image/webp",
+      thumb: processed.thumb,
+      thumbContentType: "image/webp",
+    });
+  }
+  // The u<id>- prefix is required by the photo-serving route.
+  const filename = `u${ownerId}-item-${itemId}-${Date.now()}.${file.ext}`;
+  await saveFile({ filename, buffer: file.buffer, contentType: file.contentType });
+  return filename;
 }

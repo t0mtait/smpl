@@ -52,7 +52,7 @@ function RowsBone() {
       <div className="hidden sm:block">
         <div className="h-11 border-b border-line" />
         {times(PAGE_SIZE, (i) => (
-          <div key={i} className="flex h-12 items-center gap-6 border-b border-line-soft px-3 xl:h-[51px]">
+          <div key={i} className="flex h-12 items-center gap-6 border-b border-line-soft px-3 xl:h-[72px]">
             <Bone className="h-4 w-4 shrink-0" round="rounded" />
             <Bone className={`h-4 ${i % 3 === 0 ? "w-1/4" : "w-1/3"}`} />
             <Bone className="ml-auto h-4 w-1/6" />
@@ -143,7 +143,7 @@ function TileBone({ title }: { title: string }) {
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 className="display truncate text-[15px] leading-6">{title}</h2>
       </div>
-      <Bone className="h-[72px]" />
+      <Bone className="h-[144px]" />
     </div>
   );
 }

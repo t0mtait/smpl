@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { formatShareMoney } from "@/lib/share-types";
+import { fitTextFontSize, formatShareMoney } from "@/lib/share-types";
 import { IconCheck, IconCopy, IconExport, IconSparkles, IconX } from "./icons";
 
 /** Canvas font stacks, resolved from the loaded next/font CSS variables. */
@@ -235,30 +235,30 @@ export function ShareWinContent({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
-          <div className="rounded-lg bg-wash/60 p-3 text-center border border-line-soft/60">
+          <div className="min-w-0 rounded-lg bg-wash/60 p-3 text-center border border-line-soft/60">
             <span className="text-[10px] uppercase font-semibold text-muted block">Owned</span>
-            <span className="text-xl sm:text-2xl font-bold text-ink block mt-0.5">
+            <span className="text-xl sm:text-2xl font-bold text-ink block mt-0.5 truncate tabular">
               {ownedCount}
             </span>
             <span className="text-[10px] text-muted">total items owned</span>
           </div>
-          <div className="rounded-lg bg-wash/60 p-3 text-center border border-line-soft/60">
+          <div className="min-w-0 rounded-lg bg-wash/60 p-3 text-center border border-line-soft/60">
             <span className="text-[10px] uppercase font-semibold text-muted block">Freed</span>
-            <span className="text-xl sm:text-2xl font-bold text-ink block mt-0.5">
+            <span className="text-xl sm:text-2xl font-bold text-ink block mt-0.5 truncate tabular">
               {stats.totalOffloaded}
             </span>
             <span className="text-[10px] text-muted">items</span>
           </div>
-          <div className="rounded-lg bg-accent-soft p-3 text-center border border-accent/25">
+          <div className="min-w-0 rounded-lg bg-accent-soft p-3 text-center border border-accent/25">
             <span className="text-[10px] uppercase font-semibold text-accent block">Recovered</span>
-            <span className="text-xl sm:text-2xl font-bold text-accent block mt-0.5">
+            <span className="text-xl sm:text-2xl font-bold text-accent block mt-0.5 truncate tabular">
               {formattedRecovered}
             </span>
             <span className="text-[10px] text-accent/80">in cash</span>
           </div>
-          <div className="rounded-lg bg-warn-soft p-3 text-center border border-warn/25">
+          <div className="min-w-0 rounded-lg bg-warn-soft p-3 text-center border border-warn/25">
             <span className="text-[10px] uppercase font-semibold text-warn block">Donated</span>
-            <span className="text-xl sm:text-2xl font-bold text-warn block mt-0.5">
+            <span className="text-xl sm:text-2xl font-bold text-warn block mt-0.5 truncate tabular">
               {stats.donatedCount}
             </span>
             <span className="text-[10px] text-warn/80">to others</span>
@@ -409,20 +409,31 @@ function drawStatCard(
   roundRect(ctx, x, y, w, h, 16);
   ctx.stroke();
 
+  const maxW = w - 48;
+
   ctx.fillStyle = "#736E65";
   ctx.font = `600 14px ${canvasFonts.sans}`;
   ctx.letterSpacing = "1px";
-  ctx.fillText(tag, x + 24, y + 42);
+  ctx.fillText(tag, x + 24, y + 42, maxW);
 
+  const valPx = fitTextFontSize(
+    (px) => {
+      ctx.font = `bold ${px}px ${canvasFonts.sans}`;
+      return ctx.measureText(val).width;
+    },
+    maxW,
+    44,
+    20
+  );
   ctx.fillStyle = valColor;
-  ctx.font = `bold 44px ${canvasFonts.sans}`;
+  ctx.font = `bold ${valPx}px ${canvasFonts.sans}`;
   ctx.letterSpacing = "-0.5px";
-  ctx.fillText(val, x + 24, y + 104);
+  ctx.fillText(val, x + 24, y + 104, maxW);
 
   ctx.fillStyle = "#8F897F";
   ctx.font = `400 16px ${canvasFonts.sans}`;
   ctx.letterSpacing = "0px";
-  ctx.fillText(caption, x + 24, y + 145);
+  ctx.fillText(caption, x + 24, y + 145, maxW);
 }
 
 function roundRect(

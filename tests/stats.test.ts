@@ -275,6 +275,49 @@ const now = new Date(2026, 10, 23);
   const wishes = [makeWish({ id: 2 }), makeWish({ id: 1 })];
   tiles(items, wishes);
   eq("the lists passed in keep their order", `${ids(items)}|${ids(wishes)}`, "1,2,3,4|2,1");
+
+  // Wishlist cooldown timeline: ready-now clamped to 0, future sorted ascending, same-day grouped
+  const wishTimeline = tiles(
+    [],
+    [
+      makeWish({ id: 1, name: "Future B", createdAt: "2026-11-20 00:00:00", cooldownDays: 10 }), // 2026-11-30 (+7d)
+      makeWish({ id: 2, name: "Ready Old", createdAt: "2026-10-01 00:00:00", cooldownDays: 30 }), // 2026-10-31 (ready -> 0d)
+      makeWish({ id: 3, name: "Future A", createdAt: "2026-11-20 00:00:00", cooldownDays: 10 }), // 2026-11-30 (+7d)
+      makeWish({ id: 4, name: "Later", createdAt: "2026-11-23 00:00:00", cooldownDays: 30 }), // 2026-12-23 (+30d)
+      makeWish({ id: 5, name: "Ready Today", createdAt: "2026-11-23 00:00:00", cooldownDays: 0 }), // 2026-11-23 (0d)
+    ]
+  ).wishlist;
+  eq("wishlist today is UTC 2026-11-23", wishTimeline.today, "2026-11-23");
+  eq(
+    "wishlist timeline points sorted ascending",
+    wishTimeline.timeline.map((p) => `${p.daysFromNow}:${p.date}:${p.count}`).join(","),
+    "0:2026-11-23:2,7:2026-11-30:2,30:2026-12-23:1"
+  );
+  eq(
+    "wishlist ready bucket sorted by name",
+    wishTimeline.timeline[0].items.map((i) => i.name).join(","),
+    "Ready Old,Ready Today"
+  );
+  eq(
+    "wishlist same-day future bucket sorted by name",
+    wishTimeline.timeline[1].items.map((i) => i.name).join(","),
+    "Future A,Future B"
+  );
+
+  // EOL timeline: overdue + current quarter bucketed at 0, future quarters sorted ascending
+  const eolTimeline = tiles([
+    makeItem({ id: 1, name: "Overdue", offloadedDate: "2025-10-01" }), // Q4 2025 -> bucket 0
+    makeItem({ id: 2, name: "Current", offloadedDate: "2026-11-15" }), // Q4 2026 -> bucket 0
+    makeItem({ id: 3, name: "Next Q", offloadedDate: "2027-02-01" }), // Q1 2027 -> bucket 1
+    makeItem({ id: 4, name: "Far Q", offloadedDate: "2027-10-01" }), // Q4 2027 -> bucket 4
+    makeItem({ id: 5, name: "Next Q 2", offloadedDate: "2027-03-01" }), // Q1 2027 -> bucket 1
+  ]).endOfLife;
+  eq("eol currentQuarter is Q4 2026", eolTimeline.currentQuarter, "Q4 2026");
+  eq(
+    "eol timeline buckets sorted ascending",
+    eolTimeline.timeline.map((p) => `${p.quartersFromNow}:${p.quarter}:${p.count}`).join(","),
+    "0:Q4 2026:2,1:Q1 2027:2,4:Q4 2027:1"
+  );
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -6,9 +6,9 @@ enum PhotoPath {
     }
 
     /// The small copy for lists, or the photo itself when it has none.
-    /// Names with a small copy end in `-t` before the extension; see lib/photo-names.ts.
+    /// Names with a small copy end in `-t` or `-tw` before the extension; see lib/photo-names.ts.
     static func list(_ path: String) -> String {
-        let hasThumb = path.range(of: #"^u\d+-item-w?\d+-\d+-t\.[a-z0-9]+$"#, options: .regularExpression) != nil
+        let hasThumb = path.range(of: #"^u\d+-item-w?\d+-\d+-(t|tw)\.[a-z0-9]+$"#, options: .regularExpression) != nil
         return hasThumb ? "\(full(path))/thumb" : full(path)
     }
 }

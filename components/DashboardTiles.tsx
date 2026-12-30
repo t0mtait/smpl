@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { formatDays, formatMoney, formatQuarter } from "@/lib/format";
+import { formatDays } from "@/lib/format";
 import type { DashboardTiles as DashboardTilesData } from "@/lib/stats";
+import { EolTimelineTile, WishlistTimelineTile } from "@/components/DashboardTimelineTiles";
 
 function Tile({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return (
@@ -10,7 +11,7 @@ function Tile({ title, right, children }: { title: string; right?: ReactNode; ch
         <h2 className="display truncate text-[15px] leading-6">{title}</h2>
         {right}
       </div>
-      <div className="md:min-h-[72px] md:max-h-[72px] md:overflow-y-auto">{children}</div>
+      <div className="md:min-h-[144px] md:max-h-[144px] md:overflow-y-auto">{children}</div>
     </section>
   );
 }
@@ -41,15 +42,6 @@ function Total({ total, href, place }: { total: number; href: string; place: str
   );
 }
 
-function Figure({ value, caption }: { value: string; caption: string }) {
-  return (
-    <div>
-      <div className="display tabular text-2xl leading-8">{value}</div>
-      <div className="text-xs text-muted">{caption}</div>
-    </div>
-  );
-}
-
 const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted">{children}</p>;
 
 export function DashboardTiles({ tiles, currency }: { tiles: DashboardTilesData; currency: string }): ReactNode {
@@ -63,22 +55,23 @@ export function DashboardTiles({ tiles, currency }: { tiles: DashboardTilesData;
         {endOfLife.total === 0 ? (
           <Empty>No end of life estimates.</Empty>
         ) : (
-          endOfLife.items.map((item) => (
-            <Row key={item.id} id={item.id} name={item.name} figure={formatQuarter(item.offloadedDate)} />
-          ))
+          <EolTimelineTile currentQuarter={endOfLife.currentQuarter} timeline={endOfLife.timeline} />
         )}
       </Tile>
-      <Tile title="Wishlist">
+      <Tile
+        title="Wishlist"
+        right={<Total total={wishlist.count} href="/wishlist" place="Wishlist" />}
+      >
         {wishlist.count === 0 ? (
           <Empty>Nothing on your wishlist.</Empty>
         ) : (
-          <Link href="/wishlist" className="flex gap-8 hover:text-accent">
-            <Figure value={String(wishlist.count)} caption={wishlist.count === 1 ? "item" : "items"} />
-            <Figure
-              value={formatMoney(wishlist.value, currency)}
-              caption={wishlist.unpriced > 0 ? `total · ${wishlist.unpriced} without a price` : "total"}
-            />
-          </Link>
+          <WishlistTimelineTile
+            count={wishlist.count}
+            value={wishlist.value}
+            today={wishlist.today}
+            timeline={wishlist.timeline}
+            currency={currency}
+          />
         )}
       </Tile>
       <Tile

@@ -307,11 +307,21 @@ try {
     await row(ITEM).waitFor();
   });
 
-  await step("self-hosted: a sixth category can be added", async () => {
+  await step("free tier enforces 5-category limit, premium allows a sixth", async () => {
+    const blocked = await page.request.post(`${base}/api/user/categories`, {
+      data: { action: "add_category", category: "smoke-sixth" },
+    });
+    assert(blocked.status() === 403, `expected 403 for 6th category on free tier, got ${blocked.status()}`);
+    const dbConn = new DatabaseSync(path.join(dataDir, "smpl.db"));
+    try {
+      dbConn.prepare("UPDATE users SET plan = 'premium' WHERE email = ?").run(EMAIL);
+    } finally {
+      dbConn.close();
+    }
     const added = await page.request.post(`${base}/api/user/categories`, {
       data: { action: "add_category", category: "smoke-sixth" },
     });
-    assert(added.ok(), `adding a sixth category returned ${added.status()}`);
+    assert(added.ok(), `adding a sixth category on premium returned ${added.status()}`);
     assert((await added.json()).categories.length >= 6, "fewer than six categories");
   });
 
@@ -1285,7 +1295,7 @@ try {
     await page.setViewportSize(DESKTOP);
   });
 
-  await step("dark mode is darker, light mode is the same", async () => {
+  await step("dark mode is darker, light mode is higher contrast", async () => {
     await page.goto(`${base}/`);
     const colors = () =>
       page.evaluate(() =>
@@ -1293,7 +1303,7 @@ try {
       );
     for (const [theme, expected] of [
       ["dark", ["rgb(16, 15, 14)", "rgb(25, 24, 22)", "rgb(21, 20, 18)"]],
-      ["light", ["rgb(246, 244, 239)", "rgb(255, 255, 255)", "rgb(251, 250, 247)"]],
+      ["light", ["rgb(241, 238, 230)", "rgb(255, 255, 255)", "rgb(247, 245, 240)"]],
     ]) {
       await page.evaluate((value) => localStorage.setItem("smpl-theme", value), theme);
       await page.reload();
@@ -1302,8 +1312,80 @@ try {
         `${theme} mode is ${(await colors()).join("; ")}`
       );
     }
+    const contrast = await page.evaluate(() => {
+      const lum = ([r, g, b]) => {
+        const lin = [r, g, b].map((v) => {
+          const c = v / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+      };
+      const ratio = (a, b) => {
+        const [la, lb] = [lum(a), lum(b)];
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+      };
+      const parseRgb = (s) => s.match(/\d+/g).slice(0, 3).map(Number);
+      const cs = getComputedStyle(document.documentElement);
+      const paper = cs.getPropertyValue("--c-paper").trim().split(/\s+/).map(Number);
+      const ink = parseRgb(getComputedStyle(document.body).color);
+      const muted = parseRgb(getComputedStyle(document.querySelector(".text-muted") ?? document.body).color);
+      return { ink: ratio(ink, paper), muted: ratio(muted, paper) };
+    });
+    assert(contrast.ink >= 10, `light mode ink contrast is ${contrast.ink.toFixed(2)}`);
+    assert(contrast.muted >= 6.4, `light mode muted contrast is ${contrast.muted.toFixed(2)}`);
     await page.evaluate(() => localStorage.removeItem("smpl-theme"));
     await page.reload();
+  });
+
+  await step("flow chart ribbons are clearly visible in light mode", async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${base}/`);
+    await flowChart.waitFor();
+    await until(
+      () => flowChart.evaluate((svg) => svg.getAnimations({ subtree: true }).every((a) => a.playState !== "running")),
+      "flow chart did not settle"
+    );
+    const firstPath = flowChart.locator("path").first();
+    const fillOpacity = await firstPath.evaluate((el) => Number(getComputedStyle(el).fillOpacity));
+    assert(fillOpacity >= 0.55, `light-mode ribbon fillOpacity is ${fillOpacity}, expected >= 0.55`);
+    const box = await flowChart.boundingBox();
+    const mid = await firstPath.evaluate((el) => {
+      const len = el.getTotalLength();
+      const pt = el.getPointAtLength(len * 0.25);
+      const svg = el.ownerSVGElement;
+      const screen = pt.matrixTransform(el.getScreenCTM());
+      return { x: screen.x, y: screen.y, svgLeft: svg.getBoundingClientRect().left, svgTop: svg.getBoundingClientRect().top };
+    });
+    const png = (await page.screenshot({
+      clip: { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.ceil(box.width), height: Math.ceil(box.height) },
+    })).toString("base64");
+    const sample = await page.evaluate(
+      async ({ png, px, py }) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${png}`;
+        await img.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        // Sample a small neighborhood around the path point to hit interior ribbon fill
+        let bestDiff = 0;
+        for (let dx = -2; dx <= 2; dx++) {
+          for (let dy = -8; dy <= 8; dy++) {
+            const sx = Math.max(0, Math.min(img.width - 1, Math.round(px + dx)));
+            const sy = Math.max(0, Math.min(img.height - 1, Math.round(py + dy)));
+            const [r, g, b] = ctx.getImageData(sx, sy, 1, 1).data;
+            const diff = Math.max(255 - r, 255 - g, 255 - b);
+            if (diff > bestDiff) bestDiff = diff;
+          }
+        }
+        return bestDiff;
+      },
+      { png, px: mid.x - Math.floor(box.x), py: mid.y - Math.floor(box.y) }
+    );
+    assert(sample >= 30, `ribbon interior pixel barely differs from white (max channel delta ${sample})`);
+    await page.setViewportSize(DESKTOP);
   });
 
   // ---- Chart states (docs/chart-states.md) ----
@@ -1463,7 +1545,7 @@ try {
     const label = (i) => tile.getByText(`${data[i].quarter}:`, { exact: true });
     const point = async (i) => {
       const circle = tile.locator("circle").nth(i);
-      await circle.scrollIntoViewIfNeeded();
+      await circle.evaluate((el) => el.scrollIntoView({ block: "center", inline: "nearest" }));
       const box = await circle.boundingBox();
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     };
@@ -1577,32 +1659,42 @@ try {
     const month = String(quarter * 3 - 2).padStart(2, "0");
     return { year: Number(year), quarter: Number(quarter), month, due: `${year}-${month}-01`, label: `${year} Q${quarter}` };
   };
-  /** The wishlist tile's figures, as JSON. */
-  const figures = async () =>
-    JSON.stringify(
-      await wishes
-        .locator('a[href="/wishlist"]')
-        .evaluate((a) => [...a.children].map((block) => [...block.children].map((c) => c.textContent)))
-    );
+  const eolChart = eol.getByRole("img", { name: "End of life timeline", exact: true });
+  const wishChart = wishes.getByRole("img", { name: "Wishlist purchase timeline", exact: true });
+  const checkTopTileBodies144 = async (at) => {
+    for (const card of [eol, wishes, purgatory]) {
+      const metrics = await card.evaluate((el) => {
+        const body = el.children[1];
+        return { h: body.getBoundingClientRect().height, scrollH: body.scrollHeight, clientH: body.clientHeight };
+      });
+      assert(Math.abs(metrics.h - 144) <= 1, `${at}: tile body height is ${metrics.h}px, expected 144px`);
+      assert(metrics.scrollH <= metrics.clientH + 1, `${at}: tile body overflows (${metrics.scrollH} > ${metrics.clientH})`);
+    }
+  };
 
   await step("the dashboard tiles count one of each", async () => {
-    const { due, label } = await quarterStart();
+    const { due } = await quarterStart();
     const owned = await fiveAdd("/api/items", { name: "Only due", category: "furniture", currentValue: 5, offloadedDate: due });
-    const wish = await fiveAdd("/api/wishlist", { name: "Only wish", price: 20 });
+    const wish = await fiveAdd("/api/wishlist", { name: "Only wish", price: 20, cooldownDays: 14 });
     const staged = await fiveAdd("/api/items", { name: "Only staged", category: "furniture" });
     await fiveAdd(`/api/items/${staged.item.id}/purgatory`, {});
     for (const width of WIDTHS) {
       const at = `at ${width}px`;
       await dashboard(width);
       await notCut(at);
-      const soon = JSON.stringify(await rows(eol));
-      assert(soon === JSON.stringify([["Only due", label]]), `${at}: end of life shows ${soon}`);
+      await eolChart.waitFor();
+      await wishChart.waitFor();
+      assert(await eolChart.getByText("Now", { exact: true }).isVisible(), `${at}: EOL timeline missing "Now"`);
+      assert((await eolChart.locator("g[role='button']").count()) === 1, `${at}: EOL timeline expected 1 bucket`);
       assert((await count(eol, 1, "Inventory").textContent()) === "1", `${at}: end of life does not count 1`);
-      const wished = await figures();
-      assert(wished === JSON.stringify([["1", "item"], ["$20", "total"]]), `${at}: the wishlist shows ${wished}`);
+      assert(await wishes.getByText(/1 item · \$20/).isVisible(), `${at}: wishlist summary missing 1 item · $20`);
+      assert(await wishChart.getByText("Now", { exact: true }).isVisible(), `${at}: Wishlist timeline missing "Now"`);
+      assert((await wishChart.locator("g[role='button']").count()) === 1, `${at}: Wishlist timeline expected 1 point`);
+      assert((await count(wishes, 1, "Wishlist").textContent()) === "1", `${at}: wishlist does not count 1`);
       const old = JSON.stringify(await rows(purgatory));
       assert(old === JSON.stringify([["Only staged", "Today"]]), `${at}: Purgatory shows ${old}`);
       assert((await count(purgatory, 1, "Purgatory").textContent()) === "1", `${at}: Purgatory does not count 1`);
+      if (width !== 390) await checkTopTileBodies144(at);
     }
     for (const url of [`/api/items/${owned.item.id}`, `/api/items/${staged.item.id}`, `/api/wishlist/${wish.item.id}`]) {
       const r = await fivePage.request.delete(`${base}${url}`);
@@ -1611,7 +1703,7 @@ try {
   });
 
   await step("the dashboard tiles show what needs attention", async () => {
-    const { year, quarter, month, due, label } = await quarterStart();
+    const { year, month, due } = await quarterStart();
     for (const [name, currentValue] of [["Due A", 80], ["Due B"], ["Due C", 0], ["Due D", 5]]) {
       await fiveAdd("/api/items", { name, category: "furniture", currentValue, offloadedDate: due });
     }
@@ -1623,16 +1715,12 @@ try {
         offloadedDate: `${year + 2 + i}-${month}-01`,
       });
     }
-    const expectedEol = [
-      ["Due A", label],
-      ["Due B", label],
-      ["Due C", label],
-      ["Due D", label],
-      ["Due later", `${year + 2} Q${quarter}`],
-      ...Array.from({ length: 5 }, (_, i) => [`Future ${String(i + 1).padStart(2, "0")}`, `${year + 3 + i} Q${quarter}`]),
-    ];
-    for (const [name, price] of [["Dear wish", 300], ["Free wish", 0], ["Unpriced wish"]]) {
-      await fiveAdd("/api/wishlist", { name, price });
+    for (const [name, price, cooldownDays] of [
+      ["Dear wish", 300, 30],
+      ["Free wish", 0, 0],
+      ["Unpriced wish", undefined, 15],
+    ]) {
+      await fiveAdd("/api/wishlist", { name, price, cooldownDays });
     }
     for (const [i, name] of ["Old A", "Old B", "Old C", "Old D"].entries()) {
       const { item } = await fiveAdd("/api/items", { name, category: "furniture" });
@@ -1645,14 +1733,23 @@ try {
       const at = `at ${width}px`;
       await dashboard(width);
       await notCut(at);
-      const soon = JSON.stringify(await rows(eol));
-      assert(soon === JSON.stringify(expectedEol), `${at}: end of life shows ${soon}`);
+      await eolChart.waitFor();
+      await wishChart.waitFor();
       assert((await count(eol, 12, "Inventory").textContent()) === "12", `${at}: end of life does not count 12`);
-      const wished = await figures();
-      assert(
-        wished === JSON.stringify([["3", "items"], ["$300", "total · 1 without a price"]]),
-        `${at}: the wishlist shows ${wished}`
-      );
+      const eolBuckets = await eolChart.locator("g[role='button']").count();
+      assert(eolBuckets === 9, `${at}: EOL timeline has ${eolBuckets} buckets, expected 9`);
+      const eolAxisLeft = await eolChart.getByText("Now", { exact: true }).boundingBox();
+      const eolAxisRight = await eolChart.locator("text").nth(1).boundingBox();
+      assert(eolAxisLeft.x < eolAxisRight.x, `${at}: EOL axis "Now" is not left of end label`);
+
+      assert((await count(wishes, 3, "Wishlist").textContent()) === "3", `${at}: wishlist does not count 3`);
+      assert(await wishes.getByText(/3 items · \$300/).isVisible(), `${at}: wishlist status missing 3 items · $300`);
+      const wishPoints = await wishChart.locator("g[role='button']").count();
+      assert(wishPoints === 3, `${at}: wishlist timeline has ${wishPoints} points, expected 3`);
+      const wishAxisLeft = await wishChart.getByText("Now", { exact: true }).boundingBox();
+      const wishAxisRight = await wishChart.locator("text").nth(1).boundingBox();
+      assert(wishAxisLeft.x < wishAxisRight.x, `${at}: Wishlist axis "Now" is not left of end label`);
+
       const old = await rows(purgatory);
       assert(old.map(([name]) => name).join() === "Old A,Old B,Old C", `${at}: Purgatory shows ${JSON.stringify(old)}`);
       const days = old.map(([, figure]) => Number(/^(\d+) days$/.exec(figure)?.[1]));
@@ -1664,6 +1761,7 @@ try {
           assert(height >= 44, `a row is ${height}px tall at 390px`);
         }
       } else {
+        await checkTopTileBodies144(at);
         const heights = await Promise.all([eol, wishes, purgatory].map(async (c) => (await c.boundingBox()).height));
         assert(
           Math.abs(heights[0] - heights[1]) <= 1 && Math.abs(heights[1] - heights[2]) <= 1,
@@ -1673,7 +1771,7 @@ try {
     }
     await dashboard(1440, 560);
     const shortTall = await fivePage.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
-    assert(shortTall <= 0, `at 1440×560 the page scrolls down by ${shortTall}px with 10 EOL items`);
+    assert(shortTall <= 0, `at 1440×560 the page scrolls down by ${shortTall}px with 12 EOL items`);
   });
 
   await step("the dashboard tiles lead to their items", async () => {
@@ -1683,13 +1781,13 @@ try {
       await fivePage.waitForURL(url);
     };
     const titled = (name) => fivePage.getByRole("heading", { name, exact: true }).waitFor();
-    await follow(eol.getByRole("link", { name: /^Due A/ }), /\/items\/\d+$/);
-    await titled("Due A");
     await follow(count(eol, 12, "Inventory"), `${base}/items?sort=offloaded&direction=asc`);
     const first = fivePage.locator("tbody tr").first();
     await first.waitFor();
     assert(/Due A/.test(await first.textContent()), `the first row is ${await first.textContent()}`);
-    await follow(wishes.locator('a[href="/wishlist"]'), `${base}/wishlist`);
+    await follow(eolChart.locator("g[role='button']").first(), `${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
+    await follow(count(wishes, 3, "Wishlist"), `${base}/wishlist`);
+    await follow(wishChart.locator("g[role='button']").first(), `${base}/wishlist`);
     await follow(purgatory.getByRole("link", { name: /^Old A/ }), /\/items\/\d+$/);
     await titled("Old A");
     await follow(count(purgatory, 4, "Purgatory"), `${base}/purgatory`);
@@ -2205,6 +2303,27 @@ try {
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
+  await step("arrow keys paginate lists unless typing or in a dialog", async () => {
+    for (const [url, searchId] of [["/items", "#q"], ["/wishlist", "#wishlist-q"]]) {
+      await searchFor(page, url, "Paged");
+      await page.getByText(/Showing 1–15 of 16 items/).waitFor();
+      await page.locator(searchId).focus();
+      await page.keyboard.press("ArrowRight");
+      await page.getByText(/Showing 1–15 of 16 items/).waitFor();
+      await page.locator(searchId).blur();
+      await page.locator("tbody tr").first().getByTitle("Click to edit item").click();
+      await page.getByRole("dialog").waitFor();
+      await page.keyboard.press("ArrowRight");
+      await page.getByText(/Showing 1–15 of 16 items/).waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+      await page.keyboard.press("ArrowRight");
+      await page.getByText(/Showing 16–16 of 16 items/).waitFor();
+      await page.keyboard.press("ArrowLeft");
+      await page.getByText(/Showing 1–15 of 16 items/).waitFor();
+    }
+  });
+
   await step("inventory Add button has transparent background", async () => {
     for (const width of [1440, 1024, 390]) {
       await page.setViewportSize({ width, height: 900 });
@@ -2273,7 +2392,7 @@ try {
         await img.scrollIntoViewIfNeeded();
         await until(async () => (await img.evaluate((el) => el.naturalWidth)) === 96, `${url} at ${width}px: no small photo`);
         assert(!downloads.includes(`/api/photos/${photoPath}`), `${url} at ${width}px downloaded the original`);
-        const expected = width >= 1280 ? 42 : width >= 640 ? 28 : url === "/wishlist" ? 36 : null;
+        const expected = width >= 1280 ? 63 : width >= 640 ? 28 : url === "/wishlist" ? 36 : null;
         if (expected !== null) {
           const box = await img.evaluate((el) => {
             const { width: w, height: h } = el.parentElement.getBoundingClientRect();
@@ -2890,6 +3009,113 @@ try {
         `${label} corners are not transparent`
       );
       assert(alphaAt(Math.floor(w / 2), Math.floor(h / 2)) === 255, `${label} center is not opaque`);
+    }
+
+    // GOSMPL-93: duplicate of a -tw.webp item preserves -tw.webp + transparent 96x96 WebP thumb
+    const { item: dup } = await api(`/api/items/${id}/duplicate`, {});
+    assert(dup.photoPath !== body.photoPath && /-tw\.webp$/.test(dup.photoPath), `unexpected dup photoPath: ${dup.photoPath}`);
+    for (const [label, url, checkSize] of [
+      ["dup cutout", `/api/photos/${dup.photoPath}`, false],
+      ["dup thumb", thumbUrl(dup.photoPath), true],
+    ]) {
+      const resp = await get(url);
+      assert(resp.status() === 200, `${label} ${url} returned ${resp.status()}`);
+      assert(resp.headers()["content-type"] === "image/webp", `${label} content-type: ${resp.headers()["content-type"]}`);
+      const decoded = await sharp(await resp.body()).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const w = decoded.info.width;
+      const h = decoded.info.height;
+      if (checkSize) assert(w === 96 && h === 96, `${label} size is ${w}x${h}, expected 96x96`);
+      const alphaAt = (px, py) => decoded.data[(py * w + px) * 4 + 3];
+      assert(alphaAt(0, 0) === 0 && alphaAt(w - 1, h - 1) === 0, `${label} corners are not transparent`);
+      assert(alphaAt(Math.floor(w / 2), Math.floor(h / 2)) === 255, `${label} center is not opaque`);
+    }
+
+    // GOSMPL-93: white-background upload on POST /api/wishlist/[id]/photo returns -tw.webp + transparent 96x96 WebP /thumb
+    const { item: whiteWish } = await api("/api/wishlist", { name: "White-bg wish" });
+    const wishRes = await uploadWish(whiteWish.id, {
+      photo: { name: "wish-lamp.jpg", mimeType: "image/jpeg", buffer: jpeg },
+    });
+    assert(typeof wishRes.photoPath === "string" && /-tw\.webp$/.test(wishRes.photoPath), `unexpected wish photoPath: ${wishRes.photoPath}`);
+    for (const [label, url, checkSize] of [
+      ["wish cutout", `/api/photos/${wishRes.photoPath}`, false],
+      ["wish thumb", thumbUrl(wishRes.photoPath), true],
+    ]) {
+      const resp = await get(url);
+      assert(resp.status() === 200, `${label} ${url} returned ${resp.status()}`);
+      assert(resp.headers()["content-type"] === "image/webp", `${label} content-type: ${resp.headers()["content-type"]}`);
+      const decoded = await sharp(await resp.body()).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const w = decoded.info.width;
+      const h = decoded.info.height;
+      if (checkSize) assert(w === 96 && h === 96, `${label} size is ${w}x${h}, expected 96x96`);
+      const alphaAt = (px, py) => decoded.data[(py * w + px) * 4 + 3];
+      assert(alphaAt(0, 0) === 0 && alphaAt(w - 1, h - 1) === 0, `${label} corners are not transparent`);
+      assert(alphaAt(Math.floor(w / 2), Math.floor(h / 2)) === 255, `${label} center is not opaque`);
+    }
+  });
+
+  await step("/share recovered metric fits HTML tile and 1200x630 canvas card", async () => {
+    const bigSale = await addItem("Grand piano", { purchasePrice: 150000, currentValue: 125000 });
+    await api(`/api/items/${bigSale}/offload`, { disposition: "sold", amount: 125000, date: "2026-06-01" });
+    const { lifetimeSalesEarnings } = await (await page.request.get(`${base}/api/stats`)).json();
+    const expectedRecovered = `$${Math.round(lifetimeSalesEarnings).toLocaleString("en-US")}`;
+    assert(lifetimeSalesEarnings >= 125000, `expected >= 125000 recovered, got ${lifetimeSalesEarnings}`);
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/share`);
+      await page.getByText(expectedRecovered, { exact: true }).first().waitFor();
+      const htmlOverflow = await page.evaluate((text) => {
+        const val = [...document.querySelectorAll("span")].find((s) => s.textContent?.trim() === text);
+        if (!val) return "missing recovered value span";
+        const tile = val.parentElement;
+        const grid = tile.parentElement;
+        if (tile.scrollWidth > tile.clientWidth + 1) return `tile overflows (${tile.scrollWidth} > ${tile.clientWidth})`;
+        const valRect = val.getBoundingClientRect();
+        const tileRect = tile.getBoundingClientRect();
+        const gridRect = grid.getBoundingClientRect();
+        if (valRect.right > tileRect.right + 1) return `value overflows tile (${valRect.right} > ${tileRect.right})`;
+        if (tileRect.right > gridRect.right + 1) return `tile overflows grid (${tileRect.right} > ${gridRect.right})`;
+        return null;
+      }, expectedRecovered);
+      assert(!htmlOverflow, `at ${width}px: ${htmlOverflow}`);
+      assert((await sideways(page)) <= 0, `/share scrolls sideways at ${width}px`);
+    }
+    const canvasCheck = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const canvas = document.querySelector("canvas");
+      if (!canvas || canvas.width !== 1200 || canvas.height !== 630) {
+        return `unexpected canvas size ${canvas?.width}x${canvas?.height}`;
+      }
+      const ctx = canvas.getContext("2d");
+      // 3rd card ("CASH RECOVERED"): x = 80 + 2*(242+24) = 612, w = 242, y = 300, h = 190
+      // Check inner right margin [x+w-16 .. x+w-3] across value band [y+60 .. y+120] is still white card fill
+      const rightEdge = ctx.getImageData(612 + 242 - 14, 300 + 60, 10, 60).data;
+      for (let i = 0; i < rightEdge.length; i += 4) {
+        if (rightEdge[i] < 245 || rightEdge[i + 1] < 245 || rightEdge[i + 2] < 245) {
+          return `recovered text spilled near right border (rgb ${rightEdge[i]},${rightEdge[i + 1]},${rightEdge[i + 2]})`;
+        }
+      }
+      return null;
+    });
+    assert(!canvasCheck, canvasCheck);
+    await page.setViewportSize(DESKTOP);
+  });
+
+  await step("public and account pages contain no open-source or self-host copy", async () => {
+    for (const url of ["/privacy", "/terms", "/account"]) {
+      await page.goto(`${base}${url}`);
+      await page.waitForLoadState("networkidle");
+      const text = await page.evaluate(() => document.body.innerText);
+      assert(!/open-source|open source|\bMIT\b|self-host/i.test(text), `${url} still mentions open-source/MIT/self-host`);
+    }
+    const guest = await browser.newContext({ viewport: DESKTOP });
+    try {
+      const gp = await guest.newPage();
+      await gp.goto(`${base}/welcome`);
+      await gp.waitForLoadState("networkidle");
+      const welcomeText = await gp.evaluate(() => document.body.innerText);
+      assert(!/open-source|open source|\bMIT\b|self-host/i.test(welcomeText), `/welcome still mentions open-source/MIT/self-host`);
+    } finally {
+      await guest.close();
     }
   });
 

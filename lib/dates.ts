@@ -112,6 +112,36 @@ function dayNumber(value: string | null | undefined): number | null {
   return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / MS_PER_DAY : null;
 }
 
+/** Add `days` calendar days to a "YYYY-MM-DD" string without using local TZ or toISOString(). */
+export function addDaysToDate(dateOnly: string, days: number): string | null {
+  if (!Number.isFinite(days)) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateOnly.trim());
+  if (!m) return null;
+  const y = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const base = new Date(Date.UTC(y, month - 1, day));
+  if (
+    base.getUTCFullYear() !== y ||
+    base.getUTCMonth() !== month - 1 ||
+    base.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  const dt = new Date(Date.UTC(y, month - 1, day + Math.trunc(days)));
+  const ry = String(dt.getUTCFullYear()).padStart(4, "0");
+  const rm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const rd = String(dt.getUTCDate()).padStart(2, "0");
+  return `${ry}-${rm}-${rd}`;
+}
+
+/** Whole calendar days from `b` to `a` (`dayNumber(a) - dayNumber(b)`). */
+export function dayDiff(a: string, b: string): number | null {
+  const da = dayNumber(a);
+  const db = dayNumber(b);
+  return da === null || db === null ? null : da - db;
+}
+
 /** The current calendar quarter in `tz`, e.g. "Q4 2026". */
 export function currentQuarterIn(tz: string, now: Date = new Date()): string {
   const [year, month] = todayIn(tz, now).split("-").map(Number);

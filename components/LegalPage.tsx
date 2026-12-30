@@ -13,8 +13,7 @@ export function LegalPage({ title, children }: { title: string; children: React.
       <h1 className="display mt-4 text-3xl sm:text-4xl">{title}</h1>
       <p className="mt-2 text-[13px] text-muted">Last updated 23 December 2026.</p>
       <p className="mt-4 text-sm leading-relaxed text-ink-soft">
-        This page describes gosmpl.app. smpl. is open source: a self-hosted copy is run by its own operator,
-        who decides how it handles data and on what terms.
+        This page describes gosmpl.app.
       </p>
       {OPERATOR_NAME && <p className="mt-3 text-sm text-ink-soft">gosmpl.app is run by {OPERATOR_NAME}.</p>}
       {children}

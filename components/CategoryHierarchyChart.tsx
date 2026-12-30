@@ -15,14 +15,14 @@ interface CategoryHierarchyChartProps {
 
 // Warm editorial palette for category & subcategory flows (works in light & dark mode)
 const FLOW_COLORS = [
-  "#5a7d5c", // moss / accent
-  "#b86b4b", // clay / terracotta
-  "#4f759b", // slate blue
-  "#c28e3a", // ochre / amber
-  "#7b6b9e", // muted plum
-  "#4c8b87", // sage teal
-  "#a65b6e", // dusty rose
-  "#6e7a58", // olive
+  "#3f6b43", // moss / accent
+  "#a84f30", // clay / terracotta
+  "#355e87", // slate blue
+  "#a67119", // ochre / amber
+  "#65518c", // muted plum
+  "#2d706b", // sage teal
+  "#914155", // dusty rose
+  "#53613c", // olive
 ];
 
 function getColor(idx: number): string {
@@ -265,7 +265,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
       textAnchor="end"
       dominantBaseline="central"
       fontSize={11 / scale}
-      className="pointer-events-none fill-chart-ink"
+      className="cursor-pointer fill-chart-ink"
     >
       {shortLabel(label)}
     </text>
@@ -463,10 +463,20 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                       sub.yBot
                     )}
                     fill={sub.color}
-                    fillOpacity={isActive ? 0.52 : isDimmed ? 0.1 : 0.32}
+                    style={{
+                      fillOpacity: isActive
+                        ? "var(--flow-ribbon-active-opacity)"
+                        : isDimmed
+                        ? "var(--flow-ribbon-dim-opacity)"
+                        : "var(--flow-ribbon-opacity)",
+                      strokeOpacity: isActive
+                        ? "var(--flow-ribbon-active-opacity)"
+                        : isDimmed
+                        ? "var(--flow-ribbon-dim-opacity)"
+                        : "var(--flow-ribbon-stroke-opacity)",
+                    }}
                     stroke={sub.color}
-                    strokeOpacity={isActive ? 0.75 : 0.3}
-                    strokeWidth="0.75"
+                    strokeWidth="1"
                     className="cursor-pointer transition-all duration-150"
                     onMouseEnter={() => {
                       setHoveredCat(drilledLayout.category);
@@ -495,7 +505,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                   height={rootH}
                   rx={3}
                   fill={drilledLayout.color}
-                  fillOpacity={0.92}
+                  fillOpacity={0.96}
                   className="stroke-card"
                   strokeWidth="1"
                 />
@@ -528,7 +538,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                       height={h}
                       rx={2}
                       fill={sub.color}
-                      fillOpacity={isDimmed ? 0.35 : 0.9}
+                      fillOpacity={isDimmed ? 0.45 : 0.96}
                       className="stroke-card transition-opacity duration-150"
                       strokeWidth="1"
                     />
@@ -557,10 +567,20 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                         sub.yBot
                       )}
                       fill={sub.color}
-                      fillOpacity={isActive ? 0.52 : isDimmed ? 0.1 : 0.32}
+                      style={{
+                        fillOpacity: isActive
+                          ? "var(--flow-ribbon-active-opacity)"
+                          : isDimmed
+                          ? "var(--flow-ribbon-dim-opacity)"
+                          : "var(--flow-ribbon-opacity)",
+                        strokeOpacity: isActive
+                          ? "var(--flow-ribbon-active-opacity)"
+                          : isDimmed
+                          ? "var(--flow-ribbon-dim-opacity)"
+                          : "var(--flow-ribbon-stroke-opacity)",
+                      }}
                       stroke={sub.color}
-                      strokeOpacity={isActive ? 0.75 : 0.3}
-                      strokeWidth="0.75"
+                      strokeWidth="1"
                       className="cursor-pointer transition-all duration-200"
                       onMouseEnter={() => {
                         setHoveredCat(cat.category);
@@ -598,7 +618,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                       height={h}
                       rx={2}
                       fill={cat.color}
-                      fillOpacity={isDimmed ? 0.35 : 0.9}
+                      fillOpacity={isDimmed ? 0.45 : 0.96}
                       className="stroke-card transition-opacity duration-200"
                       strokeWidth="1"
                     />
@@ -634,7 +654,7 @@ function CategorySankey({ hierarchy, currency }: CategoryHierarchyChartProps) {
                         height={h}
                         rx={2}
                         fill={sub.color}
-                        fillOpacity={isDimmed ? 0.35 : 0.9}
+                        fillOpacity={isDimmed ? 0.45 : 0.96}
                         className="stroke-card transition-opacity duration-200"
                         strokeWidth="1"
                       />

@@ -40,3 +40,19 @@ export function formatShareMoney(n: number, currency = "USD"): string {
     return `$${rounded.toLocaleString("en-US")}`;
   }
 }
+
+/**
+ * Pick the largest even font size in `[minPx, maxPx]` whose measured width
+ * fits within `maxWidth`, clamping at `minPx`.
+ */
+export function fitTextFontSize(
+  measure: (fontPx: number) => number,
+  maxWidth: number,
+  maxPx = 44,
+  minPx = 20
+): number {
+  for (let px = maxPx; px > minPx; px -= 2) {
+    if (measure(px) <= maxWidth) return px;
+  }
+  return minPx;
+}
