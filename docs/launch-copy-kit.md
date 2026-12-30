@@ -66,7 +66,7 @@ Tech stack:
 - Automated daily backups (raw SQLite snapshot + structured JSON dump)
 - Zero ad tracking or third-party behavioral analytics scripts
 
-The 30-day wishlist cooldown, money-not-spent tracker, core inventory, and a JSON download are free forever. Pro ($4.29/mo) unlocks unlimited custom categories and subcategories, plus spreadsheet and zip export. Docker self-hosting is in the repo.
+The 30-day wishlist cooldown, money-not-spent tracker, core inventory, and a JSON download are free forever. Pro ($4.29/mo or $34.99/yr) unlocks unlimited custom categories and subcategories, plus spreadsheet and zip export.
 
 Would love any feedback on the UI or the cooldown flow!
 ```

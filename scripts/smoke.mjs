@@ -1849,7 +1849,7 @@ try {
     }
   });
 
-  await step("the end of life count opens only this quarter's items", async () => {
+  await step("the end of life Now filter includes overdue and this quarter's items", async () => {
     const { year, month } = await quarterStart();
     for (let i = 1; i <= 16; i++) {
       await fiveAdd("/api/items", {
@@ -1858,7 +1858,7 @@ try {
         offloadedDate: `${year - 1}-${month}-01`,
       });
     }
-    const label = `Showing items with end of life this quarter (${await currentQuarter()})`;
+    const label = `Showing items with end of life this quarter or earlier (${await currentQuarter()})`;
     const bar = fivePage.getByText(label, { exact: true });
     /** The names in the list, whether it is a table or cards. */
     const listed = () =>
@@ -1875,19 +1875,36 @@ try {
       await fivePage.setViewportSize({ width, height: 900 });
       await fivePage.goto(`${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
       await fivePage.waitForLoadState("networkidle");
-      await until(async () => (await listed()).join() === "Due A,Due B,Due C,Due D", `${at}: the list is not this quarter's`);
+      await fivePage.getByText(/Showing 1–15 of 20 items/).waitFor();
+      await until(async () => {
+        const rows = await listed();
+        return rows.length === 15 && rows[0] === "Overdue 01" && rows[14] === "Overdue 15";
+      }, `${at}: page 1 is not Overdue 01..15`);
+      if (width === 1440) {
+        await fivePage.getByRole("button", { name: "Next", exact: true }).click();
+        await until(
+          async () => (await listed()).join() === "Overdue 16,Due A,Due B,Due C,Due D",
+          `${at}: page 2 is not Overdue 16 + Due A..D`
+        );
+      }
     };
     const everything = async (at) => {
       await bar.waitFor({ state: "hidden" });
       await until(async () => {
         const all = await listed();
-        return all.length === 15 && all[0] === "Overdue 01";
+        const text = await fivePage.locator("main").textContent();
+        return all.length === 15 && all[0] === "Overdue 01" && !/Showing 1–15 of 20 items/.test(text ?? "");
       }, `${at}: the list is not everything`);
     };
     await dashboard(1440);
     await count(eol, 28, "Inventory").click();
     await fivePage.waitForURL(`${base}/items?sort=offloaded&direction=asc`);
     await everything("from EOL count link");
+    await dashboard(1440);
+    await eolChart.locator("g[role='button']").first().click();
+    await fivePage.waitForURL(`${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
+    await bar.waitFor();
+    await fivePage.getByText(/Showing 1–15 of 20 items/).waitFor();
     for (const width of WIDTHS) {
       const at = `at ${width}px`;
       await onlyDue(width, at);

@@ -14,9 +14,9 @@ To build, test or preview it, read [DEVELOPMENT.md](DEVELOPMENT.md). No Mac is n
 - **Widget:** money not spent, and what to decide next
 - **Notifications:** when a cooldown or purgatory wait ends
 
-It connects to `https://gosmpl.app`. If you host smpl. yourself, tap "I host smpl. myself" on the sign-in screen and enter your address.
+It connects to `https://gosmpl.app`.
 
-Left out: import, billing, sharing lists and social sign-in.
+Left out: import, billing and sharing lists.
 
 Notifications are planned on the phone. A change made on the web, or from the share sheet, reaches them the next time the app opens.
 

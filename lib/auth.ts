@@ -159,8 +159,7 @@ function secretMatches(provided: string, secret: string): boolean {
  * True when the request is allowed to run operator-only endpoints
  * (backups, storage cleanup, analytics summary, cron jobs):
  *  - it carries CRON_SECRET as `Authorization: Bearer <secret>` or `x-cron-secret`, or
- *  - it is signed in as ADMIN_USER_ID (default 1, the first account — right for
- *    single-owner self-hosted installs).
+ *  - it is signed in as ADMIN_USER_ID (default 1, the operator account).
  */
 export function isAdminRequest(req: Request, user: User | null): boolean {
   const secret = process.env.CRON_SECRET;

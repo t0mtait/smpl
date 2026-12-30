@@ -35,7 +35,7 @@ export interface InventoryFilters {
   category: string;
   subcategory?: string;
   acquired?: string;
-  /** "this_quarter" keeps items whose Est. EOL is in the current quarter. Anything else keeps all. */
+  /** "this_quarter" keeps items whose Est. EOL is in or before the current quarter (due now or overdue). Anything else keeps all. */
   endOfLife?: string;
 }
 
@@ -252,7 +252,10 @@ export function filterItems(
       const itemOrder = quarterToOrder(item.purchaseDate);
       if (itemOrder !== targetAcquiredOrder) return false;
     }
-    if (dueOrder !== null && quarterToOrder(item.offloadedDate) !== dueOrder) return false;
+    if (dueOrder !== null) {
+      const itemOrder = quarterToOrder(item.offloadedDate);
+      if (itemOrder === null || itemOrder > dueOrder) return false;
+    }
     if (filters.status !== "all") {
       const key = itemStatusRankKey(item);
       const isOffloaded = isOffloadedItem(item);

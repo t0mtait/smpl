@@ -15,13 +15,11 @@ final class SessionStore: ObservableObject {
     @Published private(set) var user: User?
     @Published private(set) var providers = AuthProvidersResponse(google: false, apple: false)
     @Published var lastError: String?
-    @Published var serverURLString: String
 
     let api: APIClient
 
     init() {
         Self.adoptOldCookies()
-        serverURLString = AppConfig.server
         api = AppConfig.makeClient()
     }
 
@@ -46,7 +44,6 @@ final class SessionStore: ObservableObject {
 
     func signIn(email: String, password: String) async -> Bool {
         lastError = nil
-        guard applyServerURL() else { return false }
         do {
             signedIn(try await api.login(email: email, password: password))
             return true
@@ -58,7 +55,6 @@ final class SessionStore: ObservableObject {
 
     func register(email: String, password: String, name: String) async -> Bool {
         lastError = nil
-        guard applyServerURL() else { return false }
         do {
             signedIn(try await api.register(email: email, password: password, name: name))
             return true
@@ -69,12 +65,8 @@ final class SessionStore: ObservableObject {
     }
 
     func loadProviders() async {
-        guard let url = AppConfig.serverURL(serverURLString) else {
-            providers = AuthProvidersResponse(google: false, apple: false)
-            return
-        }
         do {
-            providers = try await APIClient(baseURL: url, cookies: AppConfig.cookies).authProviders()
+            providers = try await api.authProviders()
         } catch {
             if !APIClientError.isCancellation(error) {
                 providers = AuthProvidersResponse(google: false, apple: false)
@@ -84,7 +76,6 @@ final class SessionStore: ObservableObject {
 
     func prepareGoogleSignInURL() -> URL? {
         lastError = nil
-        guard applyServerURL() else { return nil }
         return URL(string: "/api/auth/oauth/google?client=ios", relativeTo: api.baseURL)?.absoluteURL
     }
 
@@ -110,7 +101,6 @@ final class SessionStore: ObservableObject {
 
     func signInWithApple(identityToken: String, nonce: String, name: String?) async -> Bool {
         lastError = nil
-        guard applyServerURL() else { return false }
         do {
             signedIn(try await api.signInWithApple(identityToken: identityToken, nonce: nonce, name: name))
             return true
@@ -151,17 +141,6 @@ final class SessionStore: ObservableObject {
         phase = .signedOut
         Notifications.removeAll()
         WidgetBridge.clear()
-    }
-
-    private func applyServerURL() -> Bool {
-        guard let url = AppConfig.serverURL(serverURLString) else {
-            lastError = APIClientError.invalidURL.localizedDescription
-            return false
-        }
-        serverURLString = serverURLString.trimmed
-        AppConfig.server = serverURLString
-        api.updateBaseURL(url)
-        return true
     }
 
     /// 0.1 kept the session where the share sheet and widget cannot read it.
