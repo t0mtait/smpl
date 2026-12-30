@@ -10,7 +10,6 @@ struct SignInView: View {
     @State private var name = ""
     @State private var creatingAccount = false
     @State private var busy = false
-    @State private var showServer = AppConfig.server != AppConfig.defaultServer
     @State private var appleNonce: String?
 
     var body: some View {
@@ -33,12 +32,6 @@ struct SignInView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if let error = session.lastError {
                         ErrorBanner(message: error)
-                    }
-
-                    if showServer {
-                        SmplField(title: "Server", text: $session.serverURLString, keyboard: .URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
                     }
 
                     if creatingAccount {
@@ -118,17 +111,11 @@ struct SignInView: View {
                 }
                 .smplCard()
 
-                if !showServer {
-                    Button("I host smpl. myself") { showServer = true }
-                        .font(Theme.sans(12))
-                        .foregroundStyle(Theme.muted)
-                }
-
                 HStack(spacing: 16) {
-                    if let privacyURL = AppConfig.legalURL(path: "/privacy", base: session.serverURLString) {
+                    if let privacyURL = AppConfig.legalURL(path: "/privacy") {
                         Link("Privacy Policy", destination: privacyURL)
                     }
-                    if let termsURL = AppConfig.legalURL(path: "/terms", base: session.serverURLString) {
+                    if let termsURL = AppConfig.legalURL(path: "/terms") {
                         Link("Terms of Service", destination: termsURL)
                     }
                 }
@@ -138,9 +125,7 @@ struct SignInView: View {
             .padding(20)
         }
         .paperBackground()
-        .task(id: session.serverURLString) {
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
+        .task {
             await session.loadProviders()
         }
     }

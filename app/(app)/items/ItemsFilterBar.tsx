@@ -158,7 +158,7 @@ export function ItemsFilterBar({
       {endOfLife !== "all" && (
         <ActiveFilter onClear={() => onEndOfLifeChange("all")}>
           Showing items with end of life{" "}
-          <strong className="text-ink font-semibold">this quarter ({currentQuarterIn(tz)})</strong>
+          <strong className="text-ink font-semibold">this quarter or earlier ({currentQuarterIn(tz)})</strong>
         </ActiveFilter>
       )}
     </>

@@ -368,17 +368,19 @@ function names(items: Item[]): string[] {
   );
   const thisQuarter = filterItems(due, { ...all, endOfLife: "this_quarter" }, "UTC", now);
 
-  eqList("end of life filter: only this quarter", names(thisQuarter), ["Due 1", "Due 2"]);
+  eqList("end of life filter: includes this quarter and overdue, excludes future and unset",
+    names(thisQuarter),
+    ["Due 1", "Due 2", "Due 3", "Due 5"]);
 
   eqList("end of life filter: all keeps everything",
     [filterItems(due, { ...all, endOfLife: "all" }, "UTC", now).length, filterItems(due, all, "UTC", now).length],
     [6, 6]);
 
   const newYear = new Date("2027-01-01T03:00:00Z");
-  const lastDay = [item({ id: 50, name: "Last Day", offloadedDate: "2026-12-31" })];
+  const firstDay = [item({ id: 50, name: "First Day", offloadedDate: "2027-01-01" })];
   eqList("end of life filter: the quarter is the account's own",
-    ["America/Halifax", "UTC"].map((tz) => filterItems(lastDay, { ...all, endOfLife: "this_quarter" }, tz, newYear).length),
-    [1, 0]);
+    ["America/Halifax", "UTC"].map((tz) => filterItems(firstDay, { ...all, endOfLife: "this_quarter" }, tz, newYear).length),
+    [0, 1]);
 
   eqList("end of life filter: combines with the search",
     names(filterItems([
@@ -392,6 +394,10 @@ function names(items: Item[]): string[] {
   eqList("end of life filter: the same items as the dashboard tile",
     [tile.total, tile.items.map((i) => i.id)],
     [allEol.length, allEol.slice(0, 10).map((i) => i.id)]);
+  const nowBucketIds = tile.timeline.find((p) => p.quartersFromNow === 0)?.items.map((i) => i.id) ?? [];
+  eqList("end of life filter: matches the dashboard Now bucket exactly",
+    sortItems(thisQuarter, { key: "offloaded", direction: "asc" }).map((i) => i.id),
+    nowBucketIds);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
