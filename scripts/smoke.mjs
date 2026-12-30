@@ -260,6 +260,7 @@ try {
   if (only !== "basics") {
     const dbConn = new DatabaseSync(path.join(dataDir, "smpl.db"));
     try {
+      dbConn.exec("PRAGMA busy_timeout = 5000;");
       dbConn.prepare("UPDATE users SET plan = 'premium' WHERE email = ?").run(EMAIL);
     } finally {
       dbConn.close();
@@ -401,6 +402,7 @@ try {
     assert(blocked.status() === 403, `expected 403 for 6th category on free tier, got ${blocked.status()}`);
     const dbConn = new DatabaseSync(path.join(dataDir, "smpl.db"));
     try {
+      dbConn.exec("PRAGMA busy_timeout = 5000;");
       dbConn.prepare("UPDATE users SET plan = 'premium' WHERE email = ?").run(EMAIL);
     } finally {
       dbConn.close();
@@ -3068,8 +3070,12 @@ try {
     try {
       const { photoPath } = await upload(await addItem("Stored photo"), { photo: picture, thumb: small });
       const live = new DatabaseSync(path.join(dataDir, "smpl.db"));
-      live.prepare("VACUUM INTO ?").run(path.join(dir, "smpl.db"));
-      live.close();
+      try {
+        live.exec("PRAGMA busy_timeout = 5000;");
+        live.prepare("VACUUM INTO ?").run(path.join(dir, "smpl.db"));
+      } finally {
+        live.close();
+      }
       // An IP address keeps the bucket out of the host name, so nothing leaves the machine.
       down = await startServer(dir, {
         R2_ENDPOINT: `http://127.0.0.1:${await freePort()}`,
@@ -3487,6 +3493,7 @@ try {
     const tokenHash = crypto.createHash("sha256").update(rawCode).digest("hex");
     const dbConn = new DatabaseSync(path.join(dataDir, "smpl.db"));
     try {
+      dbConn.exec("PRAGMA busy_timeout = 5000;");
       const userRow = dbConn.prepare("SELECT id FROM users WHERE email = ?").get(EMAIL);
       assert(Boolean(userRow?.id), "fixture user not found in db");
       dbConn
