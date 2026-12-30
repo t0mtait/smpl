@@ -442,6 +442,26 @@ final class InventorySortingTests: XCTestCase {
         XCTAssertEqual(InventoryFilter.apply(items: sample, usage: .occasional).map(\.id), [3])
         XCTAssertEqual(InventoryFilter.apply(items: sample, usage: .rare, sortKey: .name, ascending: true).map(\.id), [2, 4])
     }
+
+    func testQualityFilter() {
+        let rated: [InventoryItem] = [
+            item(["id": 1, "name": "A", "quality": "high", "useFrequency": "daily"]),
+            item(["id": 2, "name": "B", "quality": " Top ", "useFrequency": "rare"]),
+            item(["id": 3, "name": "C", "quality": "Med"]),
+            item(["id": 4, "name": "D", "quality": "budget"]),
+            item(["id": 5, "name": "E", "quality": ""]),
+            item(["id": 6, "name": "F", "quality": "vintage"]),
+        ]
+        func ids(_ quality: InventoryQualityFilter, usage: InventoryUsageFilter = .all) -> [Int] {
+            InventoryFilter.apply(items: rated, usage: usage, quality: quality, sortKey: .name, ascending: true).map(\.id)
+        }
+        XCTAssertEqual(ids(.all), [1, 2, 3, 4, 5, 6])
+        XCTAssertEqual(ids(.high), [1, 2])
+        XCTAssertEqual(ids(.medium), [3])
+        XCTAssertEqual(ids(.low), [4])
+        XCTAssertEqual(ids(.unrated), [5, 6])
+        XCTAssertEqual(ids(.high, usage: .heavy), [1])
+    }
 }
 
 final class ModelDecodingTests: XCTestCase {

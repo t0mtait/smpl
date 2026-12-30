@@ -70,11 +70,6 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(item.currentValue, 0)
         XCTAssertEqual(item.quality.lowercased(), "high")
 
-        item = try await api.setLastUsed(id: item.id, date: "2026-12-29")
-        XCTAssertEqual(item.lastUsedAt, "2026-12-29")
-        item = try await api.setLastUsed(id: item.id, date: nil)
-        XCTAssertNil(item.lastUsedAt)
-
         item = try await api.uploadPhoto(itemID: item.id, PhotoUpload(jpeg: jpeg, thumb: jpeg.prefix(100)))
         let photo = try XCTUnwrap(item.photoPath)
         let full = try await api.photoData(path: photo, small: false)

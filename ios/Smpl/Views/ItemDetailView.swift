@@ -107,7 +107,9 @@ struct ItemDetailView: View {
             labeled("Acquired", Formatters.displayDate(item.purchaseDate))
             labeled("Paid", Formatters.money(item.purchasePrice, currency: session.currency))
             labeled("Value", Formatters.money(item.currentValue, currency: session.currency))
-            labeled("Last used", Formatters.displayDate(item.lastUsedAt))
+            if let used = item.lastUsedAt, !used.isEmpty {
+                labeled("Last used", Formatters.displayDate(used))
+            }
             if item.isPurgatory {
                 labeled("In Purgatory since", Formatters.displayDate(item.purgatoryDate))
             }
@@ -117,13 +119,6 @@ struct ItemDetailView: View {
 
     @ViewBuilder
     private func actions(_ item: InventoryItem) -> some View {
-        if !item.isOffloaded {
-            let usedToday = item.lastUsedAt.map { String($0.prefix(10)) } == Formatters.todayLocal()
-            action(usedToday ? "Used today" : "I used this today", icon: "IconCheck", color: Theme.accent, background: Theme.accentSoft) {
-                Task { await library.markUsedToday(item) }
-            }
-            .disabled(usedToday)
-        }
         if item.isOwned {
             action("Move to Purgatory", icon: "IconFlame", color: Theme.clay, background: Theme.claySoft) {
                 confirmPurgatory = true

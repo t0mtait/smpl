@@ -6,6 +6,7 @@ struct InventoryView: View {
     @State private var query = ""
     @State private var categoryFilter = "all"
     @State private var usageFilter: InventoryUsageFilter = .all
+    @State private var qualityFilter: InventoryQualityFilter = .all
     @State private var sortKey: InventorySortKey = .acquired
     @State private var sortAscending = false
     @State private var pendingPurgatory: InventoryItem?
@@ -26,13 +27,14 @@ struct InventoryView: View {
             query: query,
             category: categoryFilter,
             usage: usageFilter,
+            quality: qualityFilter,
             sortKey: sortKey,
             ascending: sortAscending
         )
     }
 
     private var filtersActive: Bool {
-        categoryFilter != "all" || usageFilter != .all
+        categoryFilter != "all" || usageFilter != .all || qualityFilter != .all
     }
 
     var body: some View {
@@ -64,6 +66,7 @@ struct InventoryView: View {
                                         Button("Clear filters") {
                                             categoryFilter = "all"
                                             usageFilter = .all
+                                            qualityFilter = .all
                                         }
                                         .font(Theme.sans(12, weight: .medium))
                                         .foregroundStyle(Theme.accent)
@@ -77,7 +80,7 @@ struct InventoryView: View {
                                         title: ownedAll.isEmpty ? "Nothing owned yet" : "No matches",
                                         message: ownedAll.isEmpty
                                             ? "Add something you own, or buy something from your wishlist."
-                                            : "Try a different name, category, or usage filter."
+                                            : "Try a different search or filter."
                                     )
                                 } else {
                                     VStack(spacing: 0) {
@@ -87,7 +90,6 @@ struct InventoryView: View {
                                             }
                                             .buttonStyle(.plain)
                                             .contextMenu {
-                                                Button("Used today") { Task { await library.markUsedToday(item) } }
                                                 Button("Move to Purgatory") { pendingPurgatory = item }
                                             }
                                             if item.id != owned.last?.id {
@@ -158,6 +160,19 @@ struct InventoryView: View {
                                     usageFilter = filter
                                 } label: {
                                     if usageFilter == filter {
+                                        Label(filter.label, systemImage: "checkmark")
+                                    } else {
+                                        Text(filter.label)
+                                    }
+                                }
+                            }
+                        }
+                        Section("Quality") {
+                            ForEach(InventoryQualityFilter.allCases) { filter in
+                                Button {
+                                    qualityFilter = filter
+                                } label: {
+                                    if qualityFilter == filter {
                                         Label(filter.label, systemImage: "checkmark")
                                     } else {
                                         Text(filter.label)
@@ -246,6 +261,16 @@ struct InventoryView: View {
                     ForEach(InventoryUsageFilter.allCases) { filter in
                         chip(filter.label, selected: usageFilter == filter) {
                             usageFilter = filter
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(InventoryQualityFilter.allCases) { filter in
+                        chip(filter.label, selected: qualityFilter == filter) {
+                            qualityFilter = filter
                         }
                     }
                 }

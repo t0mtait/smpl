@@ -62,12 +62,43 @@ enum InventoryUsageFilter: String, CaseIterable, Identifiable {
     }
 }
 
+enum InventoryQualityFilter: String, CaseIterable, Identifiable {
+    case all, high, medium, low, unrated
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .all: return "All quality"
+        case .high: return "High"
+        case .medium: return "Medium"
+        case .low: return "Low"
+        case .unrated: return "Not rated"
+        }
+    }
+
+    func matches(_ item: InventoryItem) -> Bool {
+        self == .all || self == Self.rating(item.quality)
+    }
+
+    /// Reads the same words as `qualityRank` on the web: imported items may say "Top" or "Budget".
+    private static func rating(_ quality: String) -> InventoryQualityFilter {
+        switch quality.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "high", "top": return .high
+        case "medium", "med": return .medium
+        case "low", "budget": return .low
+        default: return .unrated
+        }
+    }
+}
+
 enum InventoryFilter {
     static func apply(
         items: [InventoryItem],
         query: String = "",
         category: String = "all",
         usage: InventoryUsageFilter = .all,
+        quality: InventoryQualityFilter = .all,
         sortKey: InventorySortKey = .acquired,
         ascending: Bool = false
     ) -> [InventoryItem] {
@@ -80,7 +111,7 @@ enum InventoryFilter {
                 || item.subcategory.localizedCaseInsensitiveContains(trimmedQuery)
                 || item.brand.localizedCaseInsensitiveContains(trimmedQuery)
             let matchesCategory = category == "all" || item.category == category
-            return matchesQuery && matchesCategory && usage.matches(item)
+            return matchesQuery && matchesCategory && usage.matches(item) && quality.matches(item)
         }
         return filtered.sorted { compare($0, $1, sortKey: sortKey, ascending: ascending) }
     }
