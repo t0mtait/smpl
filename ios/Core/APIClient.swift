@@ -104,11 +104,10 @@ final class APIClient {
         return response.user
     }
 
-    func register(email: String, password: String, name: String) async throws -> User {
+    func register(email: String, password: String) async throws -> User {
         let response: AuthResponse = try await post("/api/auth/register", body: [
             "email": email,
             "password": password,
-            "name": name,
         ])
         return response.user
     }
@@ -203,17 +202,13 @@ final class APIClient {
         return response.categories
     }
 
-    func removeWishlistItem(id: Int, avoided: Bool = true) async throws -> SkipWishlistResponse {
-        let path = avoided ? "/api/wishlist/\(id)" : "/api/wishlist/\(id)?avoided=false"
-        return try await send(path: path, method: "DELETE")
+    /// `avoided=false`: the app removes wishes, it does not count them as money not spent.
+    func removeWishlistItem(id: Int) async throws -> RemoveWishlistResponse {
+        try await send(path: "/api/wishlist/\(id)?avoided=false", method: "DELETE")
     }
 
-    func skipWishlistItem(id: Int) async throws -> AvoidedTotals? {
-        try await removeWishlistItem(id: id, avoided: true).avoided
-    }
-
-    func restoreWishlistItem(_ item: WishlistItem, avoidedId: Int?) async throws -> RestoreWishlistResponse {
-        var itemBody: [String: Any] = [
+    func restoreWishlistItem(_ item: WishlistItem) async throws -> WishlistItem {
+        var body: [String: Any] = [
             "name": item.name,
             "category": item.category,
             "subcategory": item.subcategory,
@@ -225,13 +220,10 @@ final class APIClient {
             "price": item.price ?? NSNull(),
         ]
         if let photoPath = item.photoPath {
-            itemBody["photoPath"] = photoPath
+            body["photoPath"] = photoPath
         }
-        var body: [String: Any] = ["item": itemBody]
-        if let avoidedId {
-            body["avoidedId"] = avoidedId
-        }
-        return try await post("/api/wishlist/restore", body: body)
+        let response: WishlistItemResponse = try await post("/api/wishlist/restore", body: ["item": body])
+        return response.item
     }
 
     func convertWishlistItem(id: Int, purchasePrice: Double?) async throws -> InventoryItem {

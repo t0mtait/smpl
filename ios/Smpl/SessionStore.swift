@@ -53,10 +53,10 @@ final class SessionStore: ObservableObject {
         }
     }
 
-    func register(email: String, password: String, name: String) async -> Bool {
+    func register(email: String, password: String) async -> Bool {
         lastError = nil
         do {
-            signedIn(try await api.register(email: email, password: password, name: name))
+            signedIn(try await api.register(email: email, password: password))
             return true
         } catch {
             lastError = error.localizedDescription

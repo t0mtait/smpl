@@ -5,7 +5,6 @@ struct ProfileView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var appearance: AppearanceStore
     @EnvironmentObject private var library: LibraryStore
-    @EnvironmentObject private var router: AppRouter
     @Environment(\.openURL) private var openURL
 
     @State private var stats: ProfileStats?
@@ -38,248 +37,244 @@ struct ProfileView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { scroll in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if let error {
-                        ErrorBanner(message: error)
-                    }
-                    if let message {
-                        Text(message)
-                            .font(Theme.sans(13))
-                            .foregroundStyle(Theme.accent)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(12)
-                            .background(Theme.accentSoft)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    }
+        ScrollViewReader { scroll in
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let error {
+                    ErrorBanner(message: error)
+                }
+                if let message {
+                    Text(message)
+                        .font(Theme.sans(13))
+                        .foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Theme.accentSoft)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
 
-                    VStack(alignment: .leading, spacing: 0) {
-                        HStack(spacing: 14) {
-                            BrandMark(size: 48)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(session.user?.name.isEmpty == false ? session.user!.name : "Your account")
-                                    .font(Theme.display(24))
-                                    .foregroundStyle(Theme.ink)
-                                Text(session.user?.email ?? "")
-                                    .font(Theme.sans(13))
-                                    .foregroundStyle(Theme.muted)
+                VStack(alignment: .leading, spacing: 12) {
+                    sectionTitle("Profile")
+                    SmplField(title: "Name", text: $name)
+                    SmplField(title: "Email", text: $email, keyboard: .emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    if needsEmailPassword {
+                        SmplField(title: "Current password, to change email", text: $emailPassword, secure: true)
+                            .textContentType(.password)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("CURRENCY")
+                            .font(Theme.sans(11, weight: .semibold))
+                            .tracking(1.2)
+                            .foregroundStyle(Theme.muted)
+                        Picker("Currency", selection: $currency) {
+                            ForEach(Self.currencies, id: \.self) { code in
+                                Text(code).tag(code)
                             }
-                            Spacer()
                         }
-                        Divider().overlay(Theme.lineSoft)
-                            .padding(.vertical, 8)
-                        statRow("Owned", count(stats?.ownedCount))
-                        statRow("Wishlist", count(stats?.wishlistCount))
-                        statRow("Purgatory", count(stats?.purgatoryCount))
-                        statRow("Offloaded", count(stats?.offloadedCount))
-                        statRow("Value owned", Formatters.money(money?.totalValueOwned, currency: session.currency))
-                        statRow("Recorded spend", Formatters.money(money?.totalSpent, currency: session.currency))
-                        statRow("Money not spent", Formatters.money(library.hasLoaded ? library.avoided.total : nil, currency: session.currency))
-                        statRow("Lifetime sales", Formatters.money(money?.lifetimeSalesEarnings, currency: session.currency))
+                        .pickerStyle(.menu)
+                        .tint(Theme.ink)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(Theme.wash)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
-                    .smplCard()
+                    SmplPrimaryButton(
+                        title: saving ? "Saving…" : "Save profile",
+                        busy: saving,
+                        disabled: needsEmailPassword && emailPassword.isEmpty,
+                        action: { Task { await saveProfile() } }
+                    )
+                    Divider().overlay(Theme.lineSoft)
+                    Toggle("Notify me when a wait ends", isOn: $reminders)
+                        .font(Theme.sans(15))
+                        .foregroundStyle(Theme.ink)
+                        .tint(Theme.accent)
+                    if reminders && remindersDenied {
+                        Button("Notifications are off for GoSMPL. Open Settings") {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                        }
+                        .font(Theme.sans(12))
+                        .foregroundStyle(Theme.clay)
+                    }
+                }
+                .smplCard()
 
-                    NavigationLink {
-                        OffloadedView()
-                    } label: {
-                        HStack {
-                            Text("Offloaded items")
-                                .font(Theme.sans(15, weight: .medium))
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 14) {
+                        BrandMark(size: 48)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(session.user?.name.isEmpty == false ? session.user!.name : "Your account")
+                                .font(Theme.display(24))
                                 .foregroundStyle(Theme.ink)
-                            Spacer()
-                            SmplIcon(name: "IconChevronRight", size: 14)
+                            Text(session.user?.email ?? "")
+                                .font(Theme.sans(13))
                                 .foregroundStyle(Theme.muted)
                         }
-                        .contentShape(Rectangle())
-                        .smplCard()
+                        Spacer()
                     }
-                    .buttonStyle(.plain)
+                    Divider().overlay(Theme.lineSoft)
+                        .padding(.vertical, 8)
+                    statRow("Owned", count(stats?.ownedCount))
+                    statRow("Wishlist", count(stats?.wishlistCount))
+                    statRow("Purgatory", count(stats?.purgatoryCount))
+                    statRow("Offloaded", count(stats?.offloadedCount))
+                    statRow("Value owned", Formatters.money(money?.totalValueOwned, currency: session.currency))
+                    statRow("Recorded spend", Formatters.money(money?.totalSpent, currency: session.currency))
+                    statRow("Lifetime sales", Formatters.money(money?.lifetimeSalesEarnings, currency: session.currency))
+                }
+                .smplCard()
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionTitle("Profile")
-                        SmplField(title: "Name", text: $name)
-                        SmplField(title: "Email", text: $email, keyboard: .emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        if needsEmailPassword {
-                            SmplField(title: "Current password, to change email", text: $emailPassword, secure: true)
-                                .textContentType(.password)
-                        }
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("CURRENCY")
-                                .font(Theme.sans(11, weight: .semibold))
-                                .tracking(1.2)
-                                .foregroundStyle(Theme.muted)
-                            Picker("Currency", selection: $currency) {
-                                ForEach(Self.currencies, id: \.self) { code in
-                                    Text(code).tag(code)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                            .tint(Theme.ink)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
-                            .background(Theme.wash)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        }
-                        SmplPrimaryButton(
-                            title: saving ? "Saving…" : "Save profile",
-                            busy: saving,
-                            disabled: needsEmailPassword && emailPassword.isEmpty,
-                            action: { Task { await saveProfile() } }
-                        )
-                        Divider().overlay(Theme.lineSoft)
-                        Toggle("Notify me when a wait ends", isOn: $reminders)
-                            .font(Theme.sans(15))
+                NavigationLink {
+                    OffloadedView()
+                } label: {
+                    HStack {
+                        Text("Offloaded items")
+                            .font(Theme.sans(15, weight: .medium))
                             .foregroundStyle(Theme.ink)
-                            .tint(Theme.accent)
-                        if reminders && remindersDenied {
-                            Button("Notifications are off for GoSMPL. Open Settings") {
-                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                            }
-                            .font(Theme.sans(12))
-                            .foregroundStyle(Theme.clay)
-                        }
-                    }
-                    .smplCard()
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionTitle("Appearance")
-                        HStack(spacing: 8) {
-                            ForEach(AppearancePreference.allCases) { option in
-                                Button {
-                                    appearance.preference = option
-                                } label: {
-                                    Text(option.label)
-                                        .font(Theme.sans(13, weight: .medium))
-                                        .foregroundStyle(appearance.preference == option ? Theme.brandFg : Theme.inkSoft)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 8)
-                                        .background(appearance.preference == option ? Theme.brand : Theme.wash)
-                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        Text("Dark mode uses the same warm paper palette as the web app.")
-                            .font(Theme.sans(12))
+                        Spacer()
+                        SmplIcon(name: "IconChevronRight", size: 14)
                             .foregroundStyle(Theme.muted)
                     }
+                    .contentShape(Rectangle())
                     .smplCard()
+                }
+                .buttonStyle(.plain)
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionTitle("Password")
-                        if session.user?.hasPassword == true {
-                            SmplField(title: "Current password", text: $currentPassword, secure: true)
+                VStack(alignment: .leading, spacing: 12) {
+                    sectionTitle("Appearance")
+                    HStack(spacing: 8) {
+                        ForEach(AppearancePreference.allCases) { option in
+                            Button {
+                                appearance.preference = option
+                            } label: {
+                                Text(option.label)
+                                    .font(Theme.sans(13, weight: .medium))
+                                    .foregroundStyle(appearance.preference == option ? Theme.brandFg : Theme.inkSoft)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 8)
+                                    .background(appearance.preference == option ? Theme.brand : Theme.wash)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
                         }
-                        SmplField(title: "New password", text: $newPassword, secure: true)
-                        Button {
-                            Task { await savePassword() }
-                        } label: {
-                            Text("Update password")
-                                .font(Theme.sans(14, weight: .medium))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
-                                .foregroundStyle(newPassword.isEmpty ? Theme.muted : Theme.ink)
-                                .background(newPassword.isEmpty ? Theme.wash : Theme.card)
-                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .stroke(Theme.line, lineWidth: 1)
-                                )
-                        }
-                        .buttonStyle(SmplButtonStyle())
-                        .disabled(saving || newPassword.isEmpty)
                     }
-                    .smplCard()
+                    Text("Dark mode uses the same warm paper palette as the web app.")
+                        .font(Theme.sans(12))
+                        .foregroundStyle(Theme.muted)
+                }
+                .smplCard()
 
+                VStack(alignment: .leading, spacing: 12) {
+                    sectionTitle("Password")
+                    if session.user?.hasPassword == true {
+                        SmplField(title: "Current password", text: $currentPassword, secure: true)
+                    }
+                    SmplField(title: "New password", text: $newPassword, secure: true)
                     Button {
-                        Task { await session.signOut() }
+                        Task { await savePassword() }
                     } label: {
-                        Text("Sign out")
-                            .font(Theme.sans(15, weight: .medium))
+                        Text("Update password")
+                            .font(Theme.sans(14, weight: .medium))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .foregroundStyle(Theme.inkSoft)
-                            .background(Theme.card)
+                            .padding(.vertical, 10)
+                            .foregroundStyle(newPassword.isEmpty ? Theme.muted : Theme.ink)
+                            .background(newPassword.isEmpty ? Theme.wash : Theme.card)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                                     .stroke(Theme.line, lineWidth: 1)
                             )
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        deleteConfirmation = ""
-                        deletePassword = ""
-                        deleteError = nil
-                        showDeleteSheet = true
-                    } label: {
-                        Text("Delete account")
-                            .font(Theme.sans(15, weight: .medium))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .foregroundStyle(Theme.danger)
-                            .background(Theme.dangerSoft)
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-
-                    HStack(spacing: 16) {
-                        if let privacyURL = AppConfig.legalURL(path: "/privacy") {
-                            Link("Privacy Policy", destination: privacyURL)
-                        }
-                        if let termsURL = AppConfig.legalURL(path: "/terms") {
-                            Link("Terms of Service", destination: termsURL)
-                        }
-                    }
-                    .font(Theme.sans(12))
-                    .foregroundStyle(Theme.muted)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 4)
+                    .buttonStyle(SmplButtonStyle())
+                    .disabled(saving || newPassword.isEmpty)
                 }
-                .padding(16)
-                .padding(.bottom, 28)
-                .id("top")
-            }
-            // What happened is shown at the top, and the buttons are further down.
-            .onChange(of: error ?? message) { _, news in
-                if news != nil { withAnimation { scroll.scrollTo("top", anchor: .top) } }
-            }
-            }
-            .smplScreen()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text("Profile")
-                        .font(Theme.display(20))
-                        .foregroundStyle(Theme.ink)
+                .smplCard()
+
+                Button {
+                    Task { await session.signOut() }
+                } label: {
+                    Text("Sign out")
+                        .font(Theme.sans(15, weight: .medium))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .foregroundStyle(Theme.inkSoft)
+                        .background(Theme.card)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(Theme.line, lineWidth: 1)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
+                .buttonStyle(.plain)
+
+                Button {
+                    deleteConfirmation = ""
+                    deletePassword = ""
+                    deleteError = nil
+                    showDeleteSheet = true
+                } label: {
+                    Text("Delete account")
+                        .font(Theme.sans(15, weight: .medium))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .foregroundStyle(Theme.danger)
+                        .background(Theme.dangerSoft)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                HStack(spacing: 16) {
+                    if let privacyURL = AppConfig.legalURL(path: "/privacy") {
+                        Link("Privacy Policy", destination: privacyURL)
+                    }
+                    if let termsURL = AppConfig.legalURL(path: "/terms") {
+                        Link("Terms of Service", destination: termsURL)
+                    }
+                }
+                .font(Theme.sans(12))
+                .foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
             }
-            .safeAreaPadding(.bottom, 72)
-            .refreshable { await load() }
-            .sheet(isPresented: $showDeleteSheet) { deleteAccountSheet }
-            // The stats follow every change, but only load while this tab is shown.
-            .task(id: "\(router.tab == .profile) \(library.revision)") {
-                guard router.tab == .profile else { return }
+            .padding(16)
+            .padding(.bottom, 28)
+            .id("top")
+        }
+        // What happened is shown at the top, and the buttons are further down.
+        .onChange(of: error ?? message) { _, news in
+            if news != nil { withAnimation { scroll.scrollTo("top", anchor: .top) } }
+        }
+        }
+        .smplScreen()
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Profile")
+                    .font(Theme.display(20))
+                    .foregroundStyle(Theme.ink)
+            }
+        }
+        .safeAreaPadding(.bottom, SmplTabBar.height)
+        .refreshable { await load() }
+        .sheet(isPresented: $showDeleteSheet) { deleteAccountSheet }
+        // The stats follow every change.
+        .task(id: library.revision) {
+            remindersDenied = await Notifications.isDenied()
+            await load()
+        }
+        .onChange(of: reminders) { _, on in
+            Notifications.enabled = on
+            Task {
+                if on { await Notifications.askIfNeeded() }
                 remindersDenied = await Notifications.isDenied()
-                await load()
+                library.remindersChanged()
             }
-            .onChange(of: reminders) { _, on in
-                Notifications.enabled = on
-                Task {
-                    if on { await Notifications.askIfNeeded() }
-                    remindersDenied = await Notifications.isDenied()
-                    library.remindersChanged()
-                }
-            }
-            .overlay {
-                if loading && stats == nil {
-                    ProgressView().tint(Theme.accent)
-                }
+        }
+        .overlay {
+            if loading && stats == nil {
+                ProgressView().tint(Theme.accent)
             }
         }
     }

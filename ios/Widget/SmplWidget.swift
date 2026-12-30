@@ -15,8 +15,8 @@ struct WaitWidget: Widget {
                 .containerBackground(Theme.paper, for: .widget)
                 .widgetURL(URL(string: "smpl://wishlist"))
         }
-        .configurationDisplayName("Money not spent")
-        .description("What you saved by waiting, and what you decide next.")
+        .configurationDisplayName("Next up")
+        .description("The wishlist item to decide on next.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -26,10 +26,7 @@ struct WaitEntry: TimelineEntry {
     /// `nil` when nobody is signed in.
     let snapshot: WidgetSnapshot?
 
-    static let sample = WaitEntry(
-        date: Date(),
-        snapshot: WidgetSnapshot(currency: "USD", avoided: AvoidedTotals(total: 240, count: 3), wishlist: [])
-    )
+    static let sample = WaitEntry(date: Date(), snapshot: .sample)
 }
 
 struct WaitProvider: TimelineProvider {
@@ -52,13 +49,13 @@ struct WaitProvider: TimelineProvider {
         }
     }
 
-    /// The server's numbers, or what the app last saved.
+    /// The server's list, or what the app last saved.
     private func latest() async -> WidgetSnapshot? {
         guard let saved = WidgetSnapshot.load() else { return nil }
         guard let fresh = try? await AppConfig.makeClient().wishlist(), WidgetSnapshot.load() != nil else {
             return WidgetSnapshot.load() == nil ? nil : saved
         }
-        let snapshot = WidgetSnapshot(currency: saved.currency, avoided: fresh.avoided, wishlist: fresh.items)
+        let snapshot = WidgetSnapshot(wishlist: fresh.items)
         snapshot.save()
         return snapshot
     }
@@ -70,19 +67,7 @@ struct WaitView: View {
 
     var body: some View {
         if let snapshot = entry.snapshot {
-            if family == .systemMedium {
-                HStack(alignment: .top, spacing: 16) {
-                    saved(snapshot)
-                    Rectangle().fill(Theme.line).frame(width: 1)
-                    next(snapshot)
-                }
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    saved(snapshot)
-                    Spacer(minLength: 6)
-                    next(snapshot)
-                }
-            }
+            next(snapshot)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Text("smpl.")
@@ -96,27 +81,15 @@ struct WaitView: View {
         }
     }
 
-    private func saved(_ snapshot: WidgetSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            label("Not spent")
-            Text(Formatters.money(snapshot.avoidedTotal, currency: snapshot.currency))
-                .font(Theme.display(26))
-                .foregroundStyle(Theme.ink)
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
     private func next(_ snapshot: WidgetSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             label("Next up")
             if let next = snapshot.next(on: entry.date) {
                 Text(next.name)
-                    .font(Theme.sans(14, weight: .semibold))
+                    .font(Theme.display(22))
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(family == .systemMedium ? 2 : 1)
+                    .lineLimit(family == .systemMedium ? 2 : 3)
+                    .minimumScaleFactor(0.8)
                 Text(next.days == 0 ? "Ready to decide" : "\(next.days) \(next.days == 1 ? "day" : "days") left")
                     .font(Theme.sans(12))
                     .foregroundStyle(next.days == 0 ? Theme.accent : Theme.muted)
@@ -126,7 +99,7 @@ struct WaitView: View {
                     .foregroundStyle(Theme.muted)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)
     }
 

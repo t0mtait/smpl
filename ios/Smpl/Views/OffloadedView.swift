@@ -5,11 +5,17 @@ struct OffloadedView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var library: LibraryStore
 
+    @State private var selection: Set<Int> = []
+    @State private var opened: Int?
+    @State private var confirmDelete = false
+
     private var items: [InventoryItem] {
         library.items.filter(\.isOffloaded).sorted {
             ($0.offloadedDate ?? "", $0.id) > ($1.offloadedDate ?? "", $1.id)
         }
     }
+
+    private var chosen: [InventoryItem] { items.filter { selection.contains($0.id) } }
 
     var body: some View {
         ScrollView {
@@ -18,16 +24,10 @@ struct OffloadedView: View {
                     EmptyState(title: "Nothing has left yet", message: "Items you sell, donate or throw away are listed here.")
                 }
                 ForEach(items) { item in
-                    NavigationLink {
-                        ItemDetailView(itemID: item.id)
-                    } label: {
+                    SelectableRow(id: item.id, selection: $selection) {
+                        opened = item.id
+                    } content: {
                         row(item)
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Restore to inventory") {
-                            Task { await library.restore(item) }
-                        }
                     }
                     if item.id != items.last?.id {
                         Divider().overlay(Theme.lineSoft)
@@ -40,8 +40,26 @@ struct OffloadedView: View {
         }
         .refreshable { await library.refresh() }
         .smplScreen()
-        .navigationTitle("Offloaded")
+        .navigationTitle(selection.isEmpty ? "Offloaded" : "\(selection.count) selected")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(!selection.isEmpty)
+        .toolbar {
+            if !selection.isEmpty {
+                SelectionToolbar(selection: $selection, visible: items.map(\.id))
+            }
+        }
+        .navigationDestination(item: $opened) { ItemDetailView(itemID: $0) }
+        .selectionBar($selection, visible: items.map(\.id)) {
+            SelectionButton(title: "Restore", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
+                let items = chosen
+                Task { await library.restore(items) }
+            }
+            SelectionButton(title: "Delete", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) {
+                confirmDelete = true
+            }
+            .deleteDialog(chosen, isPresented: $confirmDelete, library: library)
+        }
+        .safeAreaPadding(.bottom, SmplTabBar.height)
     }
 
     private func row(_ item: InventoryItem) -> some View {
@@ -63,7 +81,5 @@ struct OffloadedView: View {
             }
         }
         .padding(12)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
     }
 }

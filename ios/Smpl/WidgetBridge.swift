@@ -1,8 +1,8 @@
 import WidgetKit
 
 enum WidgetBridge {
-    static func update(currency: String, avoided: AvoidedTotals, wishlist: [WishlistItem]) {
-        let snapshot = WidgetSnapshot(currency: currency, avoided: avoided, wishlist: wishlist)
+    static func update(wishlist: [WishlistItem]) {
+        let snapshot = WidgetSnapshot(wishlist: wishlist)
         guard snapshot != WidgetSnapshot.load() else { return }
         snapshot.save()
         WidgetCenter.shared.reloadAllTimelines()

@@ -4,13 +4,23 @@ struct PurgatoryView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var library: LibraryStore
     @State private var pendingKeep: InventoryItem?
-    @State private var pendingLetGo: InventoryItem?
+    @State private var lettingGo: LettingGo?
+    @State private var selection: Set<Int> = []
+    @State private var opened: Int?
+    @State private var confirmKeep = false
+
+    private struct LettingGo: Identifiable {
+        let id = UUID()
+        let items: [InventoryItem]
+    }
 
     private var parked: [InventoryItem] {
         library.items.filter(\.isPurgatory).sorted { lhs, rhs in
             (lhs.purgatoryDate ?? "") < (rhs.purgatoryDate ?? "")
         }
     }
+
+    private var chosen: [InventoryItem] { parked.filter { selection.contains($0.id) } }
 
     var body: some View {
         NavigationStack {
@@ -37,39 +47,39 @@ struct PurgatoryView: View {
                             } else {
                                 VStack(spacing: 0) {
                                     ForEach(parked) { item in
-                                        NavigationLink(value: item.id) {
+                                        SelectableRow(id: item.id, selection: $selection) {
+                                            opened = item.id
+                                        } content: {
                                             PurgatoryRow(item: item, currency: session.currency)
                                         }
-                                        .buttonStyle(.plain)
-                                        HStack(spacing: 8) {
-                                            Button {
-                                                pendingKeep = item
-                                            } label: {
-                                                HStack(spacing: 4) {
-                                                    SmplIcon(name: "IconUndo", size: 14)
-                                                    Text("Keep")
+                                        if selection.isEmpty {
+                                            HStack(spacing: 8) {
+                                                Button {
+                                                    pendingKeep = item
+                                                } label: {
+                                                    HStack(spacing: 4) {
+                                                        SmplIcon(name: "IconUndo", size: 14)
+                                                        Text("Keep")
+                                                    }
                                                 }
-                                            }
-                                            .font(Theme.sans(12, weight: .medium))
-                                            .foregroundStyle(Theme.accent)
-                                            .confirmationDialog("Keep this item?", isPresented: $pendingKeep.holds(item), titleVisibility: .visible) {
-                                                Button("Return to inventory") { Task { await library.keep(item) } }
-                                                Button("Leave in Purgatory", role: .cancel) {}
-                                            }
-                                            Button {
-                                                pendingLetGo = item
-                                            } label: {
-                                                HStack(spacing: 4) {
-                                                    SmplIcon(name: "IconTrash", size: 14)
-                                                    Text("Let go")
+                                                .font(Theme.sans(12, weight: .medium))
+                                                .foregroundStyle(Theme.accent)
+                                                .keepDialog([item], isPresented: $pendingKeep.holds(item), library: library)
+                                                Button {
+                                                    lettingGo = LettingGo(items: [item])
+                                                } label: {
+                                                    HStack(spacing: 4) {
+                                                        SmplIcon(name: "IconTrash", size: 14)
+                                                        Text("Let go")
+                                                    }
                                                 }
+                                                .font(Theme.sans(12, weight: .medium))
+                                                .foregroundStyle(Theme.clay)
+                                                Spacer()
                                             }
-                                            .font(Theme.sans(12, weight: .medium))
-                                            .foregroundStyle(Theme.clay)
-                                            Spacer()
+                                            .padding(.horizontal, 12)
+                                            .padding(.bottom, 10)
                                         }
-                                        .padding(.horizontal, 12)
-                                        .padding(.bottom, 10)
                                         if item.id != parked.last?.id {
                                             Divider().overlay(Theme.lineSoft)
                                         }
@@ -94,13 +104,27 @@ struct PurgatoryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Purgatory")
+                    Text(selection.isEmpty ? "Purgatory" : "\(selection.count) selected")
                         .font(Theme.display(20))
                         .foregroundStyle(Theme.ink)
                 }
+                if selection.isEmpty {
+                    ProfileButton()
+                } else {
+                    SelectionToolbar(selection: $selection, visible: parked.map(\.id))
+                }
             }
-            .navigationDestination(for: Int.self) { ItemDetailView(itemID: $0) }
-            .sheet(item: $pendingLetGo) { LetGoSheet(item: $0) }
+            .navigationDestination(item: $opened) { ItemDetailView(itemID: $0) }
+            .sheet(item: $lettingGo) { LetGoSheet(items: $0.items) }
+        }
+        .selectionBar($selection, visible: parked.map(\.id)) {
+            SelectionButton(title: "Keep", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
+                confirmKeep = true
+            }
+            .keepDialog(chosen, isPresented: $confirmKeep, library: library)
+            SelectionButton(title: "Let go", icon: "IconTrash", color: Theme.clay, background: Theme.claySoft) {
+                lettingGo = LettingGo(items: chosen)
+            }
         }
     }
 }
@@ -144,8 +168,9 @@ private struct PurgatoryRow: View {
 struct LetGoSheet: View {
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.dismiss) private var dismiss
-    let item: InventoryItem
+    let items: [InventoryItem]
 
+    @State private var left: Set<Int> = []
     @State private var disposition: Disposition = .donated
     @State private var amountText = ""
     @State private var notes = ""
@@ -156,7 +181,7 @@ struct LetGoSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(item.name)
+                    Text(items.map(\.name).summary)
                         .font(Theme.display(24))
                         .foregroundStyle(Theme.ink)
                     Text("HOW IT LEFT")
@@ -183,7 +208,11 @@ struct LetGoSheet: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    if disposition == .sold {
+                    if disposition == .sold && items.count > 1 {
+                        Text("Sale amounts are left unknown. To record one, let that item go on its own.")
+                            .font(Theme.sans(12))
+                            .foregroundStyle(Theme.muted)
+                    } else if disposition == .sold {
                         SmplField(title: "Sale amount (blank if unknown)", text: $amountText, keyboard: .decimalPad)
                         Text("A blank sale amount stays unknown. Zero means it left for free.")
                             .font(Theme.sans(12))
@@ -213,13 +242,17 @@ struct LetGoSheet: View {
     private func save() async {
         busy = true
         defer { busy = false }
-        let parsed: Double?? = disposition == .sold ? Money.parse(amountText).amount : .some(nil)
+        let parsed: Double?? = disposition == .sold && items.count == 1 ? Money.parse(amountText).amount : .some(nil)
         guard let amount = parsed else {
             error = "Sale amount must be a number, or left blank if unknown."
             return
         }
         do {
-            try await library.offload(item, disposition: disposition, amount: amount, notes: notes.trimmed)
+            // After a failure, trying again goes on where it stopped.
+            for item in items where !left.contains(item.id) {
+                try await library.offload(item, disposition: disposition, amount: amount, notes: notes.trimmed)
+                left.insert(item.id)
+            }
             dismiss()
         } catch {
             self.error = error.localizedDescription

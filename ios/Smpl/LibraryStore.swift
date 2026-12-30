@@ -11,7 +11,6 @@ struct Toast: Identifiable {
 final class LibraryStore: ObservableObject {
     @Published private(set) var items: [InventoryItem] = []
     @Published private(set) var wishlist: [WishlistItem] = []
-    @Published private(set) var avoided = AvoidedTotals(total: 0, count: 0)
     @Published private(set) var categories = CategoryGroup.defaults
     @Published private(set) var hasLoaded = false
     /// Goes up with every change, for screens that load more than this.
@@ -41,7 +40,6 @@ final class LibraryStore: ObservableObject {
             guard before == revision else { return await refresh() }
             self.items = loaded.0
             self.wishlist = loaded.1.items
-            avoided = loaded.1.avoided
             self.categories = loaded.2
             hasLoaded = true
             error = nil
@@ -66,13 +64,20 @@ final class LibraryStore: ObservableObject {
         put(try await call { try await self.api.uploadPhoto(itemID: itemID, photo) })
     }
 
-    func moveToPurgatory(_ item: InventoryItem) async {
-        let moved = await attempt { self.put(try await self.api.moveToPurgatory(id: item.id)) }
+    // These take one item, or everything selected in a list. If one fails, the
+    // ones before it stay changed.
+
+    func moveToPurgatory(_ items: [InventoryItem]) async {
+        let moved = await attempt {
+            for item in items { self.put(try await self.api.moveToPurgatory(id: item.id)) }
+        }
         if moved { await remindersBecameUseful() }
     }
 
-    func keep(_ item: InventoryItem) async {
-        await attempt { self.put(try await self.api.keepFromPurgatory(id: item.id)) }
+    func keep(_ items: [InventoryItem]) async {
+        await attempt {
+            for item in items { self.put(try await self.api.keepFromPurgatory(id: item.id)) }
+        }
     }
 
     func offload(_ item: InventoryItem, disposition: Disposition, amount: Double?, notes: String) async throws {
@@ -81,18 +86,20 @@ final class LibraryStore: ObservableObject {
         })
     }
 
-    func restore(_ item: InventoryItem) async {
+    func restore(_ items: [InventoryItem]) async {
         await attempt {
-            self.put(try await self.api.restoreItem(id: item.id))
+            for item in items { self.put(try await self.api.restoreItem(id: item.id)) }
         }
     }
 
-    func deleteItem(_ item: InventoryItem) async {
+    func deleteItems(_ items: [InventoryItem]) async {
         await attempt {
-            try await self.api.deleteItem(id: item.id)
-            self.items.removeAll { $0.id == item.id }
-            self.changed()
-            self.toast = Toast(message: "Deleted \(item.name)")
+            for item in items {
+                try await self.api.deleteItem(id: item.id)
+                self.items.removeAll { $0.id == item.id }
+                self.changed()
+            }
+            self.toast = Toast(message: "Deleted \(items.map(\.name).summary)")
         }
     }
 
@@ -114,45 +121,37 @@ final class LibraryStore: ObservableObject {
         return saved
     }
 
-    func skip(_ wish: WishlistItem) async {
+    func removeWishes(_ wishes: [WishlistItem]) async {
+        var removed: [WishlistItem] = []
         await attempt {
-            let resp = try await self.api.removeWishlistItem(id: wish.id, avoided: true)
-            if let totals = resp.avoided { self.avoided = totals }
-            self.wishlist.removeAll { $0.id == wish.id }
-            self.changed()
-            let deleted = resp.deletedItem ?? wish
-            self.toast = Toast(message: "Skipped \(wish.name)") { [weak self] in
-                await self?.restoreWish(deleted, avoidedId: resp.avoidedId)
+            for wish in wishes {
+                let response = try await self.api.removeWishlistItem(id: wish.id)
+                removed.append(response.deletedItem ?? wish)
+                self.wishlist.removeAll { $0.id == wish.id }
+                self.changed()
             }
         }
+        guard !removed.isEmpty else { return }
+        let restorable = removed
+        toast = Toast(message: "Removed \(removed.map(\.name).summary)") { [weak self] in
+            await self?.restoreWishes(restorable)
+        }
     }
 
-    func deleteWish(_ wish: WishlistItem) async {
+    private func restoreWishes(_ wishes: [WishlistItem]) async {
         await attempt {
-            let resp = try await self.api.removeWishlistItem(id: wish.id, avoided: false)
-            if let totals = resp.avoided { self.avoided = totals }
-            self.wishlist.removeAll { $0.id == wish.id }
-            self.changed()
-            let deleted = resp.deletedItem ?? wish
-            self.toast = Toast(message: "Removed \(wish.name)") { [weak self] in
-                await self?.restoreWish(deleted, avoidedId: nil)
+            for wish in wishes { self.putWish(try await self.api.restoreWishlistItem(wish)) }
+        }
+    }
+
+    func buy(_ wishes: [WishlistItem]) async {
+        await attempt {
+            for wish in wishes {
+                let bought = try await self.api.convertWishlistItem(id: wish.id, purchasePrice: wish.price)
+                self.wishlist.removeAll { $0.id == wish.id }
+                self.put(bought)
             }
-        }
-    }
-
-    private func restoreWish(_ wish: WishlistItem, avoidedId: Int?) async {
-        await attempt {
-            let resp = try await self.api.restoreWishlistItem(wish, avoidedId: avoidedId)
-            self.avoided = resp.avoided
-            self.putWish(resp.item)
-        }
-    }
-
-    func buy(_ wish: WishlistItem) async {
-        await attempt {
-            let bought = try await self.api.convertWishlistItem(id: wish.id, purchasePrice: wish.price)
-            self.wishlist.removeAll { $0.id == wish.id }
-            self.put(bought)
+            self.toast = Toast(message: "Added \(wishes.map(\.name).summary) to inventory")
         }
     }
 
@@ -190,7 +189,7 @@ final class LibraryStore: ObservableObject {
         guard session.phase == .signedIn else { return }
         revision += 1
         remindersChanged()
-        WidgetBridge.update(currency: session.currency, avoided: avoided, wishlist: wishlist)
+        WidgetBridge.update(wishlist: wishlist)
     }
 
     @discardableResult
