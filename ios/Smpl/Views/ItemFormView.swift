@@ -129,9 +129,6 @@ struct ItemFormView: View {
                 SmplField(title: "Paid", text: $draft.paid, keyboard: .decimalPad)
                 SmplField(title: "Value", text: $draft.value, keyboard: .decimalPad)
             }
-            Text("Leave a price blank if you do not know it. 0 means free.")
-                .font(Theme.sans(12))
-                .foregroundStyle(Theme.muted)
             QuarterFields(title: "Acquired", value: $draft.acquired)
             QuarterFields(title: saved?.isOffloaded == true ? "Offloaded" : "Planned replacement", value: $draft.replacement)
         }

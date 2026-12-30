@@ -31,6 +31,7 @@
 		382A008936F80FACCC848406 /* PurgatoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2D5929D1881D24DE41C8E7F /* PurgatoryView.swift */; };
 		38939C8043C1306DCA314A44 /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = F87E14EEF13AA024B50C4D64 /* Formatters.swift */; };
 		3A87181068F0E460333F9DD3 /* ItemDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 356A24170A92E2AFF26F2D70 /* ItemDetailView.swift */; };
+		3B430DEFE7CE68AA555B8834 /* Dialogs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7CF85228A69A2C34513DD7 /* Dialogs.swift */; };
 		3EB0B5112EA066C2A32E4D60 /* PhotoCacheStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F238B039D675AA5FCC4D4B15 /* PhotoCacheStore.swift */; };
 		3F23A18212B2464ED8F1E324 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E003F16602E61C444CD9C03D /* Controls.swift */; };
 		400A5580574F187C2D01ADA7 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 338B0C23688A4472AA7ED3D5 /* WidgetSnapshot.swift */; };
@@ -139,6 +140,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0F7CF85228A69A2C34513DD7 /* Dialogs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dialogs.swift; sourceTree = "<group>"; };
 		12660F051239656B3F50202C /* Photos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Photos.swift; sourceTree = "<group>"; };
 		1494812E8A6F2F6FB85F6849 /* SmplApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmplApp.swift; sourceTree = "<group>"; };
 		1C4DC2B20C9E07CC6E617EE6 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -250,6 +252,7 @@
 			isa = PBXGroup;
 			children = (
 				204B9F11653FD10A02B9AA37 /* Components.swift */,
+				0F7CF85228A69A2C34513DD7 /* Dialogs.swift */,
 				A5944908DA2678DCFCF99441 /* InventoryView.swift */,
 				356A24170A92E2AFF26F2D70 /* ItemDetailView.swift */,
 				665366F3934EFAA0ADDD8DAD /* ItemFormView.swift */,
@@ -524,6 +527,7 @@
 				40C7CB5FB6F414E0D15EA651 /* AppearanceStore.swift in Sources */,
 				26369018A9D93214AA4F00D9 /* Components.swift in Sources */,
 				3F23A18212B2464ED8F1E324 /* Controls.swift in Sources */,
+				3B430DEFE7CE68AA555B8834 /* Dialogs.swift in Sources */,
 				C5387F37E2B830760A7D00FA /* Drafts.swift in Sources */,
 				D5B9FD770B911C31B59CE168 /* Formatters.swift in Sources */,
 				4B3FF78835A2EF5B9BAB9CAC /* InventorySorting.swift in Sources */,

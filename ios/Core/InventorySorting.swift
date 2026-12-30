@@ -81,6 +81,14 @@ enum InventoryQualityFilter: String, CaseIterable, Identifiable {
         self == .all || self == Self.rating(item.quality)
     }
 
+    /// How an item's quality is shown. A word the filter does not know is shown as it is.
+    static func describe(_ quality: String) -> String {
+        let known = rating(quality)
+        guard known == .unrated else { return known.label }
+        let text = quality.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? "—" : text
+    }
+
     /// Reads the same words as `qualityRank` on the web: imported items may say "Top" or "Budget".
     private static func rating(_ quality: String) -> InventoryQualityFilter {
         switch quality.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {

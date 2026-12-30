@@ -168,6 +168,24 @@ async function run() {
       db.getItem(alice.id, aliceWhiteItem.id)?.photoPath === newPath
   );
 
+  // 4. Redo only touches cutouts, and keeps them cut out
+  const redone = await backfillUserItemPhotos(alice.email, { apply: true, redo: true, log: () => {} });
+  const redonePath = db.getItem(alice.id, aliceWhiteItem.id)?.photoPath ?? "";
+  const { data, info } = await sharp(path.join(db.UPLOAD_DIR, redonePath)).raw().toBuffer({ resolveWithObject: true });
+  const alphaAt = (x, y) => data[(y * info.width + x) * info.channels + 3];
+  check(
+    "redo replaces a cutout with a cutout and skips other photos",
+    redone.updated === 1 &&
+      redone.skipped.not_a_cutout === 1 &&
+      redone.errors === 0 &&
+      redonePath !== newPath &&
+      trashRow(newPath)?.owner_id === alice.id &&
+      info.channels === 4 &&
+      alphaAt(2, 2) === 0 &&
+      alphaAt(80, 80) === 255 &&
+      db.getItem(bob.id, bobWhiteItem.id)?.photoPath === bobWhitePhoto
+  );
+
   console.log(`\nBackground removal script tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) process.exit(1);
 }

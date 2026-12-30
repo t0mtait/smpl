@@ -7,7 +7,7 @@ To build, test or preview it, read [DEVELOPMENT.md](DEVELOPMENT.md). No Mac is n
 ## What it does
 
 - **Wishlist:** add, edit, skip and buy; categories, store links and cooldown progress
-- **Inventory:** search and sort; filter by category, usage and quality; add and edit items with photos
+- **Inventory:** search and sort; filter by category, usage and quality; add, edit and delete items with photos
 - **Purgatory:** the 30-day countdown, keep, and let go
 - **Profile:** stats, offloaded items, settings, notifications and appearance
 - **Share sheet:** put a product link from another app on the wishlist

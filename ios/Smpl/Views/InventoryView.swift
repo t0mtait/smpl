@@ -10,8 +10,9 @@ struct InventoryView: View {
     @State private var sortKey: InventorySortKey = .acquired
     @State private var sortAscending = false
     @State private var pendingPurgatory: InventoryItem?
+    @State private var pendingDelete: InventoryItem?
     @State private var showAdd = false
-    @State private var filtersExpanded = true
+    @State private var filtersExpanded = false
 
     private var ownedAll: [InventoryItem] {
         library.items.filter(\.isOwned)
@@ -91,6 +92,12 @@ struct InventoryView: View {
                                             .buttonStyle(.plain)
                                             .contextMenu {
                                                 Button("Move to Purgatory") { pendingPurgatory = item }
+                                                Button("Delete", role: .destructive) { pendingDelete = item }
+                                            }
+                                            .purgatoryDialog(item, isPresented: $pendingPurgatory.holds(item), library: library)
+                                            .background {
+                                                // A view of its own: two dialogs on one view get in each other's way.
+                                                Color.clear.deleteDialog(item, isPresented: $pendingDelete.holds(item), library: library)
                                             }
                                             if item.id != owned.last?.id {
                                                 Divider().overlay(Theme.lineSoft)
@@ -154,32 +161,6 @@ struct InventoryView: View {
                                 }
                             }
                         }
-                        Section("Usage") {
-                            ForEach(InventoryUsageFilter.allCases) { filter in
-                                Button {
-                                    usageFilter = filter
-                                } label: {
-                                    if usageFilter == filter {
-                                        Label(filter.label, systemImage: "checkmark")
-                                    } else {
-                                        Text(filter.label)
-                                    }
-                                }
-                            }
-                        }
-                        Section("Quality") {
-                            ForEach(InventoryQualityFilter.allCases) { filter in
-                                Button {
-                                    qualityFilter = filter
-                                } label: {
-                                    if qualityFilter == filter {
-                                        Label(filter.label, systemImage: "checkmark")
-                                    } else {
-                                        Text(filter.label)
-                                    }
-                                }
-                            }
-                        }
                     } label: {
                         SmplIcon(name: "IconSort", size: 20)
                             .foregroundStyle(Theme.ink)
@@ -196,19 +177,6 @@ struct InventoryView: View {
             }
             .navigationDestination(for: Int.self) { ItemDetailView(itemID: $0) }
             .sheet(isPresented: $showAdd) { ItemFormView(item: nil) }
-            .confirmationDialog("Park this in Purgatory?", isPresented: Binding(
-                get: { pendingPurgatory != nil },
-                set: { if !$0 { pendingPurgatory = nil } }
-            ), titleVisibility: .visible) {
-                Button("Move to Purgatory") {
-                    if let item = pendingPurgatory {
-                        Task { await library.moveToPurgatory(item) }
-                    }
-                }
-                Button("Keep here", role: .cancel) { pendingPurgatory = nil }
-            } message: {
-                Text(pendingPurgatory.map { "\($0.name) leaves inventory for 30 days. If you do not miss it, you can let it go." } ?? "")
-            }
         }
     }
 

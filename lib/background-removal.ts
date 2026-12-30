@@ -78,6 +78,84 @@ function passesBorderGate(data: Uint8Array, w: number, h: number): boolean {
   return perimeterNearWhite / perimeterCount >= 0.7;
 }
 
+/** Below this a neutral pixel is background. Matches `isNearWhite`. */
+const WHITE_FLOOR = 238;
+
+/**
+ * Turn the soft grey shadow under a subject into transparent black, so it
+ * darkens whatever is behind the cutout instead of showing as a pale patch.
+ *
+ * The shadow is grown from the background below the subject, through neutral
+ * pixels that change gradually. A pale subject looks much the same, so nothing
+ * is changed when the growth climbs into it.
+ */
+function softenShadow(data: Uint8Array, w: number, h: number, bgMask: Uint8Array): Uint8Array {
+  const shadow = new Uint8Array(w * h);
+  let top = h;
+  let bottom = -1;
+  for (let p = 0; p < w * h; p++) {
+    if (bgMask[p] === 1) continue;
+    const y = (p - (p % w)) / w;
+    if (y < top) top = y;
+    if (y > bottom) bottom = y;
+  }
+  const highest = bottom - Math.round((bottom - top) * 0.25);
+
+  const queue: number[] = [];
+  const level = (p: number): number => {
+    const o = p * 4;
+    return Math.min(data[o], data[o + 1], data[o + 2]);
+  };
+  const grow = (p: number, from: number) => {
+    if (bgMask[p] === 1 || shadow[p] === 1) return;
+    const o = p * 4;
+    const mn = level(p);
+    const mx = Math.max(data[o], data[o + 1], data[o + 2]);
+    if (mn < 60 || mx - mn > 18) return;
+    const step = Math.min(from, WHITE_FLOOR) - mn;
+    if (step > 14 || step < -10) return;
+    shadow[p] = 1;
+    queue.push(p);
+  };
+
+  // Background with nothing but background under it.
+  for (let x = 0; x < w; x++) {
+    for (let y = h - 1; y >= Math.max(1, highest); y--) {
+      const p = y * w + x;
+      if (bgMask[p] !== 1) break;
+      grow(p - w, WHITE_FLOOR);
+      if (x > 0) grow(p - 1, WHITE_FLOOR);
+      if (x + 1 < w) grow(p + 1, WHITE_FLOOR);
+    }
+  }
+
+  let climbed = 0;
+  for (let head = 0; head < queue.length; head++) {
+    const p = queue[head];
+    const x = p % w;
+    const y = (p - x) / w;
+    if (y <= highest) {
+      climbed++;
+      continue;
+    }
+    const from = level(p);
+    if (x > 0) grow(p - 1, from);
+    if (x + 1 < w) grow(p + 1, from);
+    grow(p - w, from);
+    if (y + 1 < h) grow(p + w, from);
+  }
+  // A few pixels can slip up the side of a subject; a whole front of them is the subject.
+  if (climbed > w * 0.02) return new Uint8Array(w * h);
+
+  for (const p of queue) {
+    const o = p * 4;
+    const alpha = clampByte(Math.round(((WHITE_FLOOR - level(p)) / WHITE_FLOOR) * 255));
+    data[o] = data[o + 1] = data[o + 2] = 0;
+    data[o + 3] = alpha;
+  }
+  return shadow;
+}
+
 /**
  * Remove a generic white/off-white background connected to the image border,
  * producing a transparent WebP cutout and a 96x96 transparent WebP thumbnail.
@@ -164,7 +242,10 @@ export async function removeWhiteBackground(
     if (bgRatio < 0.05) return unchanged("not_white_background");
     if (bgRatio > 0.98) return unchanged("all_white");
 
+    const shadow = softenShadow(data, w, h, bgMask);
+
     for (let p = 0; p < total; p++) {
+      if (shadow[p] === 1) continue;
       const o = p * 4;
       if (bgMask[p] === 1) {
         data[o + 3] = 0;

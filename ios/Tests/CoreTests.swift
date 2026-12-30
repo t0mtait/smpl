@@ -367,6 +367,23 @@ final class ProfileRulesTests: XCTestCase {
     }
 }
 
+final class SignUpRulesTests: XCTestCase {
+    func testMismatchOnlyShowsOnceItIsCertain() {
+        XCTAssertFalse(SignUpRules.showsMismatch(password: "password-1", confirmation: ""))
+        XCTAssertFalse(SignUpRules.showsMismatch(password: "password-1", confirmation: "pass"))
+        XCTAssertFalse(SignUpRules.showsMismatch(password: "password-1", confirmation: "password-1"))
+        XCTAssertTrue(SignUpRules.showsMismatch(password: "password-1", confirmation: "password-2"))
+        XCTAssertTrue(SignUpRules.showsMismatch(password: "password-1", confirmation: "password-12"))
+    }
+
+    func testQualityIsDescribedLikeTheFilter() {
+        XCTAssertEqual(InventoryQualityFilter.describe("high"), "High")
+        XCTAssertEqual(InventoryQualityFilter.describe("Budget"), "Low")
+        XCTAssertEqual(InventoryQualityFilter.describe("Vintage"), "Vintage")
+        XCTAssertEqual(InventoryQualityFilter.describe(" "), "—")
+    }
+}
+
 final class DispositionTests: XCTestCase {
     func testClosedDispositionSupported() {
         XCTAssertEqual(Disposition.allCases, [.sold, .donated, .disposed, .closed])

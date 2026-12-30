@@ -95,6 +95,10 @@ final class ServerTests: XCTestCase {
         _ = try await api.stats()
         let profile = try await api.profile()
         XCTAssertEqual(profile.stats.offloadedCount, 0)
+
+        try await api.deleteItem(id: restored.id)
+        let left = try await api.items()
+        XCTAssertEqual(left, [])
     }
 
     func testAWishesWholeLifePhotoDeleteAndRestore() async throws {

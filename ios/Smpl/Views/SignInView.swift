@@ -7,6 +7,7 @@ struct SignInView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var email = ""
     @State private var password = ""
+    @State private var confirmation = ""
     @State private var name = ""
     @State private var creatingAccount = false
     @State private var busy = false
@@ -46,10 +47,20 @@ struct SignInView: View {
                     SmplField(title: "Password", text: $password, secure: true)
                         .textContentType(creatingAccount ? .newPassword : .password)
 
+                    if creatingAccount {
+                        SmplField(title: "Confirm password", text: $confirmation, secure: true)
+                            .textContentType(.newPassword)
+                        if SignUpRules.showsMismatch(password: password, confirmation: confirmation) {
+                            Text("The passwords do not match.")
+                                .font(Theme.sans(12))
+                                .foregroundStyle(Theme.danger)
+                        }
+                    }
+
                     SmplPrimaryButton(
                         title: creatingAccount ? "Create account" : "Sign in",
                         busy: busy,
-                        disabled: email.isEmpty || password.isEmpty,
+                        disabled: email.isEmpty || password.isEmpty || (creatingAccount && password != confirmation),
                         action: submit
                     )
 
@@ -103,6 +114,7 @@ struct SignInView: View {
 
                     Button(creatingAccount ? "Already have an account? Sign in" : "Need an account? Create one") {
                         creatingAccount.toggle()
+                        confirmation = ""
                         session.lastError = nil
                     }
                     .font(Theme.sans(13))

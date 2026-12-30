@@ -70,10 +70,18 @@ struct SmplField: View {
     }
 }
 
+/// Leaves the colours alone. `.plain` fades a disabled button until it is hard to read.
+struct SmplButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 struct SmplPrimaryButton: View {
     let title: String
     var busy: Bool = false
     var disabled: Bool = false
+    var destructive: Bool = false
     let action: () -> Void
 
     var body: some View {
@@ -85,13 +93,16 @@ struct SmplPrimaryButton: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .foregroundStyle(Theme.brandFg)
-            .background(Theme.brand)
+            .foregroundStyle(disabled && !busy ? Theme.muted : Theme.brandFg)
+            .background(disabled && !busy ? Theme.wash : destructive ? Theme.danger : Theme.brand)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(disabled && !busy ? Theme.line : Color.clear, lineWidth: 1)
+            )
         }
         .disabled(disabled || busy)
-        .opacity(disabled || busy ? 0.55 : 1)
-        .buttonStyle(.plain)
+        .buttonStyle(SmplButtonStyle())
     }
 }
 

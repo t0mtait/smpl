@@ -52,6 +52,10 @@ struct PurgatoryView: View {
                                             }
                                             .font(Theme.sans(12, weight: .medium))
                                             .foregroundStyle(Theme.accent)
+                                            .confirmationDialog("Keep this item?", isPresented: $pendingKeep.holds(item), titleVisibility: .visible) {
+                                                Button("Return to inventory") { Task { await library.keep(item) } }
+                                                Button("Leave in Purgatory", role: .cancel) {}
+                                            }
                                             Button {
                                                 pendingLetGo = item
                                             } label: {
@@ -96,17 +100,6 @@ struct PurgatoryView: View {
                 }
             }
             .navigationDestination(for: Int.self) { ItemDetailView(itemID: $0) }
-            .confirmationDialog("Keep this item?", isPresented: Binding(
-                get: { pendingKeep != nil },
-                set: { if !$0 { pendingKeep = nil } }
-            ), titleVisibility: .visible) {
-                Button("Return to inventory") {
-                    if let item = pendingKeep {
-                        Task { await library.keep(item) }
-                    }
-                }
-                Button("Leave in Purgatory", role: .cancel) { pendingKeep = nil }
-            }
             .sheet(item: $pendingLetGo) { LetGoSheet(item: $0) }
         }
     }

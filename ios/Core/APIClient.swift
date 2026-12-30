@@ -271,6 +271,10 @@ final class APIClient {
         return try decode(ItemResponse.self, from: data).item
     }
 
+    func deleteItem(id: Int) async throws {
+        let _: OkResponse = try await send(path: "/api/items/\(id)", method: "DELETE", body: [:])
+    }
+
     func moveToPurgatory(id: Int) async throws -> InventoryItem {
         let response: ItemResponse = try await post("/api/items/\(id)/purgatory", body: [:])
         return response.item

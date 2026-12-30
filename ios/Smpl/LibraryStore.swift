@@ -87,6 +87,15 @@ final class LibraryStore: ObservableObject {
         }
     }
 
+    func deleteItem(_ item: InventoryItem) async {
+        await attempt {
+            try await self.api.deleteItem(id: item.id)
+            self.items.removeAll { $0.id == item.id }
+            self.changed()
+            self.toast = Toast(message: "Deleted \(item.name)")
+        }
+    }
+
     @discardableResult
     func saveWish(id: Int?, _ body: [String: Any]) async throws -> WishlistItem {
         let saved = try await call {

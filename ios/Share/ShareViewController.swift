@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 import WidgetKit
 
-/// "smpl." in the share sheet: puts a product link on the wishlist.
+/// "GoSMPL" in the share sheet: puts a product link on the wishlist.
 final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -122,7 +122,7 @@ struct ShareView: View {
                         Text("Sign in first")
                             .font(Theme.display(22))
                             .foregroundStyle(Theme.ink)
-                        Text("Open the smpl. app and sign in. This link is kept and will be waiting there.")
+                        Text("Open the GoSMPL app and sign in. This link is kept and will be waiting there.")
                             .font(Theme.sans(14))
                             .foregroundStyle(Theme.muted)
                             .multilineTextAlignment(.center)
