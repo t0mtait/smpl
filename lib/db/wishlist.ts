@@ -280,14 +280,6 @@ export function listAvoidedWishlistItems(ownerId: number): AvoidedWishlistItem[]
   }));
 }
 
-export function deleteAvoidedWishlistItem(ownerId: number, id: number): boolean {
-  const res = getDb()
-    .prepare("DELETE FROM wishlist_decisions WHERE id = ? AND owner_id = ? AND outcome = 'skipped'")
-    .run(id, ownerId);
-  if (Number(res.changes) > 0) scheduleAutoBackup();
-  return Number(res.changes) > 0;
-}
-
 /** Every decision, skipped and bought, newest first. */
 export function listDecisions(ownerId: number): WishlistDecision[] {
   const rows = getDb()

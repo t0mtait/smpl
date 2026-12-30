@@ -229,12 +229,12 @@ export default function CategoriesSection({
               value={newCatName}
               onChange={(e) => setNewCatName(e.target.value)}
               disabled={!isPro && categories.length >= FREE_CATEGORY_LIMIT}
-              className="input py-1 px-2.5 text-xs h-8 w-36 sm:w-44 disabled:opacity-50"
+              className="input py-1 px-2.5 text-xs h-8 w-36 sm:w-44"
             />
             <button
               type="submit"
               disabled={busy || !newCatName.trim() || (!isPro && categories.length >= FREE_CATEGORY_LIMIT)}
-              className="btn-primary text-xs h-8 px-2.5 shrink-0 disabled:opacity-50"
+              className="btn-primary text-xs h-8 px-2.5 shrink-0"
             >
               <IconPlus width={12} height={12} />
               Add
@@ -404,7 +404,7 @@ export default function CategoriesSection({
                             ) : (
                               <>
                                 <span className="font-medium text-ink truncate max-w-[120px] sm:max-w-[100px]">{sub}</span>
-                                <div className="ml-2 sm:ml-1.5 flex items-center gap-1 text-muted/70">
+                                <div className="ml-2 sm:ml-1.5 flex items-center gap-1 text-muted">
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -455,7 +455,7 @@ export default function CategoriesSection({
                                 handleAddSubcategory(c.category);
                               }
                             }}
-                            className="input py-1 px-2 sm:py-0.5 sm:px-1.5 text-xs sm:text-[11px] h-7 sm:h-6 w-28 sm:w-24 bg-card/60 focus:bg-card disabled:opacity-50"
+                            className="input py-1 px-2 sm:py-0.5 sm:px-1.5 text-xs sm:text-[11px] h-7 sm:h-6 w-28 sm:w-24 bg-card/60 focus:bg-card"
                           />
                           {(newSubcatNames[c.category] || "").trim() && (
                             <button

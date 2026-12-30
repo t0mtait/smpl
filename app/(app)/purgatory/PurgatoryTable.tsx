@@ -120,7 +120,7 @@ export function PurgatoryTable({
                   title="Click to edit brand"
                   className="max-w-full"
                 >
-                  {item.brand ? <span className="truncate">{item.brand}</span> : <span className="text-muted/60">—</span>}
+                  {item.brand ? <span className="truncate">{item.brand}</span> : <span className="text-muted">—</span>}
                 </InlineCell>
               </td>
               <td className={`${COL.category} px-3 py-1 align-middle whitespace-nowrap`}>

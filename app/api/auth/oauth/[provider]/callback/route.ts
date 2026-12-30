@@ -16,6 +16,7 @@ import {
   getUserByEmail,
   linkVerifiedOAuthAccount,
 } from "@/lib/db";
+import { NEW_ACCOUNT_COOKIE } from "@/lib/new-account";
 import {
   exchangeGoogleCode,
   getAppBaseUrl,
@@ -77,6 +78,7 @@ export async function GET(req: Request, { params }: Ctx) {
   let userId: number;
 
   let accessReset = false;
+  let isNew = false;
   if (existingLink) {
     userId = existingLink.userId;
   } else {
@@ -93,6 +95,7 @@ export async function GET(req: Request, { params }: Ctx) {
       // 3. Create a new user (with no password)
       const newUser = createUser(userInfo.email, userInfo.name, "");
       userId = newUser.id;
+      isNew = true;
       // First registered user claims any bootstrap inventory
       if (countUsers() === 1) {
         claimBootstrapData(userId);
@@ -103,7 +106,9 @@ export async function GET(req: Request, { params }: Ctx) {
 
   if (isIos) {
     const mobileCode = createMobileAuthCode(userId);
-    return NextResponse.redirect(`smpl://auth/callback?code=${encodeURIComponent(mobileCode)}`);
+    return NextResponse.redirect(
+      `smpl://auth/callback?code=${encodeURIComponent(mobileCode)}${isNew ? "&new=1" : ""}`
+    );
   }
 
   // Set session cookie
@@ -113,6 +118,9 @@ export async function GET(req: Request, { params }: Ctx) {
     token,
     sessionCookieOptions(expiresAt, await isSecureRequest())
   );
+
+  // Read by the introduction (components/WelcomeModal.tsx), then removed.
+  if (isNew) cookieJar.set(NEW_ACCOUNT_COOKIE, "1", { path: "/", sameSite: "lax", maxAge: 3600 });
 
   return NextResponse.redirect(`${baseUrl}${accessReset ? "/account?notice=google-linked" : returnTo}`);
 }

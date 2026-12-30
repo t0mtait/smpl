@@ -78,13 +78,13 @@ export function WishlistTable({
   categoryOptions,
   subOptions,
   onOpen,
-  onSkip,
+  onRemove,
   onConvert,
 }: SharedTableProps<WishlistItem, WishlistSortKey> & {
   categoryOptions: { value: string; label: string }[];
   subOptions: (category: string, current?: string) => string[];
   onOpen: (item: WishlistItem) => void;
-  onSkip: (item: WishlistItem) => void;
+  onRemove: (item: WishlistItem) => void;
   onConvert: (item: WishlistItem) => void;
 }) {
   const tz = useTimezone();
@@ -165,7 +165,7 @@ export function WishlistTable({
                       <button type="button" onClick={(e) => { e.stopPropagation(); startEdit(item.id, "url"); }} className="text-[11px] text-muted hover:text-ink transition-colors" title="Edit link">Edit</button>
                     </div>
                   ) : (
-                    <button type="button" onClick={(e) => { e.stopPropagation(); startEdit(item.id, "url"); }} className="inline-flex items-center gap-1 rounded border border-dashed border-line px-2 py-0.5 text-[11px] text-muted hover:border-line-strong hover:text-ink transition-colors" title="Add shopping link">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); startEdit(item.id, "url"); }} className="inline-flex items-center gap-1 rounded border border-dashed border-line-strong px-2 py-0.5 text-[11px] text-muted hover:border-ink-faint hover:text-ink transition-colors" title="Add shopping link">
                       <IconPlus width={11} height={11} />
                       <span>Add link</span>
                     </button>
@@ -180,13 +180,13 @@ export function WishlistTable({
                 {/* Actions: icon-only matching /items */}
                 <td className={`${CELL_R} ${COL.actions}`}>
                   <div className="inline-flex items-center justify-end gap-1">
-                    <button type="button" onClick={(e) => { e.stopPropagation(); onConvert(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft" title="I bought this: move to owned inventory">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onConvert(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent transition-colors hover:bg-accent-soft" title="Add to inventory">
                       <IconCheck width={16} height={16} />
-                      <span className="sr-only">Mark as bought</span>
+                      <span className="sr-only">Add to inventory</span>
                     </button>
-                    <button type="button" onClick={(e) => { e.stopPropagation(); if (!isRepeatClick(e)) onSkip(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" title="Skip — counts as money not spent">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); if (!isRepeatClick(e)) onRemove(item); }} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-danger transition-colors hover:bg-danger-soft" title="Remove from wishlist">
                       <IconTrash width={16} height={16} />
-                      <span className="sr-only">Skip</span>
+                      <span className="sr-only">Remove</span>
                     </button>
                   </div>
                 </td>

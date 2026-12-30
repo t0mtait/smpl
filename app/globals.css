@@ -39,7 +39,7 @@
 
     --c-line: 206 200 189;
     --c-line-soft: 222 217 207;
-    --c-line-strong: 176 169 155;
+    --c-line-strong: 138 132 119;
 
     --c-ink: 22 21 18;
     --c-ink-soft: 52 51 45;
@@ -81,7 +81,7 @@
     --c-danger: 160 20 20;
     --c-danger-soft: 252 236 234;
     --c-danger-line: 234 182 178;
-    --c-danger-line-strong: 214 138 133;
+    --c-danger-line-strong: 190 92 87;
 
     --c-chart-ink: 78 76 69;
 
@@ -128,7 +128,7 @@
 
     --c-line: 51 50 45;
     --c-line-soft: 36 35 32;
-    --c-line-strong: 68 66 60;
+    --c-line-strong: 112 109 100;
 
     --c-ink: 236 234 227;
     --c-ink-soft: 201 198 188;
@@ -165,7 +165,7 @@
     --c-danger: 242 145 137;
     --c-danger-soft: 46 25 23;
     --c-danger-line: 77 39 36;
-    --c-danger-line-strong: 109 53 49;
+    --c-danger-line-strong: 176 88 82;
 
     --c-chart-ink: 168 164 154;
 
@@ -311,14 +311,14 @@
   }
 
   .btn {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-all duration-150 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-all duration-150 disabled:cursor-not-allowed;
   }
 
   .btn-primary {
     @apply btn bg-brand text-brand-fg hover:bg-brand-hover active:scale-[0.98];
   }
   .btn-secondary {
-    @apply btn border border-line bg-card text-ink-soft hover:border-line-strong hover:bg-paper active:scale-[0.98];
+    @apply btn border border-line-strong bg-card text-ink-soft hover:border-ink-faint hover:bg-paper active:scale-[0.98];
   }
   .btn-moss {
     @apply btn bg-accent-solid text-accent-fg hover:bg-accent-hover active:scale-[0.98];
@@ -327,14 +327,18 @@
     @apply btn bg-clay-solid text-clay-fg hover:bg-clay-hover active:scale-[0.98];
   }
   .btn-danger {
-    @apply btn border border-danger-line bg-card text-danger hover:border-danger-line-strong hover:bg-danger-soft active:scale-[0.98];
+    @apply btn border border-danger-line-strong bg-card text-danger hover:border-danger hover:bg-danger-soft active:scale-[0.98];
   }
   .btn-ghost {
     @apply btn text-ink-soft hover:bg-paper hover:text-ink;
   }
+  /* Readable, not faded: fading takes the text below its contrast minimum. */
+  :is(.btn, .btn-primary, .btn-secondary, .btn-moss, .btn-clay, .btn-danger):disabled {
+    @apply border border-line-strong bg-wash text-muted;
+  }
 
   .input {
-    @apply w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent-solid focus:outline-none focus:ring-4 focus:ring-accent-solid/10;
+    @apply w-full rounded-lg border border-line-strong bg-card px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent-solid focus:outline-none focus:ring-4 focus:ring-accent-solid/10;
   }
 
   .label {
@@ -383,7 +387,7 @@
   /* The placeholder shown where a photo would be: a soft inset well so
      an un-photographed item still looks deliberate rather than broken. */
   .photo-empty {
-    @apply flex h-full w-full items-center justify-center bg-paper text-ink-faint;
+    @apply flex h-full w-full items-center justify-center bg-paper text-muted;
     background-image: linear-gradient(
       135deg,
       rgb(var(--c-card) / 0.6),

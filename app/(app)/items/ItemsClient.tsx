@@ -185,7 +185,7 @@ function InventoryInner({
       {filtered.length === 0 ? (
         <div className="card">
           <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-            <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-paper text-ink-faint">
+            <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-paper text-muted">
               <IconBox width={22} height={22} />
             </span>
             <h3 className="display text-xl">{items.length === 0 ? "Nothing tracked yet" : "No matches"}</h3>

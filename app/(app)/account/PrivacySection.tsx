@@ -103,7 +103,7 @@ export default function PrivacySection({ isPro, deletedItems }: PrivacySectionPr
               Delete your account?
             </h3>
             <p className="text-sm leading-relaxed text-muted">
-              This removes your items, wishlist, money not spent, categories, photos, and sign-in.
+              This removes your items, wishlist, wishlist history, categories, photos, and sign-in.
               It cannot be undone.
             </p>
             <p className="text-sm text-ink">
@@ -127,7 +127,7 @@ export default function PrivacySection({ isPro, deletedItems }: PrivacySectionPr
               </button>
               <button
                 type="button"
-                className="btn-danger px-3.5 py-1.5 text-xs disabled:opacity-50"
+                className="btn-danger px-3.5 py-1.5 text-xs"
                 disabled={!confirmed || busy}
                 onClick={() => void removeAccount()}
               >

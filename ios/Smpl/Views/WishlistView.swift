@@ -49,14 +49,10 @@ struct WishlistView: View {
                                             WishlistRow(item: item, currency: session.currency)
                                         }
                                         if selection.isEmpty {
-                                            HStack(spacing: 16) {
-                                                Button("Add to inventory") { pendingBuy = item }
-                                                    .font(Theme.sans(12, weight: .medium))
-                                                    .foregroundStyle(Theme.accent)
+                                            HStack(spacing: 8) {
+                                                RowButton(title: "Add to inventory", color: Theme.accent) { pendingBuy = item }
                                                     .buyDialog([item], isPresented: $pendingBuy.holds(item), library: library)
-                                                Button("Remove") { pendingRemove = item }
-                                                    .font(Theme.sans(12, weight: .medium))
-                                                    .foregroundStyle(Theme.danger)
+                                                RowButton(title: "Remove", color: Theme.danger) { pendingRemove = item }
                                                     .removeDialog([item], isPresented: $pendingRemove.holds(item), library: library)
                                                 Spacer()
                                             }
@@ -111,11 +107,11 @@ struct WishlistView: View {
             .sheet(item: $router.sharedLink) { WishFormView(item: nil, link: $0) }
         }
         .selectionBar($selection, visible: items.map(\.id)) {
-            SelectionButton(title: "Add to inventory", icon: "IconCheck", color: Theme.accent, background: Theme.accentSoft) {
+            SolidButton(title: "Add to inventory", icon: "IconCheck", color: Theme.accent) {
                 confirmBuy = true
             }
             .buyDialog(chosen, isPresented: $confirmBuy, library: library)
-            SelectionButton(title: "Remove", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) {
+            SolidButton(title: "Remove", icon: "IconTrash", color: Theme.danger) {
                 confirmRemove = true
             }
             .removeDialog(chosen, isPresented: $confirmRemove, library: library)
@@ -229,14 +225,14 @@ struct WishDetailView: View {
                         .smplCard()
                 }
                 if let url = AppConfig.serverURL(item.url) {
-                    button("Open store page", icon: "IconExternalLink", color: Theme.ink, background: Theme.wash) {
+                    button("Open store page", icon: "IconExternalLink", color: Theme.ink) {
                         openURL(url)
                     }
                 }
                 HStack(spacing: 12) {
-                    button("Add to inventory", icon: "IconCheck", color: Theme.accent, background: Theme.accentSoft) { confirmBuy = true }
+                    button("Add to inventory", icon: "IconCheck", color: Theme.accent) { confirmBuy = true }
                         .buyDialog([item], isPresented: $confirmBuy, library: library)
-                    button("Remove", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) { confirmRemove = true }
+                    button("Remove", icon: "IconTrash", color: Theme.danger) { confirmRemove = true }
                         .removeDialog([item], isPresented: $confirmRemove, library: library)
                 }
             }
@@ -255,8 +251,8 @@ struct WishDetailView: View {
         .sheet(isPresented: $editing) { WishFormView(item: item) }
     }
 
-    private func button(_ title: String, icon: String, color: Color, background: Color, perform: @escaping () -> Void) -> some View {
-        SelectionButton(title: title, icon: icon, color: color, background: background, action: perform)
+    private func button(_ title: String, icon: String, color: Color, perform: @escaping () -> Void) -> some View {
+        SolidButton(title: title, icon: icon, color: color, action: perform)
     }
 }
 

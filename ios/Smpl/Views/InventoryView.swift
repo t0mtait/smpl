@@ -169,11 +169,11 @@ struct InventoryView: View {
             .sheet(isPresented: $showAdd) { ItemFormView(item: nil) }
         }
         .selectionBar($selection, visible: owned.map(\.id)) {
-            SelectionButton(title: "Move to Purgatory", icon: "IconFlame", color: Theme.clay, background: Theme.claySoft) {
+            SolidButton(title: "Move to Purgatory", icon: "IconFlame", color: Theme.clay) {
                 confirmPurgatory = true
             }
             .purgatoryDialog(chosen, isPresented: $confirmPurgatory, library: library)
-            SelectionButton(title: "Delete", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) {
+            SolidButton(title: "Delete", icon: "IconTrash", color: Theme.danger) {
                 confirmDelete = true
             }
             .deleteDialog(chosen, isPresented: $confirmDelete, library: library)
@@ -194,7 +194,7 @@ struct InventoryView: View {
                     .background(Theme.card)
                     .overlay(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(Theme.line, lineWidth: 1)
+                            .stroke(Theme.lineStrong, lineWidth: 1)
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
@@ -210,7 +210,7 @@ struct InventoryView: View {
         HStack(spacing: 8) {
             SmplIcon(name: "IconSearch", size: 16)
                 .foregroundStyle(Theme.muted)
-            TextField("Search inventory", text: $query)
+            TextField("Search inventory", text: $query, prompt: Text("Search inventory").foregroundStyle(Theme.muted))
                 .font(Theme.sans(15))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -229,7 +229,7 @@ struct InventoryView: View {
         .background(Theme.card)
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Theme.line, lineWidth: 1)
+                .stroke(Theme.lineStrong, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
@@ -275,11 +275,9 @@ struct InventoryView: View {
         Button(action: action) {
             Text(title)
                 .font(Theme.sans(12, weight: .medium))
-                .foregroundStyle(selected ? Theme.brandFg : Theme.inkSoft)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(selected ? Theme.brand : Theme.wash)
-                .clipShape(Capsule())
+                .choice(selected: selected, in: Capsule())
         }
         .buttonStyle(.plain)
     }

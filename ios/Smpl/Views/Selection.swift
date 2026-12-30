@@ -39,12 +39,11 @@ struct SelectableRow<Content: View>: View {
     }
 }
 
-/// One button in the bar shown while rows are selected.
-struct SelectionButton: View {
+/// A solid action button, on a screen or in the bar shown while rows are selected.
+struct SolidButton: View {
     let title: String
     let icon: String
     let color: Color
-    let background: Color
     let action: () -> Void
 
     var body: some View {
@@ -59,11 +58,11 @@ struct SelectionButton: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
             .padding(.horizontal, 8)
-            .foregroundStyle(color)
-            .background(background)
+            .foregroundStyle(Theme.brandFg)
+            .background(color)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SmplButtonStyle())
     }
 }
 
@@ -102,10 +101,11 @@ struct SelectionToolbar: ToolbarContent {
             Button("Cancel") { selection = [] }
                 .font(Theme.sans(15, weight: .medium))
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button("Select all") { selection = Set(visible) }
-                .font(Theme.sans(15, weight: .medium))
-                .disabled(selection.count == visible.count)
+        if selection.count < visible.count {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Select all") { selection = Set(visible) }
+                    .font(Theme.sans(15, weight: .medium))
+            }
         }
     }
 }

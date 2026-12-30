@@ -22,6 +22,7 @@ import { requireUser } from "@/lib/auth";
 import { isBillingEnabled } from "@/lib/billing";
 import { Snowfall } from "@/components/Snowfall";
 import { UndoToastProvider } from "@/components/UndoToast";
+import { WelcomeModal } from "@/components/WelcomeModal";
 import { WritesProvider } from "@/components/WritesProvider";
 
 export const dynamic = "force-dynamic";
@@ -65,6 +66,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Snowfall />
       <CommandPaletteHost key={user.id} renderedAt={renderStamp()} />
       <GuestWishlistSync />
+      <WelcomeModal />
       <div className="flex min-h-screen flex-col lg:flex-row">
       {/* ---------------- Sidebar (desktop) ---------------- */}
       <aside className="hidden w-64 shrink-0 border-r border-line bg-shell lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">

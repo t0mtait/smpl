@@ -84,7 +84,7 @@ export function OffloadedMobileList({
 
               <p className="mt-1.5 text-xs text-ink-soft">
                 {money === null ? (
-                  <span className="text-muted/60">Value not recorded</span>
+                  <span className="text-muted">Value not recorded</span>
                 ) : (
                   <>
                     {sold ? "Returned" : "Paid"}{" "}

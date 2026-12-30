@@ -189,6 +189,10 @@ final class SharingTests: XCTestCase {
         XCTAssertEqual(["Lamp", "Sofa"].summary, "2 items")
     }
 
+    func testTheIntroductionExplainsTheThreeLists() {
+        XCTAssertEqual(Introduction.pages.map(\.title), ["Inventory", "Purgatory", "Wishlist"])
+    }
+
     func testAKeptLinkIsTakenOnce() {
         let defaults = UserDefaults(suiteName: "smpl.tests.\(UUID().uuidString)")!
         let link = SharedLink(url: "https://a.example/", text: "Boots")
@@ -278,12 +282,43 @@ final class ThemeTokensTests: XCTestCase {
         XCTAssertEqual(actual.b, expected.2, label)
     }
 
+    private func contrast(_ a: ThemeTokens.RGB, _ b: ThemeTokens.RGB) -> Double {
+        func luminance(_ c: ThemeTokens.RGB) -> Double {
+            func linear(_ v: Int) -> Double {
+                let s = Double(v) / 255
+                return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+        }
+        let (x, y) = (luminance(a), luminance(b))
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
+    func testButtonsAndTextStandOutInBothModes() {
+        typealias T = ThemeTokens
+        for (name, mode) in [("light", \T.ColorPair.light), ("dark", \T.ColorPair.dark)] {
+            for color in [T.brand, T.accent, T.clay, T.danger] {
+                XCTAssertGreaterThanOrEqual(contrast(T.brandFg[keyPath: mode], color[keyPath: mode]), 4.5, "\(name) button text")
+                for surface in [T.paper, T.card] {
+                    XCTAssertGreaterThanOrEqual(contrast(color[keyPath: mode], surface[keyPath: mode]), 4.5, "\(name) button on its background")
+                }
+            }
+            for surface in [T.paper, T.card, T.wash, T.accentSoft] {
+                XCTAssertGreaterThanOrEqual(contrast(T.muted[keyPath: mode], surface[keyPath: mode]), 4.5, "\(name) muted text")
+            }
+            for surface in [T.paper, T.card] {
+                XCTAssertGreaterThanOrEqual(contrast(T.lineStrong[keyPath: mode], surface[keyPath: mode]), 3, "\(name) button edge")
+            }
+        }
+    }
+
     func testLightPaletteMatchesGlobalsCss() {
         assertRGB(ThemeTokens.paper.light, (241, 238, 230))
         assertRGB(ThemeTokens.card.light, (255, 255, 255))
         assertRGB(ThemeTokens.wash.light, (232, 228, 219))
         assertRGB(ThemeTokens.line.light, (206, 200, 189))
         assertRGB(ThemeTokens.lineSoft.light, (222, 217, 207))
+        assertRGB(ThemeTokens.lineStrong.light, (138, 132, 119))
         assertRGB(ThemeTokens.ink.light, (22, 21, 18))
         assertRGB(ThemeTokens.inkSoft.light, (52, 51, 45))
         assertRGB(ThemeTokens.muted.light, (82, 79, 71))
@@ -319,6 +354,7 @@ final class ThemeTokensTests: XCTestCase {
         assertRGB(ThemeTokens.wash.dark, (34, 33, 30))
         assertRGB(ThemeTokens.line.dark, (51, 50, 45))
         assertRGB(ThemeTokens.lineSoft.dark, (36, 35, 32))
+        assertRGB(ThemeTokens.lineStrong.dark, (112, 109, 100))
     }
 
     func testDarkChipsMatchGlobalsCss() {

@@ -3,12 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  GUEST_AVOIDED_KEY,
   GUEST_WISHLIST_KEY,
   MAX_GUEST_ITEMS,
-  parseGuestAvoided,
   parseGuestItems,
-  type GuestAvoidedItem,
   type GuestWishItem,
 } from "@/lib/guest-wishlist";
 
@@ -70,7 +67,6 @@ function Ring({ pct }: { pct: number }) {
  */
 export default function GuestCooldown() {
   const [items, setItems] = useState<GuestWishItem[]>([]);
-  const [avoided, setAvoided] = useState<GuestAvoidedItem[]>([]);
   const [ready, setReady] = useState(false);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -81,7 +77,6 @@ export default function GuestCooldown() {
   useEffect(() => {
     try {
       setItems(parseGuestItems(localStorage.getItem(GUEST_WISHLIST_KEY)));
-      setAvoided(parseGuestAvoided(localStorage.getItem(GUEST_AVOIDED_KEY)));
     } catch {
       /* storage blocked: the demo still works for this visit */
     }
@@ -94,15 +89,6 @@ export default function GuestCooldown() {
     setItems(next);
     try {
       localStorage.setItem(GUEST_WISHLIST_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const persistAvoided = (next: GuestAvoidedItem[]) => {
-    setAvoided(next);
-    try {
-      localStorage.setItem(GUEST_AVOIDED_KEY, JSON.stringify(next));
     } catch {
       /* ignore */
     }
@@ -131,15 +117,6 @@ export default function GuestCooldown() {
     setName("");
     setPrice("");
   };
-
-  const skip = (i: number) => {
-    const it = items[i];
-    persistAvoided([{ name: it.name, price: it.price }, ...avoided].slice(0, MAX_GUEST_ITEMS));
-    persist(items.filter((_, idx) => idx !== i));
-    pingAnalytics("guest_cooldown_skip", { price: it.price });
-  };
-
-  const skipped = avoided.reduce((sum, a) => sum + (a.price ?? 0), 0);
 
   return (
     <div className="card overflow-hidden shadow-lg">
@@ -204,7 +181,7 @@ export default function GuestCooldown() {
                   key={ex.name}
                   type="button"
                   onClick={() => addItem(ex.name, ex.price, Number(days) || 30)}
-                  className="rounded-full border border-line bg-wash px-3 py-1 text-[12px] font-medium text-ink-soft transition-colors hover:border-accent hover:text-accent"
+                  className="rounded-full border border-line-strong bg-wash px-3 py-1 text-[12px] font-medium text-ink-soft transition-colors hover:border-accent hover:text-accent"
                 >
                   + {ex.name} (${ex.price})
                 </button>
@@ -229,10 +206,10 @@ export default function GuestCooldown() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => skip(i)}
+                    onClick={() => persist(items.filter((_, idx) => idx !== i))}
                     className="shrink-0 text-[12px] font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
                   >
-                    Skip it
+                    Remove
                   </button>
                 </li>
               );
@@ -242,16 +219,9 @@ export default function GuestCooldown() {
       </div>
 
       <div className="border-t border-line bg-wash/60 px-5 py-3 text-[13px]">
-        {skipped > 0 && (
-          <p className="mb-2 font-medium text-accent">
-            💸 You just kept <span className="tabular font-bold">${skipped.toLocaleString()}</span> in your pocket.
-          </p>
-        )}
-        {items.length > 0 || skipped > 0 ? (
+        {items.length > 0 ? (
           <Link href="/auth/register" className="font-semibold text-accent hover:underline">
-            {items.length > 0
-              ? "Save my cooldown list with a free account →"
-              : `Save my $${skipped.toLocaleString()} not spent with a free account →`}
+            Save my cooldown list with a free account →
           </Link>
         ) : (
           <span className="text-muted">Free to use. Your list saves to your account when you sign up.</span>

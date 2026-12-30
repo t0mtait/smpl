@@ -2,26 +2,19 @@ import SwiftUI
 
 /// The questions asked before something changes. Put each one on the button that
 /// asks it: iOS 26 shows it as a bubble pointing at the view it is attached to.
+/// They have no small print, because the system draws it in a grey that is hard to read.
 extension View {
     func purgatoryDialog(_ items: [InventoryItem], isPresented: Binding<Bool>, library: LibraryStore) -> some View {
         confirmationDialog(items.count == 1 ? "Park this in Purgatory?" : "Park \(items.count) items in Purgatory?", isPresented: isPresented, titleVisibility: .visible) {
             Button("Move to Purgatory") { Task { await library.moveToPurgatory(items) } }
             Button("Keep here", role: .cancel) {}
-        } message: {
-            Text(items.count == 1
-                 ? "\(items[0].name) leaves inventory for 30 days. If you do not miss it, you can let it go."
-                 : "They leave inventory for 30 days. If you do not miss them, you can let them go.")
         }
     }
 
     func deleteDialog(_ items: [InventoryItem], isPresented: Binding<Bool>, library: LibraryStore) -> some View {
-        confirmationDialog(items.count == 1 ? "Delete this item?" : "Delete \(items.count) items?", isPresented: isPresented, titleVisibility: .visible) {
+        confirmationDialog((items.count == 1 ? "Delete this item?" : "Delete \(items.count) items?") + " You can restore from the website for 30 days.", isPresented: isPresented, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await library.deleteItems(items) } }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(items.count == 1
-                 ? "\(items[0].name) and its history are removed. You can restore it from Account on the website for 30 days."
-                 : "They and their history are removed. You can restore them from Account on the website for 30 days.")
         }
     }
 
@@ -43,10 +36,6 @@ extension View {
         confirmationDialog(items.count == 1 ? "Add this to inventory?" : "Add \(items.count) items to inventory?", isPresented: isPresented, titleVisibility: .visible) {
             Button("Add to inventory") { Task { await library.buy(items) } }
             Button("Not yet", role: .cancel) {}
-        } message: {
-            Text(items.count == 1
-                 ? "\(items[0].name) leaves the wishlist. If it has a price, that becomes what you paid."
-                 : "They leave the wishlist. Any recorded price becomes what you paid.")
         }
     }
 }

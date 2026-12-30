@@ -8,6 +8,7 @@ enum AppTab: Hashable {
 
 struct MainTabView: View {
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var session: SessionStore
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var library: LibraryStore
 
@@ -31,6 +32,7 @@ struct MainTabView: View {
             .animation(.easeInOut(duration: 0.2), value: library.toast?.id)
         }
         .environmentObject(library)
+        .sheet(isPresented: $session.showIntroduction) { IntroductionView() }
         // On opening, and on coming back: the share sheet or the web may have added something.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -62,7 +64,7 @@ struct SmplTabBar: View {
         .padding(.top, 10)
         .padding(.bottom, 8)
         .frame(height: Self.height)
-        .background(Theme.card.opacity(0.96))
+        .background(Theme.card)
         .overlay(alignment: .top) {
             Rectangle()
                 .fill(Theme.line)

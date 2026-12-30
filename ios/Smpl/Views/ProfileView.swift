@@ -77,8 +77,12 @@ struct ProfileView: View {
                         .tint(Theme.ink)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 6)
-                        .background(Theme.wash)
+                        .background(Theme.card)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(Theme.lineStrong, lineWidth: 1)
+                        )
                     }
                     SmplPrimaryButton(
                         title: saving ? "Saving…" : "Save profile",
@@ -142,6 +146,20 @@ struct ProfileView: View {
                 }
                 .buttonStyle(.plain)
 
+                Button { session.showIntroduction = true } label: {
+                    HStack {
+                        Text("How GoSMPL works")
+                            .font(Theme.sans(15, weight: .medium))
+                            .foregroundStyle(Theme.ink)
+                        Spacer()
+                        SmplIcon(name: "IconChevronRight", size: 14)
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .contentShape(Rectangle())
+                    .smplCard()
+                }
+                .buttonStyle(.plain)
+
                 VStack(alignment: .leading, spacing: 12) {
                     sectionTitle("Appearance")
                     HStack(spacing: 8) {
@@ -151,11 +169,12 @@ struct ProfileView: View {
                             } label: {
                                 Text(option.label)
                                     .font(Theme.sans(13, weight: .medium))
-                                    .foregroundStyle(appearance.preference == option ? Theme.brandFg : Theme.inkSoft)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 8)
-                                    .background(appearance.preference == option ? Theme.brand : Theme.wash)
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    .choice(
+                                        selected: appearance.preference == option,
+                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    )
                             }
                             .buttonStyle(.plain)
                         }
@@ -184,7 +203,7 @@ struct ProfileView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .stroke(Theme.line, lineWidth: 1)
+                                    .stroke(Theme.lineStrong, lineWidth: 1)
                             )
                     }
                     .buttonStyle(SmplButtonStyle())
@@ -203,7 +222,7 @@ struct ProfileView: View {
                         .background(Theme.card)
                         .overlay(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .stroke(Theme.line, lineWidth: 1)
+                                .stroke(Theme.lineStrong, lineWidth: 1)
                         )
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
@@ -219,8 +238,8 @@ struct ProfileView: View {
                         .font(Theme.sans(15, weight: .medium))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .foregroundStyle(Theme.danger)
-                        .background(Theme.dangerSoft)
+                        .foregroundStyle(Theme.brandFg)
+                        .background(Theme.danger)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)

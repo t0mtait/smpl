@@ -241,7 +241,7 @@ export default function WishlistAddForm({
       )}
 
       <div className="flex justify-end gap-3 pt-1">
-        <button type="button" onClick={onCancel} className="btn border border-line">
+        <button type="button" onClick={onCancel} className="btn border border-line-strong">
           Cancel
         </button>
         <button type="submit" disabled={busy} className="btn-primary" title="Save to wishlist (⌘+Enter / Ctrl+Enter)">

@@ -81,7 +81,7 @@ export function Pagination({
             type="button"
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage <= 1}
-            className="min-h-[38px] rounded-lg border border-line bg-paper px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-wash disabled:cursor-not-allowed disabled:opacity-40"
+            className="btn-secondary min-h-[38px]"
           >
             Previous
           </button>
@@ -95,7 +95,7 @@ export function Pagination({
                 className={`min-w-[38px] min-h-[38px] rounded-lg px-2.5 text-sm font-medium transition-colors ${
                   currentPage === p
                     ? "bg-brand text-brand-fg shadow-sm"
-                    : "border border-line bg-paper text-ink hover:bg-wash"
+                    : "border border-line-strong bg-card text-ink hover:bg-wash"
                 }`}
               >
                 {p}
@@ -111,7 +111,7 @@ export function Pagination({
             type="button"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage >= totalPages}
-            className="min-h-[38px] rounded-lg border border-line bg-paper px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-wash disabled:cursor-not-allowed disabled:opacity-40"
+            className="btn-secondary min-h-[38px]"
           >
             Next
           </button>

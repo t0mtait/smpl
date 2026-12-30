@@ -4,7 +4,6 @@ import {
   convertWishlistItemToInventory,
   removeWishlistItem,
   withTransaction,
-  getAvoidedTotals,
   getWishlistItem,
   trackEvent,
   updateWishlistItem,
@@ -43,16 +42,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "No matching wishlist items found" }, { status: 404 });
   }
 
-  // "skip" counts as money not spent; "remove" is for typos and duplicates.
-  if (action === "skip" || action === "remove") {
-    const avoided = action === "skip";
-    const removed = withTransaction(() =>
-      targetIds.flatMap((id) => removeWishlistItem(user.id, id, { avoided }) ?? [])
-    );
+  if (action === "remove") {
+    const removed = withTransaction(() => targetIds.flatMap((id) => removeWishlistItem(user.id, id) ?? []));
     for (const { item } of removed) await trashPhoto(item.photoPath, user.id);
-    if (avoided) trackEvent("wishlist_skip", { userId: user.id, meta: { count: removed.length } });
     scheduleAutoBackup();
-    return NextResponse.json({ ok: true, count: removed.length, removed, avoided: getAvoidedTotals(user.id) });
+    return NextResponse.json({ ok: true, count: removed.length, removed });
   }
 
   if (action === "convert") {

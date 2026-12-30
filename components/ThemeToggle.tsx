@@ -75,7 +75,7 @@ export function ThemeToggle({ variant = "full" }: { variant?: "full" | "icon" })
         onClick={toggle}
         aria-label={label}
         title={label}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line text-muted transition-colors hover:bg-paper hover:text-ink"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong text-muted transition-colors hover:bg-paper hover:text-ink"
       >
         {/* Moon in light mode (switch to dark), sun in dark mode. */}
         <svg

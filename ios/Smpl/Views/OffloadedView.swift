@@ -50,11 +50,11 @@ struct OffloadedView: View {
         }
         .navigationDestination(item: $opened) { ItemDetailView(itemID: $0) }
         .selectionBar($selection, visible: items.map(\.id)) {
-            SelectionButton(title: "Restore", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
+            SolidButton(title: "Restore", icon: "IconUndo", color: Theme.accent) {
                 let items = chosen
                 Task { await library.restore(items) }
             }
-            SelectionButton(title: "Delete", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) {
+            SolidButton(title: "Delete", icon: "IconTrash", color: Theme.danger) {
                 confirmDelete = true
             }
             .deleteDialog(chosen, isPresented: $confirmDelete, library: library)

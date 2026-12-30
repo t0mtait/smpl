@@ -106,7 +106,7 @@ struct ItemPhotoView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(Theme.lineSoft, lineWidth: 1)
+                .stroke(Theme.line, lineWidth: 1)
         )
         .accessibilityHidden(true)
     }

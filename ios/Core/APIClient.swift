@@ -135,7 +135,7 @@ final class APIClient {
         return response.user
     }
 
-    func signInWithApple(identityToken: String, nonce: String, name: String?) async throws -> User {
+    func signInWithApple(identityToken: String, nonce: String, name: String?) async throws -> AuthResponse {
         var body: [String: Any] = [
             "identityToken": identityToken,
             "nonce": nonce,
@@ -143,8 +143,7 @@ final class APIClient {
         if let name, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             body["name"] = name.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        let response: AuthResponse = try await post("/api/auth/oauth/apple", body: body)
-        return response.user
+        return try await post("/api/auth/oauth/apple", body: body)
     }
 
     func profile() async throws -> ProfileResponse {

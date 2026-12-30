@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAvoidedTotals, getWishlistItem, removeWishlistItem, parseWishlistPriority, trackEvent, updateWishlistItem } from "@/lib/db";
+import { getAvoidedTotals, getWishlistItem, removeWishlistItem, parseWishlistPriority, updateWishlistItem } from "@/lib/db";
 import type { WishlistInput } from "@/lib/db";
 import { apiUser } from "@/lib/auth";
 import { sanitizeExternalUrl } from "@/lib/domain";
@@ -89,12 +89,11 @@ export async function PATCH(
 }
 
 /**
- * Remove a wishlist item. By default the removal counts as "skipped" (money
- * not spent); pass `?avoided=false` to remove a typo/duplicate without
- * counting it. The response carries what is needed for an Undo.
+ * Remove a wishlist item. The response carries what is needed for an Undo.
+ * `avoided` is only the total from when a removal could count as money not spent.
  */
 export async function DELETE(
-  req: Request,
+  _req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const user = await apiUser();
@@ -105,12 +104,10 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
   }
 
-  const avoided = new URL(req.url).searchParams.get("avoided") !== "false";
-  const removed = removeWishlistItem(user.id, numId, { avoided });
+  const removed = removeWishlistItem(user.id, numId);
   if (!removed) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   await trashPhoto(removed.item.photoPath, user.id);
-  if (avoided) trackEvent("wishlist_skip", { userId: user.id });
   return NextResponse.json({
     ok: true,
     avoidedId: removed.avoidedId,

@@ -94,10 +94,10 @@ struct SignInView: View {
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 44)
                                     .foregroundStyle(Theme.ink)
-                                    .background(Theme.wash)
+                                    .background(Theme.card)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                            .stroke(Theme.line, lineWidth: 1)
+                                            .stroke(Theme.lineStrong, lineWidth: 1)
                                     )
                                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             }

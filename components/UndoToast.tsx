@@ -116,7 +116,7 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={handleUndo}
                   disabled={undoing}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-fg/30 px-2.5 py-1 text-[12px] font-semibold transition-colors hover:bg-brand-fg/10 disabled:opacity-60"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-fg/30 px-2.5 py-1 text-[12px] font-semibold transition-colors hover:bg-brand-fg/10"
                 >
                   <IconUndo width={13} height={13} />
                   {undoing ? "Undoing…" : "Undo"}

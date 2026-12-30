@@ -14,7 +14,7 @@ export function CommandPaletteIconButton() {
     <button
       type="button"
       onClick={openCommandPalette}
-      className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-card text-muted hover:text-ink transition-colors"
+      className="flex h-8 w-8 items-center justify-center rounded-lg border border-line-strong bg-card text-muted hover:text-ink transition-colors"
       title="Search (⌘K)"
       aria-label="Search"
     >
