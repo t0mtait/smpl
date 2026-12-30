@@ -271,9 +271,8 @@ final class APIClient {
         return try decode(ItemResponse.self, from: data).item
     }
 
-    /// `date` is a local YYYY-MM-DD date, or nil for never used.
-    func setLastUsed(id: Int, date: String?) async throws -> InventoryItem {
-        try await updateItem(id: id, ["lastUsedAt": date ?? NSNull()])
+    func deleteItem(id: Int) async throws {
+        let _: OkResponse = try await send(path: "/api/items/\(id)", method: "DELETE", body: [:])
     }
 
     func moveToPurgatory(id: Int) async throws -> InventoryItem {

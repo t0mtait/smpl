@@ -367,6 +367,23 @@ final class ProfileRulesTests: XCTestCase {
     }
 }
 
+final class SignUpRulesTests: XCTestCase {
+    func testMismatchOnlyShowsOnceItIsCertain() {
+        XCTAssertFalse(SignUpRules.showsMismatch(password: "password-1", confirmation: ""))
+        XCTAssertFalse(SignUpRules.showsMismatch(password: "password-1", confirmation: "pass"))
+        XCTAssertFalse(SignUpRules.showsMismatch(password: "password-1", confirmation: "password-1"))
+        XCTAssertTrue(SignUpRules.showsMismatch(password: "password-1", confirmation: "password-2"))
+        XCTAssertTrue(SignUpRules.showsMismatch(password: "password-1", confirmation: "password-12"))
+    }
+
+    func testQualityIsDescribedLikeTheFilter() {
+        XCTAssertEqual(InventoryQualityFilter.describe("high"), "High")
+        XCTAssertEqual(InventoryQualityFilter.describe("Budget"), "Low")
+        XCTAssertEqual(InventoryQualityFilter.describe("Vintage"), "Vintage")
+        XCTAssertEqual(InventoryQualityFilter.describe(" "), "—")
+    }
+}
+
 final class DispositionTests: XCTestCase {
     func testClosedDispositionSupported() {
         XCTAssertEqual(Disposition.allCases, [.sold, .donated, .disposed, .closed])
@@ -441,6 +458,26 @@ final class InventorySortingTests: XCTestCase {
         XCTAssertEqual(InventoryFilter.apply(items: sample, usage: .heavy).map(\.id), [1])
         XCTAssertEqual(InventoryFilter.apply(items: sample, usage: .occasional).map(\.id), [3])
         XCTAssertEqual(InventoryFilter.apply(items: sample, usage: .rare, sortKey: .name, ascending: true).map(\.id), [2, 4])
+    }
+
+    func testQualityFilter() {
+        let rated: [InventoryItem] = [
+            item(["id": 1, "name": "A", "quality": "high", "useFrequency": "daily"]),
+            item(["id": 2, "name": "B", "quality": " Top ", "useFrequency": "rare"]),
+            item(["id": 3, "name": "C", "quality": "Med"]),
+            item(["id": 4, "name": "D", "quality": "budget"]),
+            item(["id": 5, "name": "E", "quality": ""]),
+            item(["id": 6, "name": "F", "quality": "vintage"]),
+        ]
+        func ids(_ quality: InventoryQualityFilter, usage: InventoryUsageFilter = .all) -> [Int] {
+            InventoryFilter.apply(items: rated, usage: usage, quality: quality, sortKey: .name, ascending: true).map(\.id)
+        }
+        XCTAssertEqual(ids(.all), [1, 2, 3, 4, 5, 6])
+        XCTAssertEqual(ids(.high), [1, 2])
+        XCTAssertEqual(ids(.medium), [3])
+        XCTAssertEqual(ids(.low), [4])
+        XCTAssertEqual(ids(.unrated), [5, 6])
+        XCTAssertEqual(ids(.high, usage: .heavy), [1])
     }
 }
 

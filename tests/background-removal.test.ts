@@ -253,6 +253,33 @@ async function run(): Promise<void> {
     );
   }
 
+  // 11. A soft shadow turns into see-through black; a pale subject stays solid
+  {
+    const scene = (subject: string) =>
+      sharp(
+        Buffer.from(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><defs><filter id="f" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="10"/></filter></defs><rect width="600" height="600" fill="#fff"/>${subject}</svg>`
+        )
+      )
+        .jpeg({ quality: 90 })
+        .toBuffer();
+
+    const box = await scene(
+      '<ellipse cx="300" cy="455" rx="170" ry="20" fill="#000" opacity=".5" filter="url(#f)"/><rect x="180" y="200" width="240" height="250" fill="#2060a0"/>'
+    );
+    const cut = await rawPixels((await removeWhiteBackground(box, "jpg", "image/jpeg")).buffer);
+    const [r, g, b, a] = pixelAt(cut.data, 600, 300, 462);
+    check("shadow under a subject is translucent black", Math.max(r, g, b) < 40 && a > 20 && a < 200, `${r},${g},${b},${a}`);
+    check("the subject above its shadow stays opaque", pixelAt(cut.data, 600, 300, 440)[3] === 255);
+
+    const pale = await scene('<rect x="180" y="150" width="240" height="320" rx="30" fill="#dcdcdc" filter="url(#f)"/>');
+    const solid = await rawPixels((await removeWhiteBackground(pale, "jpg", "image/jpeg")).buffer);
+    check(
+      "a pale subject with soft edges is not mistaken for shadow",
+      pixelAt(solid.data, 600, 300, 440)[3] === 255 && pixelAt(solid.data, 600, 300, 300)[3] === 255
+    );
+  }
+
   console.log(`\nBackground removal tests: ${passed} passed, ${failed} failed.`);
   if (failed > 0) process.exit(1);
 }

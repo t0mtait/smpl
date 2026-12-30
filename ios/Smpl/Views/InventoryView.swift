@@ -6,11 +6,13 @@ struct InventoryView: View {
     @State private var query = ""
     @State private var categoryFilter = "all"
     @State private var usageFilter: InventoryUsageFilter = .all
+    @State private var qualityFilter: InventoryQualityFilter = .all
     @State private var sortKey: InventorySortKey = .acquired
     @State private var sortAscending = false
     @State private var pendingPurgatory: InventoryItem?
+    @State private var pendingDelete: InventoryItem?
     @State private var showAdd = false
-    @State private var filtersExpanded = true
+    @State private var filtersExpanded = false
 
     private var ownedAll: [InventoryItem] {
         library.items.filter(\.isOwned)
@@ -26,13 +28,14 @@ struct InventoryView: View {
             query: query,
             category: categoryFilter,
             usage: usageFilter,
+            quality: qualityFilter,
             sortKey: sortKey,
             ascending: sortAscending
         )
     }
 
     private var filtersActive: Bool {
-        categoryFilter != "all" || usageFilter != .all
+        categoryFilter != "all" || usageFilter != .all || qualityFilter != .all
     }
 
     var body: some View {
@@ -64,6 +67,7 @@ struct InventoryView: View {
                                         Button("Clear filters") {
                                             categoryFilter = "all"
                                             usageFilter = .all
+                                            qualityFilter = .all
                                         }
                                         .font(Theme.sans(12, weight: .medium))
                                         .foregroundStyle(Theme.accent)
@@ -77,7 +81,7 @@ struct InventoryView: View {
                                         title: ownedAll.isEmpty ? "Nothing owned yet" : "No matches",
                                         message: ownedAll.isEmpty
                                             ? "Add something you own, or buy something from your wishlist."
-                                            : "Try a different name, category, or usage filter."
+                                            : "Try a different search or filter."
                                     )
                                 } else {
                                     VStack(spacing: 0) {
@@ -87,8 +91,13 @@ struct InventoryView: View {
                                             }
                                             .buttonStyle(.plain)
                                             .contextMenu {
-                                                Button("Used today") { Task { await library.markUsedToday(item) } }
                                                 Button("Move to Purgatory") { pendingPurgatory = item }
+                                                Button("Delete", role: .destructive) { pendingDelete = item }
+                                            }
+                                            .purgatoryDialog(item, isPresented: $pendingPurgatory.holds(item), library: library)
+                                            .background {
+                                                // A view of its own: two dialogs on one view get in each other's way.
+                                                Color.clear.deleteDialog(item, isPresented: $pendingDelete.holds(item), library: library)
                                             }
                                             if item.id != owned.last?.id {
                                                 Divider().overlay(Theme.lineSoft)
@@ -152,19 +161,6 @@ struct InventoryView: View {
                                 }
                             }
                         }
-                        Section("Usage") {
-                            ForEach(InventoryUsageFilter.allCases) { filter in
-                                Button {
-                                    usageFilter = filter
-                                } label: {
-                                    if usageFilter == filter {
-                                        Label(filter.label, systemImage: "checkmark")
-                                    } else {
-                                        Text(filter.label)
-                                    }
-                                }
-                            }
-                        }
                     } label: {
                         SmplIcon(name: "IconSort", size: 20)
                             .foregroundStyle(Theme.ink)
@@ -181,19 +177,6 @@ struct InventoryView: View {
             }
             .navigationDestination(for: Int.self) { ItemDetailView(itemID: $0) }
             .sheet(isPresented: $showAdd) { ItemFormView(item: nil) }
-            .confirmationDialog("Park this in Purgatory?", isPresented: Binding(
-                get: { pendingPurgatory != nil },
-                set: { if !$0 { pendingPurgatory = nil } }
-            ), titleVisibility: .visible) {
-                Button("Move to Purgatory") {
-                    if let item = pendingPurgatory {
-                        Task { await library.moveToPurgatory(item) }
-                    }
-                }
-                Button("Keep here", role: .cancel) { pendingPurgatory = nil }
-            } message: {
-                Text(pendingPurgatory.map { "\($0.name) leaves inventory for 30 days. If you do not miss it, you can let it go." } ?? "")
-            }
         }
     }
 
@@ -246,6 +229,16 @@ struct InventoryView: View {
                     ForEach(InventoryUsageFilter.allCases) { filter in
                         chip(filter.label, selected: usageFilter == filter) {
                             usageFilter = filter
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(InventoryQualityFilter.allCases) { filter in
+                        chip(filter.label, selected: qualityFilter == filter) {
+                            qualityFilter = filter
                         }
                     }
                 }

@@ -41,8 +41,6 @@ struct MoneyStats: Codable, Equatable {
     let totalValueOwned: Double
     let totalSpent: Double
     let lifetimeSalesEarnings: Double
-    let neverUsed: Int
-    let idleOver90Days: Int
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -50,8 +48,6 @@ struct MoneyStats: Codable, Equatable {
         totalValueOwned = try c.decodeIfPresent(Double.self, forKey: .totalValueOwned) ?? 0
         totalSpent = try c.decodeIfPresent(Double.self, forKey: .totalSpent) ?? 0
         lifetimeSalesEarnings = try c.decodeIfPresent(Double.self, forKey: .lifetimeSalesEarnings) ?? 0
-        neverUsed = try c.decodeIfPresent(Int.self, forKey: .neverUsed) ?? 0
-        idleOver90Days = try c.decodeIfPresent(Int.self, forKey: .idleOver90Days) ?? 0
     }
 }
 
@@ -74,6 +70,13 @@ enum ProfileRules {
         let current = currentEmail.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let next = newEmail.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return !next.isEmpty && next != current
+    }
+}
+
+enum SignUpRules {
+    /// Not while the second password is still being typed and is right so far.
+    static func showsMismatch(password: String, confirmation: String) -> Bool {
+        !password.hasPrefix(confirmation)
     }
 }
 

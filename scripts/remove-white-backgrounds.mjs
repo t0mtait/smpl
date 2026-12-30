@@ -3,9 +3,13 @@
  *
  *   node scripts/remove-white-backgrounds.mjs --email user@example.com
  *   node scripts/remove-white-backgrounds.mjs --email user@example.com --apply
+ *
+ * Add --redo to put cutouts made earlier back on white and cut them out again,
+ * which clears the pale patch older ones have where a shadow was.
  */
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import sharp from "sharp";
 import { getUserByEmail, listItems, setItemPhotoFile } from "../lib/db.ts";
 import { getFile, saveItemPhoto, trashPhoto } from "../lib/storage.ts";
 import { removeWhiteBackground } from "../lib/background-removal.ts";
@@ -23,9 +27,10 @@ const MIME = {
 /**
  * Iterate over every item photo belonging to `email` (ordered by item id) and
  * remove white backgrounds. Dry-run by default; pass `apply: true` to persist
- * the transparent WebP cutouts and trash replaced files.
+ * the transparent WebP cutouts and trash replaced files. `redo: true` handles only
+ * our own earlier cutouts (`-tw.webp`), never a transparent picture someone uploaded.
  */
-export async function backfillUserItemPhotos(email, { apply = false, log = console.log } = {}) {
+export async function backfillUserItemPhotos(email, { apply = false, redo = false, log = console.log } = {}) {
   const user = getUserByEmail(email);
   if (!user) throw new Error(`User not found: ${email}`);
 
@@ -44,6 +49,10 @@ export async function backfillUserItemPhotos(email, { apply = false, log = conso
   for (const item of items) {
     const oldPhotoPath = item.photoPath;
     const key = path.basename(oldPhotoPath);
+    if (redo && !key.endsWith("-tw.webp")) {
+      skip("not_a_cutout");
+      continue;
+    }
     try {
       const file = await getFile(key);
       if (!file) {
@@ -54,7 +63,8 @@ export async function backfillUserItemPhotos(email, { apply = false, log = conso
 
       const origExt = path.extname(key).replace(".", "").toLowerCase() || "jpg";
       const origContentType = file.contentType || MIME[origExt] || "application/octet-stream";
-      const res = await removeWhiteBackground(file.buffer, origExt, origContentType);
+      const source = redo ? await sharp(file.buffer).flatten({ background: "#ffffff" }).png().toBuffer() : file.buffer;
+      const res = await removeWhiteBackground(source, origExt, origContentType);
       if (!res.changed) {
         skip(res.reason);
         log(`skip item #${item.id} (${item.name}): ${res.reason}`);
@@ -99,10 +109,13 @@ export async function backfillUserItemPhotos(email, { apply = false, log = conso
 function parseArgs(argv) {
   let email = "";
   let apply = false;
+  let redo = false;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--apply") {
       apply = true;
+    } else if (arg === "--redo") {
+      redo = true;
     } else if (arg === "--email") {
       if (i + 1 >= argv.length) throw new Error("Missing value for --email");
       email = argv[++i];
@@ -113,14 +126,14 @@ function parseArgs(argv) {
     }
   }
   if (!email.trim()) {
-    throw new Error("Usage: node scripts/remove-white-backgrounds.mjs --email <addr> [--apply]");
+    throw new Error("Usage: node scripts/remove-white-backgrounds.mjs --email <addr> [--redo] [--apply]");
   }
-  return { email: email.trim(), apply };
+  return { email: email.trim(), apply, redo };
 }
 
 async function run() {
-  const { email, apply } = parseArgs(process.argv.slice(2));
-  const summary = await backfillUserItemPhotos(email, { apply });
+  const { email, apply, redo } = parseArgs(process.argv.slice(2));
+  const summary = await backfillUserItemPhotos(email, { apply, redo });
   console.log(
     `Summary (${apply ? "apply" : "dry-run"}): user=${summary.email} (id=${summary.userId}), ` +
       `total=${summary.total}, processed=${summary.processed}, updated=${summary.updated}, ` +

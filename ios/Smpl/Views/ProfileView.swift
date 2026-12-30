@@ -16,7 +16,6 @@ struct ProfileView: View {
     @State private var email = ""
     @State private var currency = "USD"
     @State private var emailPassword = ""
-    @State private var showEmailPasswordSheet = false
     @State private var currentPassword = ""
     @State private var newPassword = ""
     @State private var showDeleteSheet = false
@@ -40,6 +39,7 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let error {
@@ -55,22 +55,21 @@ struct ProfileView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
 
-                    HStack(spacing: 14) {
-                        BrandMark(size: 48)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(session.user?.name.isEmpty == false ? session.user!.name : "Your account")
-                                .font(Theme.display(24))
-                                .foregroundStyle(Theme.ink)
-                            Text(session.user?.email ?? "")
-                                .font(Theme.sans(13))
-                                .foregroundStyle(Theme.muted)
-                        }
-                        Spacer()
-                    }
-                    .smplCard()
-
                     VStack(alignment: .leading, spacing: 0) {
-                        sectionTitle("Stats")
+                        HStack(spacing: 14) {
+                            BrandMark(size: 48)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(session.user?.name.isEmpty == false ? session.user!.name : "Your account")
+                                    .font(Theme.display(24))
+                                    .foregroundStyle(Theme.ink)
+                                Text(session.user?.email ?? "")
+                                    .font(Theme.sans(13))
+                                    .foregroundStyle(Theme.muted)
+                            }
+                            Spacer()
+                        }
+                        Divider().overlay(Theme.lineSoft)
+                            .padding(.vertical, 8)
                         statRow("Owned", count(stats?.ownedCount))
                         statRow("Wishlist", count(stats?.wishlistCount))
                         statRow("Purgatory", count(stats?.purgatoryCount))
@@ -79,8 +78,6 @@ struct ProfileView: View {
                         statRow("Recorded spend", Formatters.money(money?.totalSpent, currency: session.currency))
                         statRow("Money not spent", Formatters.money(library.hasLoaded ? library.avoided.total : nil, currency: session.currency))
                         statRow("Lifetime sales", Formatters.money(money?.lifetimeSalesEarnings, currency: session.currency))
-                        statRow("Never used", count(money?.neverUsed))
-                        statRow("Idle over 90 days", count(money?.idleOver90Days))
                     }
                     .smplCard()
 
@@ -100,22 +97,6 @@ struct ProfileView: View {
                     }
                     .buttonStyle(.plain)
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        sectionTitle("Notifications")
-                        Toggle("Tell me when a wait ends", isOn: $reminders)
-                            .font(Theme.sans(15))
-                            .foregroundStyle(Theme.ink)
-                            .tint(Theme.accent)
-                        if reminders && remindersDenied {
-                            Button("Notifications are off for smpl. Open Settings") {
-                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                            }
-                            .font(Theme.sans(12))
-                            .foregroundStyle(Theme.clay)
-                        }
-                    }
-                    .smplCard()
-
                     VStack(alignment: .leading, spacing: 12) {
                         sectionTitle("Profile")
                         SmplField(title: "Name", text: $name)
@@ -123,7 +104,7 @@ struct ProfileView: View {
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                         if needsEmailPassword {
-                            SmplField(title: "Current password", text: $emailPassword, secure: true)
+                            SmplField(title: "Current password, to change email", text: $emailPassword, secure: true)
                                 .textContentType(.password)
                         }
                         VStack(alignment: .leading, spacing: 6) {
@@ -146,8 +127,21 @@ struct ProfileView: View {
                         SmplPrimaryButton(
                             title: saving ? "Saving…" : "Save profile",
                             busy: saving,
+                            disabled: needsEmailPassword && emailPassword.isEmpty,
                             action: { Task { await saveProfile() } }
                         )
+                        Divider().overlay(Theme.lineSoft)
+                        Toggle("Notify me when a wait ends", isOn: $reminders)
+                            .font(Theme.sans(15))
+                            .foregroundStyle(Theme.ink)
+                            .tint(Theme.accent)
+                        if reminders && remindersDenied {
+                            Button("Notifications are off for GoSMPL. Open Settings") {
+                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                            }
+                            .font(Theme.sans(12))
+                            .foregroundStyle(Theme.clay)
+                        }
                     }
                     .smplCard()
 
@@ -188,15 +182,16 @@ struct ProfileView: View {
                                 .font(Theme.sans(14, weight: .medium))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
-                                .foregroundStyle(Theme.inkSoft)
+                                .foregroundStyle(newPassword.isEmpty ? Theme.muted : Theme.ink)
+                                .background(newPassword.isEmpty ? Theme.wash : Theme.card)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                                         .stroke(Theme.line, lineWidth: 1)
                                 )
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SmplButtonStyle())
                         .disabled(saving || newPassword.isEmpty)
-                        .opacity(saving || newPassword.isEmpty ? 0.5 : 1)
                     }
                     .smplCard()
 
@@ -248,6 +243,12 @@ struct ProfileView: View {
                 }
                 .padding(16)
                 .padding(.bottom, 28)
+                .id("top")
+            }
+            // What happened is shown at the top, and the buttons are further down.
+            .onChange(of: error ?? message) { _, news in
+                if news != nil { withAnimation { scroll.scrollTo("top", anchor: .top) } }
+            }
             }
             .smplScreen()
             .navigationBarTitleDisplayMode(.inline)
@@ -260,7 +261,6 @@ struct ProfileView: View {
             }
             .safeAreaPadding(.bottom, 72)
             .refreshable { await load() }
-            .sheet(isPresented: $showEmailPasswordSheet) { emailPasswordSheet }
             .sheet(isPresented: $showDeleteSheet) { deleteAccountSheet }
             // The stats follow every change, but only load while this tab is shown.
             .task(id: "\(router.tab == .profile) \(library.revision)") {
@@ -335,14 +335,10 @@ struct ProfileView: View {
     }
 
     private func saveProfile() async {
-        if needsEmailPassword && emailPassword.isEmpty {
-            error = nil
-            showEmailPasswordSheet = true
-            return
-        }
         saving = true
         defer { saving = false }
         message = nil
+        error = nil
         do {
             let updated = try await session.api.updateProfile(
                 name: name.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -352,52 +348,12 @@ struct ProfileView: View {
             )
             session.replaceUser(updated)
             emailPassword = ""
-            showEmailPasswordSheet = false
             message = "Profile saved."
-            error = nil
         } catch APIClientError.notSignedIn {
-            showEmailPasswordSheet = false
             session.handleUnauthorized()
         } catch {
             self.error = error.localizedDescription
         }
-    }
-
-    private var emailPasswordSheet: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Enter your current password to change your email address.")
-                        .font(Theme.sans(14))
-                        .foregroundStyle(Theme.inkSoft)
-                    if let error {
-                        ErrorBanner(message: error)
-                    }
-                    SmplField(title: "Current password", text: $emailPassword, secure: true)
-                        .textContentType(.password)
-                    SmplPrimaryButton(
-                        title: saving ? "Saving…" : "Confirm email change",
-                        busy: saving,
-                        disabled: emailPassword.isEmpty,
-                        action: { Task { await saveProfile() } }
-                    )
-                }
-                .padding(20)
-            }
-            .smplScreen()
-            .navigationTitle("Confirm password")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        emailPassword = ""
-                        showEmailPasswordSheet = false
-                    }
-                        .font(Theme.sans(14))
-                }
-            }
-        }
-        .presentationDetents([.medium])
     }
 
     private var canConfirmDelete: Bool {
@@ -431,23 +387,13 @@ struct ProfileView: View {
                             .textContentType(.password)
                     }
 
-                    Button {
-                        Task { await confirmDeleteAccount() }
-                    } label: {
-                        HStack(spacing: 8) {
-                            if deleting { ProgressView().tint(.white) }
-                            Text(deleting ? "Deleting…" : "Permanently delete account")
-                                .font(Theme.sans(15, weight: .medium))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .foregroundStyle(.white)
-                        .background(Theme.danger)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!canConfirmDelete)
-                    .opacity(canConfirmDelete ? 1 : 0.5)
+                    SmplPrimaryButton(
+                        title: deleting ? "Deleting…" : "Permanently delete account",
+                        busy: deleting,
+                        disabled: !canConfirmDelete,
+                        destructive: true,
+                        action: { Task { await confirmDeleteAccount() } }
+                    )
                 }
                 .padding(20)
             }
@@ -487,6 +433,7 @@ struct ProfileView: View {
         saving = true
         defer { saving = false }
         message = nil
+        error = nil
         do {
             let updated = try await session.api.updateProfile(
                 currentPassword: currentPassword,
@@ -496,7 +443,6 @@ struct ProfileView: View {
             currentPassword = ""
             newPassword = ""
             message = "Password updated."
-            error = nil
         } catch APIClientError.notSignedIn {
             session.handleUnauthorized()
         } catch {

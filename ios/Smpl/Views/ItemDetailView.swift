@@ -3,20 +3,27 @@ import SwiftUI
 struct ItemDetailView: View {
     @EnvironmentObject private var session: SessionStore
     @EnvironmentObject private var library: LibraryStore
+    @Environment(\.dismiss) private var dismiss
     let itemID: Int
 
     @State private var editing = false
     @State private var confirmPurgatory = false
+    @State private var confirmDelete = false
     @State private var lettingGo = false
     @State private var showPhoto = false
 
     var body: some View {
         // Always the current item, so an action here shows at once.
-        if let item = library.item(itemID) {
-            content(item)
-        } else {
-            EmptyState(title: "Not here any more", message: "This item was deleted.")
-                .smplScreen()
+        Group {
+            if let item = library.item(itemID) {
+                content(item)
+            } else {
+                EmptyState(title: "Not here any more", message: "This item was deleted.")
+                    .smplScreen()
+            }
+        }
+        .onChange(of: library.item(itemID) == nil) { _, gone in
+            if gone { dismiss() }
         }
     }
 
@@ -86,12 +93,6 @@ struct ItemDetailView: View {
         }
         .sheet(isPresented: $editing) { ItemFormView(item: item) }
         .sheet(isPresented: $lettingGo) { LetGoSheet(item: item) }
-        .confirmationDialog("Park this in Purgatory?", isPresented: $confirmPurgatory, titleVisibility: .visible) {
-            Button("Move to Purgatory") { Task { await library.moveToPurgatory(item) } }
-            Button("Keep here", role: .cancel) {}
-        } message: {
-            Text("\(item.name) leaves inventory for 30 days. If you do not miss it, you can let it go.")
-        }
     }
 
     private func facts(_ item: InventoryItem) -> some View {
@@ -103,11 +104,14 @@ struct ItemDetailView: View {
                     labeled("Sold for", Formatters.money(item.disposalAmount, currency: session.currency))
                 }
             }
+            labeled("Quality", InventoryQualityFilter.describe(item.quality))
             labeled("Location", item.location.isEmpty ? "—" : item.location)
             labeled("Acquired", Formatters.displayDate(item.purchaseDate))
             labeled("Paid", Formatters.money(item.purchasePrice, currency: session.currency))
             labeled("Value", Formatters.money(item.currentValue, currency: session.currency))
-            labeled("Last used", Formatters.displayDate(item.lastUsedAt))
+            if let used = item.lastUsedAt, !used.isEmpty {
+                labeled("Last used", Formatters.displayDate(used))
+            }
             if item.isPurgatory {
                 labeled("In Purgatory since", Formatters.displayDate(item.purgatoryDate))
             }
@@ -117,17 +121,11 @@ struct ItemDetailView: View {
 
     @ViewBuilder
     private func actions(_ item: InventoryItem) -> some View {
-        if !item.isOffloaded {
-            let usedToday = item.lastUsedAt.map { String($0.prefix(10)) } == Formatters.todayLocal()
-            action(usedToday ? "Used today" : "I used this today", icon: "IconCheck", color: Theme.accent, background: Theme.accentSoft) {
-                Task { await library.markUsedToday(item) }
-            }
-            .disabled(usedToday)
-        }
         if item.isOwned {
             action("Move to Purgatory", icon: "IconFlame", color: Theme.clay, background: Theme.claySoft) {
                 confirmPurgatory = true
             }
+            .purgatoryDialog(item, isPresented: $confirmPurgatory, library: library)
         } else if item.isPurgatory {
             HStack(spacing: 12) {
                 action("Keep", icon: "IconUndo", color: Theme.accent, background: Theme.accentSoft) {
@@ -142,6 +140,10 @@ struct ItemDetailView: View {
                 Task { await library.restore(item) }
             }
         }
+        action("Delete item", icon: "IconTrash", color: Theme.danger, background: Theme.dangerSoft) {
+            confirmDelete = true
+        }
+        .deleteDialog(item, isPresented: $confirmDelete, library: library)
     }
 
     private func action(_ title: String, icon: String, color: Color, background: Color, perform: @escaping () -> Void) -> some View {

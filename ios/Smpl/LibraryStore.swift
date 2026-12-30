@@ -66,18 +66,6 @@ final class LibraryStore: ObservableObject {
         put(try await call { try await self.api.uploadPhoto(itemID: itemID, photo) })
     }
 
-    func markUsedToday(_ item: InventoryItem) async {
-        await attempt {
-            self.put(try await self.api.setLastUsed(id: item.id, date: Formatters.todayLocal()))
-            self.toast = Toast(message: "\(item.name) used today") { [weak self] in
-                await self?.attempt {
-                    guard let self else { return }
-                    self.put(try await self.api.setLastUsed(id: item.id, date: item.lastUsedAt))
-                }
-            }
-        }
-    }
-
     func moveToPurgatory(_ item: InventoryItem) async {
         let moved = await attempt { self.put(try await self.api.moveToPurgatory(id: item.id)) }
         if moved { await remindersBecameUseful() }
@@ -96,6 +84,15 @@ final class LibraryStore: ObservableObject {
     func restore(_ item: InventoryItem) async {
         await attempt {
             self.put(try await self.api.restoreItem(id: item.id))
+        }
+    }
+
+    func deleteItem(_ item: InventoryItem) async {
+        await attempt {
+            try await self.api.deleteItem(id: item.id)
+            self.items.removeAll { $0.id == item.id }
+            self.changed()
+            self.toast = Toast(message: "Deleted \(item.name)")
         }
     }
 

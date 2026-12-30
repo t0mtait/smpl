@@ -21,20 +21,10 @@ struct WishlistView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("MONEY NOT SPENT")
-                                    .font(Theme.sans(11, weight: .semibold))
-                                    .tracking(1.4)
-                                    .foregroundStyle(Theme.muted)
-                                Text(Formatters.money(avoided.total, currency: session.currency))
-                                    .font(Theme.display(32))
-                                    .foregroundStyle(Theme.ink)
-                                Text(avoided.count == 1 ? "1 impulse you let pass" : "\(avoided.count) impulses you let pass")
-                                    .font(Theme.sans(13))
-                                    .foregroundStyle(Theme.muted)
+                            HStack(spacing: 12) {
+                                totalTile("Money not spent", Formatters.money(avoided.total, currency: session.currency))
+                                totalTile("Impulses let pass", String(avoided.count))
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .smplCard()
 
                             if let error = library.error {
                                 ErrorBanner(message: error)
@@ -62,9 +52,11 @@ struct WishlistView: View {
                                             Button("Skip") { pendingSkip = item }
                                                 .font(Theme.sans(12, weight: .medium))
                                                 .foregroundStyle(Theme.clay)
+                                                .skipDialog(item, isPresented: $pendingSkip.holds(item), library: library)
                                             Button("Bought") { pendingBuy = item }
                                                 .font(Theme.sans(12, weight: .medium))
                                                 .foregroundStyle(Theme.accent)
+                                                .buyDialog(item, isPresented: $pendingBuy.holds(item), library: library)
                                             Spacer()
                                         }
                                         .padding(.horizontal, 12)
@@ -110,38 +102,24 @@ struct WishlistView: View {
             .navigationDestination(for: Int.self) { WishDetailView(itemID: $0) }
             .sheet(isPresented: $showAdd) { WishFormView(item: nil) }
             .sheet(item: $router.sharedLink) { WishFormView(item: nil, link: $0) }
-            .confirmationDialog("Skip this impulse?", isPresented: Binding(
-                get: { pendingSkip != nil },
-                set: { if !$0 { pendingSkip = nil } }
-            ), titleVisibility: .visible) {
-                Button("Skip — money not spent") {
-                    if let item = pendingSkip {
-                        Task { await library.skip(item) }
-                    }
-                }
-                Button("Remove without counting", role: .destructive) {
-                    if let item = pendingSkip {
-                        Task { await library.deleteWish(item) }
-                    }
-                }
-                Button("Keep waiting", role: .cancel) { pendingSkip = nil }
-            } message: {
-                Text(pendingSkip.map { "\($0.name) leaves the wishlist. If it has a price, skipping adds that amount to money not spent." } ?? "")
-            }
-            .confirmationDialog("Move this into inventory?", isPresented: Binding(
-                get: { pendingBuy != nil },
-                set: { if !$0 { pendingBuy = nil } }
-            ), titleVisibility: .visible) {
-                Button("I bought it") {
-                    if let item = pendingBuy {
-                        Task { await library.buy(item) }
-                    }
-                }
-                Button("Not yet", role: .cancel) { pendingBuy = nil }
-            } message: {
-                Text(pendingBuy.map { "\($0.name) becomes an owned item. The wishlist price is kept as the purchase price when it was recorded." } ?? "")
-            }
         }
+    }
+
+    private func totalTile(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title.uppercased())
+                .font(Theme.sans(11, weight: .semibold))
+                .tracking(1.2)
+                .foregroundStyle(Theme.muted)
+            Text(value)
+                .font(Theme.display(32))
+                .foregroundStyle(Theme.ink)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .smplCard()
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -257,7 +235,9 @@ struct WishDetailView: View {
                 }
                 HStack(spacing: 12) {
                     button("Skip", icon: "IconUndo", color: Theme.clay, background: Theme.claySoft) { confirmSkip = true }
+                        .skipDialog(item, isPresented: $confirmSkip, library: library)
                     button("Bought", icon: "IconCheck", color: Theme.accent, background: Theme.accentSoft) { confirmBuy = true }
+                        .buyDialog(item, isPresented: $confirmBuy, library: library)
                 }
             }
             .padding(16)
@@ -272,15 +252,6 @@ struct WishDetailView: View {
             }
         }
         .sheet(isPresented: $editing) { WishFormView(item: item) }
-        .confirmationDialog("Skip this impulse?", isPresented: $confirmSkip, titleVisibility: .visible) {
-            Button("Skip — money not spent") { Task { await library.skip(item) } }
-            Button("Remove without counting", role: .destructive) { Task { await library.deleteWish(item) } }
-            Button("Keep waiting", role: .cancel) {}
-        }
-        .confirmationDialog("Move this into inventory?", isPresented: $confirmBuy, titleVisibility: .visible) {
-            Button("I bought it") { Task { await library.buy(item) } }
-            Button("Not yet", role: .cancel) {}
-        }
     }
 
     private func button(_ title: String, icon: String, color: Color, background: Color, perform: @escaping () -> Void) -> some View {
