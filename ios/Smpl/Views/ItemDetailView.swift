@@ -82,6 +82,7 @@ struct ItemDetailView: View {
             .padding(16)
         }
         .refreshable { await library.refresh() }
+        .safeAreaPadding(.bottom, SmplTabBar.height)
         .smplScreen()
         .navigationTitle(item.name)
         .navigationBarTitleDisplayMode(.inline)

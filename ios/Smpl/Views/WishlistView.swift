@@ -242,6 +242,7 @@ struct WishDetailView: View {
             }
             .padding(16)
         }
+        .safeAreaPadding(.bottom, SmplTabBar.height)
         .smplScreen()
         .navigationTitle(item.name)
         .navigationBarTitleDisplayMode(.inline)

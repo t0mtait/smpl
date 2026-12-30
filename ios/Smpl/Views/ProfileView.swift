@@ -256,7 +256,7 @@ struct ProfileView: View {
                     .foregroundStyle(Theme.ink)
             }
         }
-        .safeAreaPadding(.bottom, 72)
+        .safeAreaPadding(.bottom, SmplTabBar.height)
         .refreshable { await load() }
         .sheet(isPresented: $showDeleteSheet) { deleteAccountSheet }
         // The stats follow every change.

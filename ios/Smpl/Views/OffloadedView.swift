@@ -59,6 +59,7 @@ struct OffloadedView: View {
             }
             .deleteDialog(chosen, isPresented: $confirmDelete, library: library)
         }
+        .safeAreaPadding(.bottom, SmplTabBar.height)
     }
 
     private func row(_ item: InventoryItem) -> some View {

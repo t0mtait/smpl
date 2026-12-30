@@ -48,6 +48,9 @@ struct MainTabView: View {
 }
 
 struct SmplTabBar: View {
+    /// A screen pushed onto a tab is drawn behind the bar, so it leaves this much room.
+    static let height: CGFloat = 60
+
     @Binding var selection: AppTab
 
     var body: some View {
@@ -58,6 +61,7 @@ struct SmplTabBar: View {
         }
         .padding(.top, 10)
         .padding(.bottom, 8)
+        .frame(height: Self.height)
         .background(Theme.card.opacity(0.96))
         .overlay(alignment: .top) {
             Rectangle()

@@ -126,15 +126,6 @@ struct InventoryView: View {
                 if selection.isEmpty {
                     ProfileButton()
                     ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                filtersExpanded.toggle()
-                            }
-                        } label: {
-                            SmplIcon(name: "IconFilter", size: 20)
-                                .foregroundStyle(filtersExpanded || filtersActive ? Theme.accent : Theme.ink)
-                        }
-                        .accessibilityLabel(filtersExpanded ? "Hide filters" : "Show filters")
                         Menu {
                             Section("Sort") {
                                 ForEach(InventorySortKey.allCases) { key in
@@ -191,6 +182,32 @@ struct InventoryView: View {
 
     private var searchBar: some View {
         HStack(spacing: 8) {
+            searchField
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    filtersExpanded.toggle()
+                }
+            } label: {
+                SmplIcon(name: "IconFilter", size: 18)
+                    .foregroundStyle(filtersExpanded || filtersActive ? Theme.accent : Theme.ink)
+                    .frame(width: 42, height: 42)
+                    .background(Theme.card)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Theme.line, lineWidth: 1)
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(filtersExpanded ? "Hide filters" : "Show filters")
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
             SmplIcon(name: "IconSearch", size: 16)
                 .foregroundStyle(Theme.muted)
             TextField("Search inventory", text: $query)
@@ -215,9 +232,6 @@ struct InventoryView: View {
                 .stroke(Theme.line, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
     }
 
     private var filterChips: some View {
