@@ -119,7 +119,7 @@ export function WishlistTable({
                   <div className="flex items-center gap-2">
                     <RowPhoto photoPath={item.photoPath} />
                     <div className="min-w-0 flex-1">
-                      <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-full cursor-pointer truncate text-left font-medium leading-tight text-ink transition-colors hover:text-accent" title="Click to edit item">
+                      <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-full cursor-pointer text-left [overflow-wrap:anywhere] font-medium leading-tight text-ink transition-colors hover:text-accent" title="Click to edit item">
                         <span className="group-hover:underline underline-offset-2">{item.name}</span>
                       </button>
                       {item.notes && <p className="truncate text-[11px] font-normal leading-tight text-muted" title={item.notes}>{item.notes}</p>}

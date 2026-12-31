@@ -215,7 +215,6 @@ export function WishlistEditorSheet({
       <div>
         <label className="label" htmlFor="edit-cooldown">Cooldown (days)</label>
         <input id="edit-cooldown" type="number" min="1" max="3650" value={editCooldown} onChange={(e) => setEditCooldown(e.target.value)} className="input w-28 tabular" />
-        <p className="text-xs text-muted mt-1">Default is 30 days.</p>
       </div>
 
       <div>

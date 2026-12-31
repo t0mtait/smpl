@@ -62,7 +62,7 @@ export default function RecentlyDeleted({ items }: { items: DeletedEntry[] }) {
           {items.map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
               <div className="min-w-0">
-                <p className="truncate text-sm text-ink">{item.name}</p>
+                <p className="[overflow-wrap:anywhere] text-sm text-ink">{item.name}</p>
                 <p className="text-xs text-muted">Deleted {item.deletedOn}</p>
               </div>
               <button

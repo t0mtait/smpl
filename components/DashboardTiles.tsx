@@ -1,30 +1,47 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { formatDays } from "@/lib/format";
-import type { DashboardTiles as DashboardTilesData } from "@/lib/stats";
-import { EolTimelineTile, WishlistTimelineTile } from "@/components/DashboardTimelineTiles";
+import { eolColumns, type DashboardTiles as DashboardTilesData } from "@/lib/stats";
+import { EolChart } from "@/components/EolChart";
+
+/** The height of a tile's body. Short windows get less, so the dashboard still fits without scrolling. */
+export const TILE_BODY = "md:h-[144px] md:[@media(min-height:760px)]:h-[200px]";
+
+/** Days in Purgatory after which it is time to decide. */
+const DECIDE_AFTER = 30;
 
 function Tile({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return (
-    <section className="card p-4">
+    <section className="card min-w-0 p-4">
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 className="display truncate text-[15px] leading-6">{title}</h2>
         {right}
       </div>
-      <div className="md:min-h-[144px] md:max-h-[144px] md:overflow-y-auto">{children}</div>
+      <div className={`${TILE_BODY} md:overflow-y-auto`}>{children}</div>
     </section>
   );
 }
 
-function Row({ id, name, figure }: { id: number; name: string; figure: string }) {
+/** An item's full name, over a bar of its days against the longest wait. */
+function PurgatoryRow({ id, name, days, longest }: { id: number; name: string; days: number | null; longest: number }) {
   return (
     <Link
       href={`/items/${id}`}
       prefetch={false}
-      className="flex h-11 items-center justify-between gap-3 text-sm text-ink hover:text-accent md:h-6"
+      className="flex min-h-11 flex-col justify-center gap-1 py-1 text-sm leading-5 text-ink hover:text-accent md:min-h-10"
     >
-      <span className="truncate">{name}</span>
-      <span className="tabular shrink-0 text-xs text-muted">{figure}</span>
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+        <span className="tabular shrink-0 text-xs text-muted">{formatDays(days)}</span>
+      </span>
+      <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-line-soft">
+        {days ? (
+          <span
+            className={`block h-full min-w-1.5 rounded-full ${days >= DECIDE_AFTER ? "bg-clay" : "bg-accent"}`}
+            style={{ width: `${(days / longest) * 100}%` }}
+          />
+        ) : null}
+      </span>
     </Link>
   );
 }
@@ -44,10 +61,11 @@ function Total({ total, href, place }: { total: number; href: string; place: str
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted">{children}</p>;
 
-export function DashboardTiles({ tiles, currency }: { tiles: DashboardTilesData; currency: string }): ReactNode {
-  const { endOfLife, wishlist, purgatory } = tiles;
+export function DashboardTiles({ tiles }: { tiles: DashboardTilesData }): ReactNode {
+  const { endOfLife, purgatory } = tiles;
+  const longest = Math.max(DECIDE_AFTER, ...purgatory.items.map((item) => item.days ?? 0));
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid gap-4 md:grid-cols-2">
       <Tile
         title="End of life"
         right={<Total total={endOfLife.total} href="/items?sort=offloaded&direction=asc" place="Inventory" />}
@@ -55,23 +73,7 @@ export function DashboardTiles({ tiles, currency }: { tiles: DashboardTilesData;
         {endOfLife.total === 0 ? (
           <Empty>No end of life estimates.</Empty>
         ) : (
-          <EolTimelineTile currentQuarter={endOfLife.currentQuarter} timeline={endOfLife.timeline} />
-        )}
-      </Tile>
-      <Tile
-        title="Wishlist"
-        right={<Total total={wishlist.count} href="/wishlist" place="Wishlist" />}
-      >
-        {wishlist.count === 0 ? (
-          <Empty>Nothing on your wishlist.</Empty>
-        ) : (
-          <WishlistTimelineTile
-            count={wishlist.count}
-            value={wishlist.value}
-            today={wishlist.today}
-            timeline={wishlist.timeline}
-            currency={currency}
-          />
+          <EolChart columns={eolColumns(endOfLife.timeline)} />
         )}
       </Tile>
       <Tile
@@ -81,7 +83,7 @@ export function DashboardTiles({ tiles, currency }: { tiles: DashboardTilesData;
         {purgatory.total === 0 ? (
           <Empty>Purgatory is empty.</Empty>
         ) : (
-          purgatory.items.map((item) => <Row key={item.id} id={item.id} name={item.name} figure={formatDays(item.days)} />)
+          purgatory.items.map((item) => <PurgatoryRow key={item.id} {...item} longest={longest} />)
         )}
       </Tile>
     </div>

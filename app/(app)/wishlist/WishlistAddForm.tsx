@@ -174,7 +174,6 @@ export default function WishlistAddForm({
               onChange={(e) => onDetailsChange({ cooldownDays: e.target.value })}
               className="input w-28 tabular"
             />
-            <p className="text-xs text-muted mt-1">Default is 30 days.</p>
           </div>
 
           <div>

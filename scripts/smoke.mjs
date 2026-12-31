@@ -596,16 +596,16 @@ try {
     };
     await page.route(isPageData, handler);
     const loading = page.locator("main").getByRole("status").filter({ hasText: "Loading" });
-    await nav("Offloaded").click();
+    await nav("Purgatory").click();
     await loading.waitFor();
-    assert((await nav("Offloaded").getAttribute("aria-current")) === "page", "the tapped link is not marked");
+    assert((await nav("Purgatory").getAttribute("aria-current")) === "page", "the tapped link is not marked");
     await nav("Inventory").click();
     await row("Instant one").waitFor();
     slow();
     await page.unroute(isPageData, handler);
-    await nav("Offloaded").click();
+    await nav("Purgatory").click();
     await loading.waitFor({ state: "detached" });
-    await page.locator("#offload-q").waitFor();
+    await page.locator("#purgatory-q").waitFor();
   });
 
   area("tables");
@@ -635,8 +635,11 @@ try {
       await row(long.name).waitFor();
       for (const width of [640, 768, 820, 1023, 1024, 1180, 1280, 1366, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 });
-        const problems = await page.evaluate(() => {
+        const problems = await page.evaluate((name) => {
           const found = [];
+          for (const el of document.querySelectorAll("tbody th span, tbody th button")) {
+            if (el.textContent === name && getComputedStyle(el).textOverflow === "ellipsis") found.push("a name is cut");
+          }
           const root = document.documentElement;
           if (root.scrollWidth > root.clientWidth) found.push("the page scrolls sideways");
           const table = document.querySelector("table");
@@ -655,7 +658,7 @@ try {
           }
           if (heads[1].offsetWidth < 160) found.push(`Item is only ${heads[1].offsetWidth}px wide`);
           return [...new Set(found)];
-        });
+        }, long.name);
         assert(problems.length === 0, `${url} at ${width}px: ${problems.join("; ")}`);
       }
     }
@@ -1215,14 +1218,14 @@ try {
       const [above, below] = [b.cards[0].y - b.header, b.window - b.first.bottom];
       assert(near(above, below, 12), `${at} there is ${above}px above and ${below}px below`);
       assert(b.tall <= 0 && b.wide <= 0, `${at} the page scrolls (${b.wide}, ${b.tall})`);
-      assert(b.cards.length === 5, `${at} there are ${b.cards.length} tiles`);
-      const small = b.cards.slice(0, 3);
+      assert(b.cards.length === 4, `${at} there are ${b.cards.length} tiles`);
+      const small = b.cards.slice(0, 2);
       for (const card of small) {
         assert(near(card.y, small[0].y), `${at} the small tiles are not level`);
         assert(near(card.width, small[0].width) && near(card.height, small[0].height), `${at} the small tiles differ in size`);
         assert(card.bottom <= b.first.y, `${at} a small tile ends below the charts' top`);
       }
-      assert(near(small[0].x, b.first.x) && near(small[2].right, b.second.right), `${at} the small tiles are not as wide as the charts`);
+      assert(near(small[0].x, b.first.x) && near(small[1].right, b.second.right), `${at} the small tiles are not as wide as the charts`);
     }
     await page.setViewportSize({ width: 1440, height: 560 });
     const short = await boxes();
@@ -1230,7 +1233,7 @@ try {
     assert(short.first.bottom <= 560 && short.second.bottom <= 560, "a tile ends below a short window");
     await page.setViewportSize({ width: 390, height: 900 });
     const phone = await boxes();
-    assert(phone.cards.length === 5, `there are ${phone.cards.length} tiles at 390px`);
+    assert(phone.cards.length === 4, `there are ${phone.cards.length} tiles at 390px`);
     assert(
       phone.cards.every((card, i) => i === 0 || card.y >= phone.cards[i - 1].bottom),
       "the tiles are not stacked at 390px"
@@ -1358,6 +1361,7 @@ try {
       await page.mouse.move(0, 0);
       await says("Click Smoke-rich to view all or a subcategory to filter");
       await back.click();
+      await page.mouse.move(0, 0); // the chart is now under the pointer
       await hint.waitFor();
       await back.waitFor({ state: "detached" });
     }
@@ -1386,7 +1390,7 @@ try {
     await loading.waitFor({ state: "detached" });
     await quarterSection.waitFor();
     const real = await boxes(page.locator("main section.card"));
-    assert(bones.length === 5 && real.length === 5, `${bones.length} bones for ${real.length} tiles`);
+    assert(bones.length === 4 && real.length === 4, `${bones.length} bones for ${real.length} tiles`);
     for (const [i, bone] of bones.entries()) {
       for (const side of ["x", "y", "width", "height"]) {
         assert(Math.abs(bone[side] - real[i][side]) <= 1, `tile ${i}: ${side} is ${bone[side]}, then ${real[i][side]}`);
@@ -1708,7 +1712,7 @@ try {
   fivePage.setDefaultTimeout(10_000);
   fivePage.on("pageerror", (e) => pageErrors.push(e.message));
   const WIDTHS = [1440, 1024, 390];
-  const TITLES = ["End of life", "Wishlist", "Purgatory Summary"];
+  const TITLES = ["End of life", "Purgatory Summary"];
   const heading = (title) => fivePage.getByRole("heading", { name: title, exact: true });
   const tile = (title) => fivePage.locator("main section.card", { has: heading(title) });
   const fiveAdd = async (url, data) => {
@@ -1730,12 +1734,12 @@ try {
   };
 
   area("tiles");
-  await step("an empty dashboard has three quiet tiles", async () => {
+  await step("an empty dashboard has two quiet tiles", async () => {
     const registered = await five.request.post(`${base}/api/auth/register`, {
       data: { email: "smoke.five@example.com", password: "smoke-test-password-5", name: "Fifth" },
     });
     assert(registered.status() === 201, `registration returned ${registered.status()}`);
-    const texts = ["No end of life estimates.", "Nothing on your wishlist.", "Purgatory is empty."];
+    const texts = ["No end of life estimates.", "Purgatory is empty."];
     for (const width of WIDTHS) {
       const at = `at ${width}px`;
       await dashboard(width);
@@ -1747,10 +1751,14 @@ try {
     }
   });
 
-  const [eol, wishes, purgatory] = TITLES.map(tile);
-  /** Each row of a tile as [name, figure]. */
+  const [eol, purgatory] = TITLES.map(tile);
+  /** Each Purgatory row as [name, days]. */
   const rows = (card) =>
-    card.locator('a[href^="/items/"]').evaluateAll((links) => links.map((a) => [...a.children].map((c) => c.textContent)));
+    card
+      .locator('a[href^="/items/"]')
+      .evaluateAll((links) => links.map((a) => [...a.firstElementChild.children].map((c) => c.textContent)));
+  /** The names shown under the end of life chart. */
+  const eolNames = () => eol.locator('a[href^="/items/"] > span:first-child').allTextContents();
   const count = (card, total, place) =>
     card.getByRole("link", { name: `${total} ${total === 1 ? "item" : "items"}, show in ${place}`, exact: true });
 
@@ -1761,15 +1769,15 @@ try {
     const month = String(quarter * 3 - 2).padStart(2, "0");
     return { year: Number(year), quarter: Number(quarter), month, due: `${year}-${month}-01`, label: `${year} Q${quarter}` };
   };
-  const eolChart = eol.getByRole("img", { name: "End of life timeline", exact: true });
-  const wishChart = wishes.getByRole("img", { name: "Wishlist purchase timeline", exact: true });
-  const checkTopTileBodies144 = async (at) => {
-    for (const card of [eol, wishes, purgatory]) {
+  const eolChart = eol.getByRole("group", { name: "End of life by year", exact: true });
+  const eolBars = eolChart.getByRole("button");
+  const checkTileBodies = async (at) => {
+    for (const card of [eol, purgatory]) {
       const metrics = await card.evaluate((el) => {
         const body = el.children[1];
         return { h: body.getBoundingClientRect().height, scrollH: body.scrollHeight, clientH: body.clientHeight };
       });
-      assert(Math.abs(metrics.h - 144) <= 1, `${at}: tile body height is ${metrics.h}px, expected 144px`);
+      assert(Math.abs(metrics.h - 200) <= 1, `${at}: tile body height is ${metrics.h}px, expected 200px`);
       assert(metrics.scrollH <= metrics.clientH + 1, `${at}: tile body overflows (${metrics.scrollH} > ${metrics.clientH})`);
     }
   };
@@ -1777,7 +1785,6 @@ try {
   await step("the dashboard tiles count one of each", async () => {
     const { due } = await quarterStart();
     const owned = await fiveAdd("/api/items", { name: "Only due", category: "furniture", currentValue: 5, offloadedDate: due });
-    const wish = await fiveAdd("/api/wishlist", { name: "Only wish", price: 20, cooldownDays: 14 });
     const staged = await fiveAdd("/api/items", { name: "Only staged", category: "furniture" });
     await fiveAdd(`/api/items/${staged.item.id}/purgatory`, {});
     for (const width of WIDTHS) {
@@ -1785,31 +1792,28 @@ try {
       await dashboard(width);
       await notCut(at);
       await eolChart.waitFor();
-      await wishChart.waitFor();
       assert(await eolChart.getByText("Now", { exact: true }).isVisible(), `${at}: EOL timeline missing "Now"`);
-      assert((await eolChart.locator("g[role='button']").count()) === 1, `${at}: EOL timeline expected 1 bucket`);
+      assert((await eolBars.count()) === 1, `${at}: the EOL chart expected 1 bar`);
+      assert((await eolNames()).join() === "Only due", `${at}: the EOL chart names ${await eolNames()}`);
       assert((await count(eol, 1, "Inventory").textContent()) === "1", `${at}: end of life does not count 1`);
-      assert(await wishes.getByText(/1 item · \$20/).isVisible(), `${at}: wishlist summary missing 1 item · $20`);
-      assert(await wishChart.getByText("Now", { exact: true }).isVisible(), `${at}: Wishlist timeline missing "Now"`);
-      assert((await wishChart.locator("g[role='button']").count()) === 1, `${at}: Wishlist timeline expected 1 point`);
-      assert((await count(wishes, 1, "Wishlist").textContent()) === "1", `${at}: wishlist does not count 1`);
       const old = JSON.stringify(await rows(purgatory));
       assert(old === JSON.stringify([["Only staged", "Today"]]), `${at}: Purgatory shows ${old}`);
       assert((await count(purgatory, 1, "Purgatory").textContent()) === "1", `${at}: Purgatory does not count 1`);
-      if (width !== 390) await checkTopTileBodies144(at);
+      if (width !== 390) await checkTileBodies(at);
     }
-    for (const url of [`/api/items/${owned.item.id}`, `/api/items/${staged.item.id}`, `/api/wishlist/${wish.item.id}`]) {
+    for (const url of [`/api/items/${owned.item.id}`, `/api/items/${staged.item.id}`]) {
       const r = await fivePage.request.delete(`${base}${url}`);
       assert(r.ok(), `deleting ${url} returned ${r.status()}`);
     }
   });
 
+  const LONG_NAME = "Remastered office chair with an unusually long product name, in the original colour, second edition";
   await step("the dashboard tiles show what needs attention", async () => {
     const { year, month, due } = await quarterStart();
     for (const [name, currentValue] of [["Due A", 80], ["Due B"], ["Due C", 0], ["Due D", 5]]) {
       await fiveAdd("/api/items", { name, category: "furniture", currentValue, offloadedDate: due });
     }
-    await fiveAdd("/api/items", { name: "Due later", category: "furniture", offloadedDate: `${year + 2}-${month}-01` });
+    await fiveAdd("/api/items", { name: LONG_NAME, category: "furniture", offloadedDate: `${year + 2}-${month}-01` });
     for (let i = 1; i <= 7; i++) {
       await fiveAdd("/api/items", {
         name: `Future ${String(i).padStart(2, "0")}`,
@@ -1817,14 +1821,7 @@ try {
         offloadedDate: `${year + 2 + i}-${month}-01`,
       });
     }
-    for (const [name, price, cooldownDays] of [
-      ["Dear wish", 300, 30],
-      ["Free wish", 0, 0],
-      ["Unpriced wish", undefined, 15],
-    ]) {
-      await fiveAdd("/api/wishlist", { name, price, cooldownDays });
-    }
-    for (const [i, name] of ["Old A", "Old B", "Old C", "Old D"].entries()) {
+    for (const [i, name] of ["Old A", LONG_NAME, "Old C", "Old D", "Old E", "Old F"].entries()) {
       const { item } = await fiveAdd("/api/items", { name, category: "furniture" });
       const r = await fivePage.request.patch(`${base}/api/items/${item.id}`, {
         data: { status: "purgatory", purgatoryDate: `2024-0${i + 1}-01` },
@@ -1836,37 +1833,37 @@ try {
       await dashboard(width);
       await notCut(at);
       await eolChart.waitFor();
-      await wishChart.waitFor();
       assert((await count(eol, 12, "Inventory").textContent()) === "12", `${at}: end of life does not count 12`);
-      const eolBuckets = await eolChart.locator("g[role='button']").count();
-      assert(eolBuckets === 9, `${at}: EOL timeline has ${eolBuckets} buckets, expected 9`);
-      const eolAxisLeft = await eolChart.getByText("Now", { exact: true }).boundingBox();
-      const eolAxisRight = await eolChart.locator("text").nth(1).boundingBox();
-      assert(eolAxisLeft.x < eolAxisRight.x, `${at}: EOL axis "Now" is not left of end label`);
-
-      assert((await count(wishes, 3, "Wishlist").textContent()) === "3", `${at}: wishlist does not count 3`);
-      assert(await wishes.getByText(/3 items · \$300/).isVisible(), `${at}: wishlist status missing 3 items · $300`);
-      const wishPoints = await wishChart.locator("g[role='button']").count();
-      assert(wishPoints === 3, `${at}: wishlist timeline has ${wishPoints} points, expected 3`);
-      const wishAxisLeft = await wishChart.getByText("Now", { exact: true }).boundingBox();
-      const wishAxisRight = await wishChart.locator("text").nth(1).boundingBox();
-      assert(wishAxisLeft.x < wishAxisRight.x, `${at}: Wishlist axis "Now" is not left of end label`);
+      const bars = await eolBars.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+      assert(bars[0] === "Now: 4 items" && bars[1] === `${year + 2}: 1 item`, `${at}: the EOL bars are ${bars.join("; ")}`);
+      const spill = await eolChart.evaluate((el) =>
+        [...el.children].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent)
+      );
+      assert(spill.length === 0, `${at}: EOL labels spill: ${spill.join(", ")}`);
+      assert((await eolNames()).join() === "Due A,Due B,Due C,Due D", `${at}: Now names ${await eolNames()}`);
+      await eolBars.nth(1).click();
+      await until(async () => (await eolNames()).join() === LONG_NAME, `${at}: ${year + 2} names ${await eolNames()}`);
+      for (const text of await fivePage.locator("main section.card").getByText(LONG_NAME, { exact: true }).all()) {
+        assert(
+          await text.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).textOverflow !== "ellipsis"),
+          `${at}: a long name is cut`
+        );
+      }
 
       const old = await rows(purgatory);
-      assert(old.map(([name]) => name).join() === "Old A,Old B,Old C", `${at}: Purgatory shows ${JSON.stringify(old)}`);
+      assert(old.map(([name]) => name).join() === ["Old A", LONG_NAME, "Old C", "Old D", "Old E"].join(), `${at}: Purgatory shows ${JSON.stringify(old)}`);
       const days = old.map(([, figure]) => Number(/^(\d+) days$/.exec(figure)?.[1]));
       assert(days.every((d, i) => d > 300 && (i === 0 || d < days[i - 1])), `${at}: the days are ${JSON.stringify(old)}`);
-      assert((await count(purgatory, 4, "Purgatory").textContent()) === "4", `${at}: Purgatory does not count 4`);
+      assert((await count(purgatory, 6, "Purgatory").textContent()) === "6", `${at}: Purgatory does not count 6`);
       if (width === 390) {
         for (const link of await fivePage.locator('main section.card a[href^="/items/"]').all()) {
           const { height } = await link.boundingBox();
           assert(height >= 44, `a row is ${height}px tall at 390px`);
         }
       } else {
-        await checkTopTileBodies144(at);
-        const heights = await Promise.all([eol, wishes, purgatory].map(async (c) => (await c.boundingBox()).height));
+        const heights = await Promise.all([eol, purgatory].map(async (c) => (await c.boundingBox()).height));
         assert(
-          Math.abs(heights[0] - heights[1]) <= 1 && Math.abs(heights[1] - heights[2]) <= 1,
+          Math.abs(heights[0] - heights[1]) <= 1,
           `${at}: top tiles differ in height (${heights.join(", ")})`
         );
       }
@@ -1887,12 +1884,10 @@ try {
     const first = fivePage.locator("tbody tr").first();
     await first.waitFor();
     assert(/Due A/.test(await first.textContent()), `the first row is ${await first.textContent()}`);
-    await follow(eolChart.locator("g[role='button']").first(), `${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
-    await follow(count(wishes, 3, "Wishlist"), `${base}/wishlist`);
-    await follow(wishChart.locator("g[role='button']").first(), `${base}/wishlist`);
+    await follow(eol.getByRole("link", { name: "Show in Inventory", exact: true }), `${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
     await follow(purgatory.getByRole("link", { name: /^Old A/ }), /\/items\/\d+$/);
     await titled("Old A");
-    await follow(count(purgatory, 4, "Purgatory"), `${base}/purgatory`);
+    await follow(count(purgatory, 6, "Purgatory"), `${base}/purgatory`);
   });
 
   await step("the flow chart names its categories", async () => {
@@ -2003,7 +1998,7 @@ try {
     await fivePage.waitForURL(`${base}/items?sort=offloaded&direction=asc`);
     await everything("from EOL count link");
     await dashboard(1440);
-    await eolChart.locator("g[role='button']").first().click();
+    await eol.getByRole("link", { name: "Show in Inventory", exact: true }).click();
     await fivePage.waitForURL(`${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
     await bar.waitFor();
     await fivePage.getByText(/Showing 1–15 of 20 items/).waitFor();
@@ -2522,7 +2517,7 @@ try {
     };
     await page.route(isPageData, handler);
     const loading = page.locator("main").getByRole("status").filter({ hasText: "Loading" });
-    await nav("Offloaded").click();
+    await nav("Purgatory").click();
     await loading.waitFor();
     const bones = loading.locator("div.hidden > div.border-line-soft");
     const count = await bones.count();

@@ -1,6 +1,7 @@
 import {
   buildCategoryHierarchy,
   computeDashboardTiles,
+  eolColumns,
   computeStats,
   quarterlySegmentTone,
 } from "../lib/stats.ts";
@@ -188,8 +189,8 @@ const now = new Date(2026, 10, 23);
     updatedAt: "2026-10-15 00:00:00",
     ...overrides,
   });
-  const tiles = (items: Item[], wishes: WishlistItem[] = [], tz = "UTC", at = now) =>
-    computeDashboardTiles(items, wishes, tz, at);
+  const tiles = (items: Item[], tz = "UTC", at = now) =>
+    computeDashboardTiles(items, tz, at);
   const ids = (list: { id: number }[]) => list.map((entry) => entry.id).join();
 
   const quarter = tiles([
@@ -237,26 +238,19 @@ const now = new Date(2026, 10, 23);
     quarterlySegmentTone
   );
 
-  const wished = (...prices: (number | null)[]) => {
-    const { count, value, unpriced } = tiles([], prices.map((price, i) => makeWish({ id: i + 1, price }))).wishlist;
-    return JSON.stringify([count, value, unpriced]);
-  };
-  eq("wishlist: known prices are added up", wished(100, null, 0), "[3,100,1]");
-  eq("wishlist: no known price is unknown, not zero", wished(null, null), "[2,null,2]");
-  eq("wishlist: a free wish is zero, not unknown", wished(0), "[1,0,0]");
-  eq("wishlist: empty", wished(), "[0,null,0]");
-
   const staged = (id: number, purgatoryDate: string | null) => makeItem({ id, status: "purgatory", purgatoryDate });
   const longest = tiles([
     staged(1, "2026-11-20"),
     staged(2, "2026-10-24"),
     staged(3, "2026-09-01"),
     staged(4, "2026-11-01"),
+    staged(5, "2026-11-21"),
+    staged(6, "2026-11-22"),
   ]).purgatory;
   eq(
-    "purgatory: longest first, three at most, all counted",
+    "purgatory: longest first, five at most, all counted",
     `${longest.total}:${ids(longest.items)}:${longest.items[1].days}`,
-    "4:3,2,4:30"
+    "6:3,2,4,1,5:30"
   );
 
   const odd = tiles([staged(1, null), staged(2, "2026-11-25")]).purgatory;
@@ -272,37 +266,8 @@ const now = new Date(2026, 10, 23);
     staged(3, "2026-11-01"),
     staged(4, "2026-09-01"),
   ];
-  const wishes = [makeWish({ id: 2 }), makeWish({ id: 1 })];
-  tiles(items, wishes);
-  eq("the lists passed in keep their order", `${ids(items)}|${ids(wishes)}`, "1,2,3,4|2,1");
-
-  // Wishlist cooldown timeline: ready-now clamped to 0, future sorted ascending, same-day grouped
-  const wishTimeline = tiles(
-    [],
-    [
-      makeWish({ id: 1, name: "Future B", createdAt: "2026-11-20 00:00:00", cooldownDays: 10 }), // 2026-11-30 (+7d)
-      makeWish({ id: 2, name: "Ready Old", createdAt: "2026-10-01 00:00:00", cooldownDays: 30 }), // 2026-10-31 (ready -> 0d)
-      makeWish({ id: 3, name: "Future A", createdAt: "2026-11-20 00:00:00", cooldownDays: 10 }), // 2026-11-30 (+7d)
-      makeWish({ id: 4, name: "Later", createdAt: "2026-11-23 00:00:00", cooldownDays: 30 }), // 2026-12-23 (+30d)
-      makeWish({ id: 5, name: "Ready Today", createdAt: "2026-11-23 00:00:00", cooldownDays: 0 }), // 2026-11-23 (0d)
-    ]
-  ).wishlist;
-  eq("wishlist today is UTC 2026-11-23", wishTimeline.today, "2026-11-23");
-  eq(
-    "wishlist timeline points sorted ascending",
-    wishTimeline.timeline.map((p) => `${p.daysFromNow}:${p.date}:${p.count}`).join(","),
-    "0:2026-11-23:2,7:2026-11-30:2,30:2026-12-23:1"
-  );
-  eq(
-    "wishlist ready bucket sorted by name",
-    wishTimeline.timeline[0].items.map((i) => i.name).join(","),
-    "Ready Old,Ready Today"
-  );
-  eq(
-    "wishlist same-day future bucket sorted by name",
-    wishTimeline.timeline[1].items.map((i) => i.name).join(","),
-    "Future A,Future B"
-  );
+  tiles(items);
+  eq("the list passed in keeps its order", ids(items), "1,2,3,4");
 
   // EOL timeline: overdue + current quarter bucketed at 0, future quarters sorted ascending
   const eolTimeline = tiles([
@@ -318,6 +283,15 @@ const now = new Date(2026, 10, 23);
     eolTimeline.timeline.map((p) => `${p.quartersFromNow}:${p.quarter}:${p.count}`).join(","),
     "0:Q4 2026:2,1:Q1 2027:2,4:Q4 2027:1"
   );
+
+  const columns = (dates: string[], max?: number) =>
+    eolColumns(tiles(dates.map((offloadedDate, i) => makeItem({ id: i + 1, offloadedDate }))).endOfLife.timeline, max)
+      .map((c) => `${c.label}:${c.items.length}`)
+      .join();
+  eq("eol columns: none", columns([]), "Now:0");
+  eq("eol columns: only now", columns(["2025-10-01"]), "Now:1");
+  eq("eol columns: a year's quarters add up, and empty years stay", columns(["2026-11-15", "2027-02-01", "2027-10-01", "2029-01-01"]), "Now:1,2027:2,2028:0,2029:1");
+  eq("eol columns: the last one holds the later years", columns(["2027-02-01", "2028-02-01", "2040-10-01"], 3), "Now:0,2027:1,2028+:2");
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

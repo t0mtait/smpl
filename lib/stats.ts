@@ -1,16 +1,12 @@
 import { getUserById, listDisposals, listItems } from "./db.ts";
-import type { Item, Disposal, WishlistItem } from "./db/types.ts";
+import type { Item, Disposal } from "./db/types.ts";
 import { TERMINAL_STATUSES, isActiveOwnedItem, isPurgatoryItem } from "./domain.ts";
 export { quarterlySegmentTone, type QuarterlySegmentTone } from "./domain.ts";
 import {
-  addDaysToDate,
   currentQuarterIn,
-  dayDiff,
   daysSinceDateIn,
-  instantToDateIn,
   orderToQuarter,
   quarterToOrder,
-  todayIn,
 } from "./dates.ts";
 
 export interface Stats {
@@ -269,18 +265,44 @@ export function buildCategoryHierarchy(items: Item[]): CategoryHierarchy {
   };
 }
 
-export interface WishlistTimelinePoint {
-  date: string;
-  daysFromNow: number;
-  count: number;
-  items: { id: number; name: string; price: number | null }[];
-}
-
 export interface EolTimelinePoint {
   quarter: string;
   quartersFromNow: number;
   count: number;
   items: { id: number; name: string; offloadedDate: string }[];
+}
+
+export interface EolColumn {
+  /** "Now", a year, or the first of the years that share the last column ("2035+"). */
+  label: string;
+  isNow: boolean;
+  items: { id: number; name: string; quarter: string }[];
+}
+
+/**
+ * The timeline as evenly spaced columns: Now, then every year up to the last
+ * end of life. Empty years stay, so the gaps are true. Years past `max` columns
+ * share the last one.
+ */
+export function eolColumns(timeline: EolTimelinePoint[], max = 10): EolColumn[] {
+  const now: EolColumn = { label: "Now", isNow: true, items: [] };
+  const later: { year: number; items: EolColumn["items"] }[] = [];
+  for (const point of timeline) {
+    const items = point.items.map(({ id, name }) => ({ id, name, quarter: point.quarter }));
+    if (point.quartersFromNow === 0) now.items.push(...items);
+    else later.push({ year: Number(point.quarter.slice(-4)), items });
+  }
+  if (later.length === 0) return [now];
+  const first = later[0].year;
+  const last = later[later.length - 1].year;
+  const size = Math.min(last - first + 1, max - 1);
+  const years: EolColumn[] = Array.from({ length: size }, (_, i) => ({
+    label: `${first + i}${i === size - 1 && last > first + i ? "+" : ""}`,
+    isNow: false,
+    items: [],
+  }));
+  for (const { year, items } of later) years[Math.min(year - first, size - 1)].items.push(...items);
+  return [now, ...years];
 }
 
 export interface DashboardTiles {
@@ -291,21 +313,12 @@ export interface DashboardTiles {
     items: { id: number; name: string; currentValue: number | null; offloadedDate: string }[];
     timeline: EolTimelinePoint[];
   };
-  /** `value` adds up the known prices. It is null when no price is known: that is not $0. */
-  wishlist: {
-    count: number;
-    value: number | null;
-    unpriced: number;
-    today: string;
-    timeline: WishlistTimelinePoint[];
-  };
-  /** The 3 items longest in Purgatory, and how many are there. */
+  /** The 5 items longest in Purgatory, and how many are there. */
   purgatory: { total: number; items: { id: number; name: string; days: number | null }[] };
 }
 
 export function computeDashboardTiles(
   items: Item[],
-  wishlist: WishlistItem[],
   tz: string = "UTC",
   now: Date = new Date()
 ): DashboardTiles {
@@ -345,33 +358,6 @@ export function computeDashboardTiles(
       items: bucket.items,
     }));
 
-  const today = todayIn(tz, now);
-  const wishBuckets = new Map<
-    number,
-    { date: string; items: { id: number; name: string; price: number | null }[] }
-  >();
-  for (const w of wishlist) {
-    const start = instantToDateIn(w.createdAt, tz);
-    const rawEnd = addDaysToDate(start, Math.max(0, w.cooldownDays)) ?? today;
-    const days = Math.max(0, dayDiff(rawEnd, today) ?? 0);
-    const date = days === 0 ? today : rawEnd;
-    let bucket = wishBuckets.get(days);
-    if (!bucket) {
-      bucket = { date, items: [] };
-      wishBuckets.set(days, bucket);
-    }
-    bucket.items.push({ id: w.id, name: w.name, price: w.price });
-  }
-  const wishlistTimeline: WishlistTimelinePoint[] = [...wishBuckets.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([days, bucket]) => ({
-      date: bucket.date,
-      daysFromNow: days,
-      count: bucket.items.length,
-      items: bucket.items.sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id),
-    }));
-
-  const prices = wishlist.map((w) => w.price).filter((price): price is number => price !== null);
   const staged = items.filter(isPurgatoryItem).sort((a, b) => {
     const [x, y] = [a.purgatoryDate ?? null, b.purgatoryDate ?? null];
     if (x === y) return a.id - b.id;
@@ -392,16 +378,9 @@ export function computeDashboardTiles(
       })),
       timeline: eolTimeline,
     },
-    wishlist: {
-      count: wishlist.length,
-      value: prices.length === 0 ? null : prices.reduce((sum, price) => sum + price, 0),
-      unpriced: wishlist.length - prices.length,
-      today,
-      timeline: wishlistTimeline,
-    },
     purgatory: {
       total: staged.length,
-      items: staged.slice(0, 3).map((i) => {
+      items: staged.slice(0, 5).map((i) => {
         const days = daysSinceDateIn(i.purgatoryDate, tz, now);
         return { id: i.id, name: i.name, days: days === null ? null : Math.max(0, days) };
       }),

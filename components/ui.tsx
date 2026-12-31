@@ -21,7 +21,7 @@ export function ItemNameContent({
     <span className="inline-flex max-w-full items-center gap-2 align-middle">
       <RowPhoto photoPath={item.photoPath} />
       <span className="min-w-0">
-        <span className="block truncate" title={item.name}>{item.name}</span>
+        <span className="block leading-tight [overflow-wrap:anywhere]">{item.name}</span>
         {item.location ? (
           <span className="block truncate text-[11px] font-normal text-muted">{item.location}</span>
         ) : null}

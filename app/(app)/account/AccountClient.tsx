@@ -280,11 +280,11 @@ export default function AccountClient({ initialUser, initialCategories = [], str
         <PrivacySection isPro={isPro} deletedItems={deletedItems} />
       </ProfileSection>
 
-      {/* Phones only: what the sidebar and the tabs carry on larger screens. */}
-      <Link href="/offloaded" className="card flex items-center justify-between p-3.5 text-[15px] font-medium text-ink sm:hidden">
+      <Link href="/offloaded" className="card flex items-center justify-between p-3.5 text-[15px] font-medium text-ink transition-colors hover:text-accent">
         Offloaded items
         <IconChevronRight width={14} height={14} className="text-muted" />
       </Link>
+      {/* Phones only: the sidebar and the top bar carry this on larger screens. */}
       <section className="card p-3.5 sm:hidden">
         <h2 className="eyebrow mb-3">Appearance</h2>
         <ThemeChoice />

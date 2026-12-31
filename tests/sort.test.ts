@@ -389,7 +389,7 @@ function names(items: Item[]): string[] {
     ], { ...all, query: "desk", endOfLife: "this_quarter" }, "UTC", now)),
     ["Desk"]);
 
-  const tile = computeDashboardTiles(due, [], "UTC", now).endOfLife;
+  const tile = computeDashboardTiles(due, "UTC", now).endOfLife;
   const allEol = sortItems(due.filter((i) => i.offloadedDate !== null), { key: "offloaded", direction: "asc" });
   eqList("end of life filter: the same items as the dashboard tile",
     [tile.total, tile.items.map((i) => i.id)],

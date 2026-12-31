@@ -134,7 +134,7 @@ export function PhoneRow({
           <ItemPhoto src={listPhotoSrc(photoPath)} alt="" size={44} />
         </span>
         <div className="pointer-events-none min-w-0 flex-1 space-y-1.5">
-          <p className="line-clamp-2 break-words text-lg font-semibold leading-snug text-ink">{name}</p>
+          <p className="[overflow-wrap:anywhere] text-lg font-semibold leading-snug text-ink">{name}</p>
           {children}
         </div>
         {aside ? (

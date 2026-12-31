@@ -11,7 +11,6 @@ import { TimezoneSync } from "@/components/TimezoneSync";
 import { CommandPaletteHost } from "@/components/CommandPaletteHost";
 import { TopNavbar } from "@/components/TopNavbar";
 import {
-  IconArchive,
   IconBox,
   IconFlame,
   IconHeart,
@@ -37,7 +36,6 @@ const NAV = [
     icon: <IconBox width={17} height={17} />,
   },
   { href: "/purgatory", label: "Purgatory", icon: <IconFlame width={17} height={17} /> },
-  { href: "/offloaded", label: "Offloaded", icon: <IconArchive width={17} height={17} /> },
   { href: "/wishlist", label: "Wishlist", icon: <IconHeart width={17} height={17} /> },
 ];
 

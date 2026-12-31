@@ -3,20 +3,18 @@
 import Link from "next/link";
 import { useActiveNav } from "@/components/NavigationContext";
 import {
-  IconArchive,
   IconBox,
   IconFlame,
   IconHeart,
   IconHouse,
 } from "@/components/icons";
 
-/** The iPhone app's tabs, and the dashboard. Phones reach Offloaded from Profile, as the app does. */
+/** The iPhone app's tabs, and the dashboard. Offloaded is reached from Profile, as in the app. */
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", Icon: IconHouse },
   { href: "/wishlist", label: "Wishlist", Icon: IconHeart },
   { href: "/items", label: "Inventory", Icon: IconBox },
   { href: "/purgatory", label: "Purgatory", Icon: IconFlame },
-  { href: "/offloaded", label: "Offloaded", Icon: IconArchive, className: "max-sm:hidden" },
 ];
 
 export function BottomNav() {
@@ -27,7 +25,7 @@ export function BottomNav() {
       className="fixed inset-x-0 bottom-0 z-30 flex h-[var(--tab-bar)] border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       aria-label="Mobile navigation"
     >
-      {NAV_ITEMS.map(({ href, label, Icon, className = "" }) => {
+      {NAV_ITEMS.map(({ href, label, Icon }) => {
         const isActive = isNavActive(href);
 
         return (
@@ -38,7 +36,7 @@ export function BottomNav() {
             aria-current={isActive ? "page" : undefined}
             className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
               isActive ? "font-semibold text-accent" : "font-medium text-muted hover:text-ink"
-            } ${className}`}
+            }`}
           >
             {isActive && (
               <span

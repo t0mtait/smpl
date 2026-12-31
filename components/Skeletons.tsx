@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TILE_BODY } from "@/components/DashboardTiles";
 import { PAGE_SIZE } from "@/components/ui";
 
 /**
@@ -147,7 +148,7 @@ function TileBone({ title }: { title: string }) {
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 className="display truncate text-[15px] leading-6">{title}</h2>
       </div>
-      <Bone className="h-[144px]" />
+      <Bone className={`max-md:h-[144px] ${TILE_BODY}`} />
     </div>
   );
 }
@@ -155,9 +156,8 @@ function TileBone({ title }: { title: string }) {
 export function DashboardSkeleton() {
   return (
     <Skeleton className="grid gap-4 lg:h-[calc(100dvh-6rem)] lg:min-h-[440px] lg:grid-rows-[auto_minmax(0,560px)] lg:content-center">
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         <TileBone title="End of life" />
-        <TileBone title="Wishlist" />
         <TileBone title="Purgatory Summary" />
       </div>
       <div className="grid min-h-0 items-stretch gap-4 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
