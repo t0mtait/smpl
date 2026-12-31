@@ -20,6 +20,7 @@ import { useCellEditing } from "@/components/table/useCellEditing";
 import PurgatoryMobileList from "./PurgatoryMobileList";
 import { PurgatoryDialogs } from "./PurgatoryDialogs";
 import { PurgatoryTable, type PurgatorySortKey } from "./PurgatoryTable";
+import { FilterChips } from "@/components/phone";
 import { SearchField } from "@/components/SearchField";
 
 type SortDirection = "asc" | "desc";
@@ -50,6 +51,7 @@ export default function PurgatoryClient({
   const { items } = actions;
   const [query, setQuery] = useState(initialQuery);
   const [categoryFilter, setCategoryFilter] = useState(initialCategory);
+  const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(initialPage);
   const [sort, setSort] = useState<{ key: PurgatorySortKey; direction: SortDirection }>({ key: initialSortKey, direction: initialSortDir });
   const [offloadingItem, setOffloadingItem] = useState<Item | null>(null);
@@ -162,11 +164,25 @@ export default function PurgatoryClient({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
-          <SearchField id="purgatory-q" inputRef={searchInputRef} value={query} onChange={setQuery} names={items.map((i) => i.name)} />
-          <div className="w-full sm:w-40 shrink-0">
+          <SearchField id="purgatory-q" inputRef={searchInputRef} value={query} onChange={setQuery} names={items.map((i) => i.name)}
+            filters={{ open: showFilters, active: categoryFilter !== "all", onToggle: () => setShowFilters(!showFilters) }} />
+          {showFilters ? (
+            <FilterChips
+              groups={[{
+                label: "Category",
+                value: categoryFilter,
+                onChange: setCategoryFilter,
+                options: [{ value: "all", label: "All" }, ...categories.map((c) => ({ value: c, label: formatCategory(c) }))],
+              }]}
+            />
+          ) : null}
+          <p className="text-[13px] leading-snug text-muted sm:hidden">
+            Park what you are unsure about. After 30 days, keep it or let it go.
+          </p>
+          <div className="hidden w-40 shrink-0 sm:block">
             <label className="label hidden sm:block" htmlFor="purgatory-cat">
               Category
             </label>
@@ -221,7 +237,6 @@ export default function PurgatoryClient({
             onOpen={setEditingItem}
             onRestore={actions.restore}
             onOffload={setOffloadingItem}
-            onDelete={setDeletingItem}
           />
 
           <PurgatoryTable
@@ -265,6 +280,7 @@ export default function PurgatoryClient({
       <PurgatoryDialogs
         selectedCount={selectedIds.size}
         onClearSelection={clearSelection}
+        onSelectAll={allPageSelected ? undefined : toggleAllPage}
         onBulkAction={executeBulkAction}
         deletingItem={deletingItem}
         setDeletingItem={setDeletingItem}

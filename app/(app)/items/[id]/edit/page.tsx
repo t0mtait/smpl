@@ -41,11 +41,11 @@ export default async function EditItemPage({
   const backHref = `/items/${item.id}${rawReturnTo ? `?returnTo=${encodeURIComponent(rawReturnTo)}` : ""}`;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-7">
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-7">
       <ActiveSectionSync section={navSection} />
       <header className="animate-rise">
-        <p className="eyebrow">Edit</p>
-        <h1 className="display mt-2 text-4xl leading-[1.1]">{item.name}</h1>
+        <p className="eyebrow max-sm:hidden">Edit</p>
+        <h1 className="display text-2xl leading-[1.1] sm:mt-2 sm:text-4xl">{item.name}</h1>
         <Link
           href={backHref}
           className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted transition-colors hover:text-ink"

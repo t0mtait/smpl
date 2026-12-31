@@ -10,12 +10,13 @@ import {
   IconHouse,
 } from "@/components/icons";
 
+/** The iPhone app's tabs, and the dashboard. Phones reach Offloaded from Profile, as the app does. */
 const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", icon: <IconHouse width={18} height={18} /> },
-  { href: "/items", label: "Inventory", icon: <IconBox width={18} height={18} /> },
-  { href: "/purgatory", label: "Purgatory", icon: <IconFlame width={18} height={18} /> },
-  { href: "/offloaded", label: "Offloaded", icon: <IconArchive width={18} height={18} /> },
-  { href: "/wishlist", label: "Wishlist", icon: <IconHeart width={18} height={18} /> },
+  { href: "/", label: "Dashboard", Icon: IconHouse },
+  { href: "/wishlist", label: "Wishlist", Icon: IconHeart },
+  { href: "/items", label: "Inventory", Icon: IconBox },
+  { href: "/purgatory", label: "Purgatory", Icon: IconFlame },
+  { href: "/offloaded", label: "Offloaded", Icon: IconArchive, className: "max-sm:hidden" },
 ];
 
 export function BottomNav() {
@@ -23,40 +24,33 @@ export function BottomNav() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card/95 backdrop-blur lg:hidden shadow-lg pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-30 flex h-[var(--tab-bar)] border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       aria-label="Mobile navigation"
     >
-      {NAV_ITEMS.map((item) => {
-        const isActive = isNavActive(item.href);
+      {NAV_ITEMS.map(({ href, label, Icon, className = "" }) => {
+        const isActive = isNavActive(href);
 
         return (
           <Link
-            key={item.href}
-            href={item.href}
-            onNavigate={() => onNavigate(item.href)}
+            key={href}
+            href={href}
+            onNavigate={() => onNavigate(href)}
             aria-current={isActive ? "page" : undefined}
-            className={`relative flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[10px] sm:text-[11px] transition-all ${
-              isActive
-                ? "font-bold text-accent"
-                : "font-medium text-muted hover:text-ink"
-            }`}
+            className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
+              isActive ? "font-semibold text-accent" : "font-medium text-muted hover:text-ink"
+            } ${className}`}
           >
             {isActive && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 h-0.5 w-8 rounded-full bg-accent animate-fade"
+                className="absolute top-1.5 h-0.5 w-7 rounded-full bg-accent animate-fade sm:top-0"
               />
             )}
-            <span
-              className={`transition-all duration-200 ${
-                isActive ? "scale-110 text-accent" : "text-muted"
-              }`}
-            >
-              {item.icon}
-            </span>
-            <span className={isActive ? "text-ink font-bold" : "text-muted"}>
-              {item.label}
-            </span>
+            <Icon
+              aria-hidden="true"
+              className={`h-[30px] w-[30px] transition-transform max-sm:mt-1.5 sm:h-6 sm:w-6 ${isActive ? "scale-105" : ""}`}
+            />
+            <span className="max-sm:sr-only">{label}</span>
           </Link>
         );
       })}

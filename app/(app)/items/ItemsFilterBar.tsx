@@ -1,11 +1,13 @@
 "use client";
 
 import { useTimezone } from "@/components/TimezoneProvider";
-import type { ReactNode, RefObject } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import Link from "next/link";
 import { formatCategory } from "@/lib/format";
 import { currentQuarterIn } from "@/lib/dates";
-import { IconPlus } from "@/components/icons";
+import type { SortKey, SortState } from "@/lib/sort";
+import { IconPlus, IconSort } from "@/components/icons";
+import { FilterChips, HEADER_ICON, HeaderActions } from "@/components/phone";
 import { SearchField } from "@/components/SearchField";
 
 export type ItemsFilterBarProps = {
@@ -27,7 +29,48 @@ export type ItemsFilterBarProps = {
   subcategories: string[];
   /** Item names for the search placeholder. */
   names: string[];
+  sort: SortState;
+  onSortChange: (sort: SortState) => void;
 };
+
+/** The iPhone app's sort menu: each key in its usual direction first. */
+const SORTS: { key: SortKey; label: string; directions: [SortState["direction"], string][] }[] = [
+  { key: "name", label: "Name", directions: [["asc", "A to Z"], ["desc", "Z to A"]] },
+  { key: "category", label: "Category", directions: [["asc", "A to Z"], ["desc", "Z to A"]] },
+  { key: "value", label: "Value", directions: [["desc", "High to low"], ["asc", "Low to high"]] },
+  { key: "acquired", label: "Date acquired", directions: [["desc", "Newest first"], ["asc", "Oldest first"]] },
+  { key: "added", label: "Date added", directions: [["desc", "Newest first"], ["asc", "Oldest first"]] },
+];
+
+/** The sort menu in the phone header: the system's own menu, under an icon. */
+function SortMenu({ sort, onChange }: { sort: SortState; onChange: (sort: SortState) => void }) {
+  const known = SORTS.some((s) => s.key === sort.key);
+  return (
+    <span className={`relative ${HEADER_ICON}`}>
+      <IconSort width={22} height={22} aria-hidden="true" />
+      <select
+        aria-label="Sort inventory"
+        className="absolute inset-0 h-full w-full cursor-pointer appearance-none text-base opacity-0"
+        value={known ? `${sort.key}:${sort.direction}` : ""}
+        onChange={(e) => {
+          const [key, direction] = e.target.value.split(":");
+          onChange({ key, direction } as SortState);
+        }}
+      >
+        {known ? null : <option value="" disabled>Sort by…</option>}
+        {SORTS.map((s) => (
+          <optgroup key={s.key} label={s.label}>
+            {s.directions.map(([direction, label]) => (
+              <option key={direction} value={`${s.key}:${direction}`}>
+                {s.label} · {label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </span>
+  );
+}
 
 function ActiveFilter({ children, onClear }: { children: ReactNode; onClear: () => void }) {
   return (
@@ -67,17 +110,67 @@ export function ItemsFilterBar({
   categories,
   subcategories,
   names,
+  sort,
+  onSortChange,
 }: ItemsFilterBarProps) {
   const tz = useTimezone();
+  const [showFilters, setShowFilters] = useState(false);
+  const active = status !== "all" || category !== "all" || acquired !== "all";
+  const all = (label: string) => ({ value: "all", label });
   return (
     <>
+      <HeaderActions>
+        <SortMenu sort={sort} onChange={onSortChange} />
+        <Link href="/items/new" aria-label="Add" className={HEADER_ICON}>
+          <IconPlus width={24} height={24} />
+        </Link>
+      </HeaderActions>
       <header className="flex flex-wrap items-end justify-between gap-4">
         {/* Controls: Search, filters & Add Item */}
         <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
-          <SearchField id="q" inputRef={searchInputRef} value={query} onChange={onQueryChange} names={names} />
+          <SearchField id="q" inputRef={searchInputRef} value={query} onChange={onQueryChange} names={names}
+            filters={{ open: showFilters, active, onToggle: () => setShowFilters(!showFilters) }} />
+
+          {showFilters ? (
+            <FilterChips
+              groups={[
+                {
+                  label: "Category",
+                  value: category,
+                  onChange: onCategoryChange,
+                  options: [all("All"), ...categories.map((c) => ({ value: c, label: formatCategory(c) }))],
+                },
+                ...(category !== "all" && subcategories.length > 0
+                  ? [{
+                      label: "Subcategory",
+                      value: subcategory,
+                      onChange: onSubcategoryChange,
+                      options: [all("All subcategories"), ...subcategories.map((s) => ({ value: s, label: s }))],
+                    }]
+                  : []),
+                {
+                  label: "Usage",
+                  value: status,
+                  onChange: onStatusChange,
+                  options: [
+                    all("All usage"),
+                    { value: "heavy_use", label: "Heavy use" },
+                    { value: "occasional_use", label: "Occasional" },
+                    { value: "rare_use", label: "Rare / never" },
+                  ],
+                },
+                {
+                  label: "Acquired",
+                  value: acquired,
+                  onChange: onAcquiredChange,
+                  options: [all("All time"), { value: "this_quarter", label: "This quarter" }],
+                },
+              ]}
+            />
+          ) : null}
 
           {/* Filters: Usage, Category, Subcategory, Acquired */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:flex sm:items-end sm:gap-2.5">
+          <div className="hidden sm:flex sm:items-end sm:gap-2.5">
             <div className="sm:w-32">
               <select
                 id="status"
@@ -140,7 +233,7 @@ export function ItemsFilterBar({
             </div>
           </div>
 
-          <Link href="/items/new" className="btn-ghost text-ink hover:bg-wash self-start sm:ml-auto sm:self-auto">
+          <Link href="/items/new" className="btn-ghost ml-auto text-ink hover:bg-wash max-sm:hidden">
             <IconPlus width={16} height={16} />
             Add
           </Link>

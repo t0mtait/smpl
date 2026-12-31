@@ -487,3 +487,66 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ------------------------------------------------------------------
+   Phones: the iPhone app's look (ios/UI/Theme.swift, ios/UI/Controls.swift).
+
+   Below Tailwind's `sm`, where lists are stacked rows instead of tables.
+   These rules come after the utilities on purpose: they set one size for
+   every field and button, whatever a component asks for on larger screens.
+   ------------------------------------------------------------------ */
+:root {
+  /* What the fixed tab bar covers. */
+  --tab-bar: calc(60px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 639.98px) {
+  body {
+    --font-sans: var(--font-inter);
+    --font-display: var(--font-fraunces);
+    background-image: none;
+  }
+
+  /* 16px also stops Safari zooming in on a focused field. */
+  .input {
+    min-height: 42px;
+    font-size: 16px;
+  }
+
+  :is(.btn, .btn-primary, .btn-secondary, .btn-moss, .btn-clay, .btn-danger) {
+    min-height: 44px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  /* A question or a short form: a sheet from the bottom edge. */
+  .dialog {
+    /* Lists space their children, which would push a fixed layer down. */
+    margin: 0 !important;
+    align-items: flex-end;
+    padding: 0;
+  }
+  .dialog-card {
+    max-width: none;
+    max-height: calc(100dvh - 12px - env(safe-area-inset-top));
+    overflow-y: auto;
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  /* The main action on top, Cancel under it. */
+  .dialog-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+    border-top: 0;
+  }
+
+  /* A longer form: a sheet that leaves a strip of the page showing. */
+  .sheet {
+    align-self: flex-end;
+    height: calc(100% - 12px - env(safe-area-inset-top));
+    border-radius: 16px 16px 0 0;
+    background-color: rgb(var(--c-paper));
+  }
+}

@@ -565,7 +565,7 @@ try {
   });
 
   await step("an import shows on an Inventory visited a moment ago", async () => {
-    await page.locator("main").getByRole("link", { name: "Add", exact: true }).click();
+    await page.getByRole("link", { name: "Add", exact: true }).click();
     await page.getByRole("button", { name: "Import", exact: true }).click();
     await page.getByRole("button", { name: "Paste CSV Text" }).click();
     await page.locator("textarea.font-mono").fill("Name,Brand\nImported kettle,Acme");
@@ -1194,7 +1194,7 @@ try {
           second,
           left: box.x + parseFloat(style.paddingLeft),
           right: box.right - parseFloat(style.paddingRight),
-          header: rect(document.querySelector("header")).bottom,
+          header: Math.max(...[...document.querySelectorAll("header")].filter((el) => !main.contains(el)).map((el) => rect(el).bottom)),
           tall: root.scrollHeight - root.clientHeight,
           wide: root.scrollWidth - root.clientWidth,
           window: window.innerHeight,
@@ -2432,6 +2432,47 @@ try {
     await page.setViewportSize({ width: 1280, height: 900 });
   });
 
+  await step("on a phone, holding a row selects it", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const url of LISTS) {
+      await searchFor(page, url, "Paged");
+      await page.getByText(/Showing 1–15 of 16 items/).waitFor();
+      const first = page.getByRole("button", { name: /^Open Paged/ }).first();
+      const { x, y } = await first.boundingBox();
+      await page.mouse.move(x + 150, y + 20);
+      await page.mouse.down();
+      await page.getByText("1 selected", { exact: true }).waitFor();
+      await page.mouse.up();
+      assert((await page.getByRole("dialog").count()) === 0, `${url}: the hold also opened the item`);
+      await page.getByRole("button", { name: /^Select Paged/ }).first().click();
+      await page.getByText("2 selected", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Select all", exact: true }).click();
+      await page.getByText("15 selected", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
+      await first.click();
+      await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  await step("on a phone, the filters and sort work, and Profile leads to Offloaded", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${base}/items`);
+    await page.getByLabel("Sort inventory").selectOption("name:desc");
+    await page.getByRole("button", { name: /^Open / }).first().waitFor();
+    const names = await page.getByRole("button", { name: /^Open / }).evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
+    assert(names.join() === [...names].sort((a, b) => b.localeCompare(a)).join(), `not Z to A: ${names.join(", ")}`);
+    await page.getByRole("button", { name: "Show filters" }).click();
+    await page.getByRole("group", { name: "Usage" }).getByRole("button", { name: "Rare / never" }).click();
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await page.getByRole("button", { name: /^Open / }).first().waitFor();
+    await page.getByRole("link", { name: "Profile", exact: true }).click();
+    await page.getByRole("link", { name: "Offloaded items" }).click();
+    await page.waitForURL(`${base}/offloaded`);
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
   await step("arrow keys paginate lists unless typing or in a dialog", async () => {
     for (const [url, searchId] of [["/items", "#q"], ["/wishlist", "#wishlist-q"]]) {
       await searchFor(page, url, "Paged");
@@ -2457,12 +2498,13 @@ try {
     for (const width of [1440, 1024, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`${base}/items`);
-      const addLink = page.locator("main").getByRole("link", { name: "Add", exact: true });
+      // On phones the link is an icon in the top bar.
+      const addLink = page.getByRole("link", { name: "Add", exact: true });
       await addLink.waitFor();
       const bg = await addLink.evaluate((el) => getComputedStyle(el).backgroundColor);
       assert(bg === "rgba(0, 0, 0, 0)", `at ${width}px Add button backgroundColor is ${bg}`);
     }
-    await page.locator("main").getByRole("link", { name: "Add", exact: true }).click();
+    await page.getByRole("link", { name: "Add", exact: true }).click();
     await page.waitForURL(`${base}/items/new`);
     await page.setViewportSize({ width: 1280, height: 900 });
   });
@@ -2521,14 +2563,12 @@ try {
         await img.scrollIntoViewIfNeeded();
         await until(async () => (await img.evaluate((el) => el.naturalWidth)) === 96, `${url} at ${width}px: no small photo`);
         assert(!downloads.includes(`/api/photos/${photoPath}`), `${url} at ${width}px downloaded the original`);
-        const expected = width >= 1280 ? 63 : width >= 640 ? 28 : url === "/wishlist" ? 36 : null;
-        if (expected !== null) {
-          const box = await img.evaluate((el) => {
-            const { width: w, height: h } = el.parentElement.getBoundingClientRect();
-            return [w, h];
-          });
-          assert(box.every((side) => Math.abs(side - expected) < 0.5), `${url} at ${width}px: the box is ${box.join("×")}`);
-        }
+        const expected = width >= 1280 ? 63 : width >= 640 ? 28 : 44;
+        const box = await img.evaluate((el) => {
+          const { width: w, height: h } = el.parentElement.getBoundingClientRect();
+          return [w, h];
+        });
+        assert(box.every((side) => Math.abs(side - expected) < 0.5), `${url} at ${width}px: the box is ${box.join("×")}`);
         const over = await sideways(p);
         assert(over <= 0, `${url} scrolls sideways by ${over}px at ${width}px`);
         await fresh.close();

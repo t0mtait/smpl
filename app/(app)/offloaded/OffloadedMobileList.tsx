@@ -1,120 +1,45 @@
 "use client";
 
 import type { Item } from "@/lib/db";
-import { formatMoney, getItemStatusInfo } from "@/lib/format";
-import { CategoryTag, ItemPhoto, StatusTag } from "@/components/ui";
-import { listPhotoSrc } from "@/lib/photo-names";
-import { isRepeatClick } from "@/components/table/isRepeatClick";
-import { IconTrash, IconUndo } from "@/components/icons";
+import { formatMoney, formatQuarter, STATUS_LABELS } from "@/lib/format";
+import { PhoneRow, RowMoney } from "@/components/phone";
 
 export interface OffloadedMobileListProps {
   /** The rows of the current page. */
   items: Item[];
   selectedIds: Set<number>;
   saleAmounts: Record<number, number>;
-  /** The item whose row action is currently running. */
   onToggle: (id: number) => void;
   onOpen: (item: Item) => void;
-  onRestore: (item: Item) => void;
-  onDelete: (item: Item) => void;
 }
 
-/**
- * The offloaded list on small screens: one calm card per item instead of a
- * table squeezed into 380px. Same actions as the table — select, open the
- * editor, restore, delete.
- */
-export function OffloadedMobileList({
-  items,
-  selectedIds,
-  saleAmounts,
-  onToggle,
-  onOpen,
-  onRestore,
-  onDelete,
-}: OffloadedMobileListProps) {
+/** The offloaded list on phones: the iPhone app's rows. Restore and delete are in the row's editor. */
+export function OffloadedMobileList({ items, selectedIds, saleAmounts, onToggle, onOpen }: OffloadedMobileListProps) {
   if (items.length === 0) return null;
 
   return (
-    <ul className="sm:hidden divide-y divide-line-soft">
+    <ul className="divide-y divide-line-soft sm:hidden">
       {items.map((item) => {
-        const statusInfo = getItemStatusInfo(item);
-        const sold = item.status === "sold";
-        const money = sold ? saleAmounts[item.id] ?? null : item.purchasePrice ?? null;
-        const meta = [item.brand, item.location].filter(Boolean).join(" · ");
-
+        // Only a sale has an amount. One that was never recorded is a dash, not $0.
+        const amount = saleAmounts[item.id] ?? null;
         return (
-          <li key={item.id} className="flex items-start gap-3 px-4 py-3">
-            <input
-              type="checkbox"
-              aria-label={`Select ${item.name}`}
-              checked={selectedIds.has(item.id)}
-              onChange={() => onToggle(item.id)}
-              className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-line text-brand focus:ring-accent"
-            />
-
-            <button
-              type="button"
-              onClick={() => onOpen(item)}
-              aria-label={`Open ${item.name}`}
-              title="Open item editor"
-              className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line-soft bg-wash [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-5 [&_svg]:w-5"
-            >
-              <ItemPhoto
-                src={listPhotoSrc(item.photoPath)}
-                alt={item.name}
-                size={48}
-              />
-            </button>
-
-            <div className="min-w-0 flex-1">
-              <button
-                type="button"
-                onClick={() => onOpen(item)}
-                className="block max-w-full truncate text-left text-sm font-medium text-ink transition-colors hover:text-accent"
-              >
-                {item.name}
-              </button>
-              <p className="mt-0.5 truncate text-xs text-muted">{meta || "—"}</p>
-
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <CategoryTag category={item.category} subcategory={item.subcategory} showSubcategory />
-                <StatusTag status={statusInfo} />
-              </div>
-
-              <p className="mt-1.5 text-xs text-ink-soft">
-                {money === null ? (
-                  <span className="text-muted">Value not recorded</span>
-                ) : (
-                  <>
-                    {sold ? "Returned" : "Paid"}{" "}
-                    <span className="tabular font-medium text-ink">{formatMoney(money)}</span>
-                  </>
-                )}
-              </p>
-            </div>
-
-            <div className="flex shrink-0 flex-col items-end gap-1.5">
-              <button
-                type="button"
-                onClick={(e) => { if (!isRepeatClick(e)) onRestore(item); }}
-                className="btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[12px]"
-                title="Restore back to inventory"
-              >
-                <IconUndo width={13} height={13} />
-                <span className="sm:hidden">Restore</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete(item)}
-                className="btn inline-flex items-center gap-1 border border-line px-2.5 py-1 text-[12px] text-muted transition-colors hover:border-danger hover:bg-danger-soft hover:text-danger"
-                title="Delete item"
-              >
-                <IconTrash width={13} height={13} />
-                <span className="sr-only">Delete item</span>
-              </button>
-            </div>
-          </li>
+          <PhoneRow
+            key={item.id}
+            name={item.name}
+            photoPath={item.photoPath}
+            selected={selectedIds.has(item.id)}
+            selecting={selectedIds.size > 0}
+            onToggle={() => onToggle(item.id)}
+            onOpen={() => onOpen(item)}
+            aside={
+              item.status === "sold" ? <RowMoney unknown={amount === null}>{formatMoney(amount)}</RowMoney> : null
+            }
+          >
+            <p className="text-xs text-muted">
+              {STATUS_LABELS[item.status] ?? "Offloaded"}
+              {item.offloadedDate ? ` · ${formatQuarter(item.offloadedDate)}` : ""}
+            </p>
+          </PhoneRow>
         );
       })}
     </ul>

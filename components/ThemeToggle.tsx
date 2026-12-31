@@ -45,6 +45,36 @@ function applyTheme(next: Theme) {
   }
 }
 
+/** Light or dark, as a pair of buttons: Appearance on the phone's Profile page. */
+export function ThemeChoice() {
+  const [theme, setTheme] = useState<Theme | null>(null);
+
+  useEffect(() => {
+    setTheme(readTheme());
+  }, []);
+
+  return (
+    <div role="group" aria-label="Appearance" className="flex gap-2">
+      {(["light", "dark"] as const).map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={theme === option}
+          onClick={() => {
+            applyTheme(option);
+            setTheme(option);
+          }}
+          className={`min-h-[44px] flex-1 rounded-lg border text-[13px] font-medium ${
+            theme === option ? "border-brand bg-brand text-brand-fg" : "border-line-strong bg-card text-ink"
+          }`}
+        >
+          {option === "light" ? "Light" : "Dark"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * A button that switches between the light and dark palettes.
  *

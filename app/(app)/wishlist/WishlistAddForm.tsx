@@ -66,12 +66,21 @@ export default function WishlistAddForm({
   useImagePaste(!busy && pasteEnabled, onPhoto);
 
   return (
+    // On phones, a sheet over the page. From sm, a card in it.
+    <div className="max-sm:fixed max-sm:inset-0 max-sm:z-50 max-sm:!m-0 max-sm:flex max-sm:bg-black/40">
     <form
       aria-label="Add to wishlist"
       onSubmit={onSubmit}
       onKeyDown={handleFormQuickSave}
-      className="card animate-rise space-y-4 border-line-soft p-5"
+      className="card sheet animate-rise space-y-4 border-line-soft p-5 max-sm:w-full max-sm:overflow-y-auto max-sm:overscroll-contain max-sm:border-0 max-sm:px-4 max-sm:pt-0 max-sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
     >
+      <div className="sticky top-0 z-10 -mx-4 grid grid-cols-[1fr_auto_1fr] items-center bg-paper px-4 sm:hidden">
+        <button type="button" onClick={onCancel} className="h-14 justify-self-start text-[15px] text-accent">
+          Cancel
+        </button>
+        <h2 className="display text-lg">Wait on it</h2>
+      </div>
+
       <fieldset disabled={busy} className="min-w-0 space-y-4">
         <PhotoField
           src={photoPreview}
@@ -241,10 +250,10 @@ export default function WishlistAddForm({
       )}
 
       <div className="flex justify-end gap-3 pt-1">
-        <button type="button" onClick={onCancel} className="btn border border-line-strong">
+        <button type="button" onClick={onCancel} className="btn border border-line-strong max-sm:hidden">
           Cancel
         </button>
-        <button type="submit" disabled={busy} className="btn-primary" title="Save to wishlist (⌘+Enter / Ctrl+Enter)">
+        <button type="submit" disabled={busy} className="btn-primary max-sm:w-full" title="Save to wishlist (⌘+Enter / Ctrl+Enter)">
           {busy ? "Adding…" : "Save to wishlist"}
           <kbd className="ml-1.5 hidden sm:inline-flex items-center rounded border border-brand-fg/25 bg-brand-fg/10 px-1 py-0.5 text-[10px] font-sans opacity-90">
             ⌘↵
@@ -252,5 +261,6 @@ export default function WishlistAddForm({
         </button>
       </div>
     </form>
+    </div>
   );
 }

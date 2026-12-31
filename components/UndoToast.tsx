@@ -97,7 +97,7 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
       {children}
       {toast ? (
         <div
-          className="pointer-events-none fixed bottom-20 inset-x-4 z-[60] flex justify-center sm:inset-x-auto sm:bottom-5 sm:right-5 sm:justify-end lg:bottom-5"
+          className="pointer-events-none fixed bottom-[calc(var(--tab-bar)+0.5rem)] inset-x-4 z-[60] flex justify-center sm:inset-x-auto sm:right-5 sm:justify-end lg:bottom-5"
           key={toast.id}
         >
           <div
@@ -107,10 +107,10 @@ export function UndoToastProvider({ children }: { children: ReactNode }) {
             onMouseLeave={() => setPaused(false)}
             onFocus={() => setPaused(true)}
             onBlur={() => setPaused(false)}
-            className="pointer-events-auto animate-rise relative w-full max-w-sm overflow-hidden rounded-xl border border-line-strong bg-brand text-brand-fg shadow-lift"
+            className="pointer-events-auto animate-rise relative w-full max-w-sm overflow-hidden rounded-[10px] border sm:rounded-xl border-line-strong bg-brand text-brand-fg shadow-lift"
           >
             <div className="flex items-center gap-3 px-4 py-3">
-              <p className="min-w-0 flex-1 text-[13px] leading-snug">{toast.message}</p>
+              <p className="min-w-0 flex-1 text-sm leading-snug sm:text-[13px]">{toast.message}</p>
               {toast.onUndo ? (
                 <button
                   type="button"

@@ -90,7 +90,7 @@ export default function PrivacySection({ isPro, deletedItems }: PrivacySectionPr
 
       {open ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="dialog fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) close();
           }}
@@ -98,7 +98,7 @@ export default function PrivacySection({ isPro, deletedItems }: PrivacySectionPr
           aria-modal="true"
           aria-labelledby="delete-account-title"
         >
-          <div className="card w-full max-w-md space-y-3 p-5">
+          <div className="card dialog-card w-full max-w-md space-y-3 p-5">
             <h3 id="delete-account-title" className="display text-xl text-ink">
               Delete your account?
             </h3>
@@ -121,7 +121,7 @@ export default function PrivacySection({ isPro, deletedItems }: PrivacySectionPr
                 {error}
               </p>
             ) : null}
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="dialog-actions flex justify-end gap-2 pt-1">
               <button type="button" className="btn-secondary px-3.5 py-1.5 text-xs" onClick={close} disabled={busy}>
                 Cancel
               </button>

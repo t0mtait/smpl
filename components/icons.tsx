@@ -276,3 +276,37 @@ export function IconExport(props: IconProps) {
     </svg>
   );
 }
+
+export function IconChevronRight(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  );
+}
+
+export function IconFilter(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 5h16l-6.2 7.4V19l-3.6 2v-8.6L4 5Z" />
+    </svg>
+  );
+}
+
+export function IconSort(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 7h10M4 12h7M4 17h4" />
+      <path d="m16 14 3 3 3-3M19 17V7" />
+    </svg>
+  );
+}
+
+export function IconPerson(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="8" r="3.25" />
+      <path d="M5 19.2c.8-3.2 3.4-5 7-5s6.2 1.8 7 5" />
+    </svg>
+  );
+}

@@ -8,6 +8,7 @@ import type { Disposition, Item } from "@/lib/db";
 import { getCurrencySymbol, STATUS_LABELS, STATUS_STYLES } from "@/lib/format";
 import { isOffloadedItem } from "@/lib/domain";
 import { StatusTag } from "@/components/ui";
+import { SOLID } from "@/components/phone";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useUndoToast } from "@/components/UndoToast";
 import { handleFormQuickSave } from "@/lib/keyboard";
@@ -296,8 +297,8 @@ export default function ItemActions({ item }: { item: Item }) {
               Staged in Purgatory to get rid of. Restore it, record how it left, or delete it.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button className="btn-secondary" onClick={restore} disabled={busy}>
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>button]:flex-auto">
+            <button className={`btn-secondary ${SOLID.accent}`} onClick={restore} disabled={busy}>
               <IconUndo width={15} height={15} />
               Restore to inventory
             </button>
@@ -307,7 +308,7 @@ export default function ItemActions({ item }: { item: Item }) {
                 Offload
               </button>
             ) : null}
-            <button className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+            <button className={`btn-danger ${SOLID.danger}`} onClick={() => setConfirmDelete(true)} disabled={busy}>
               <IconTrash width={15} height={15} />
               Delete
             </button>
@@ -330,12 +331,12 @@ export default function ItemActions({ item }: { item: Item }) {
               Restoring returns this item to “owned”. You can also delete it if it was added or offloaded by mistake.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button className="btn-secondary" onClick={restore} disabled={busy}>
+          <div className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap max-sm:[&>button]:flex-auto">
+            <button className={`btn-secondary ${SOLID.accent}`} onClick={restore} disabled={busy}>
               <IconUndo width={15} height={15} />
               Put back in my inventory
             </button>
-            <button className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+            <button className={`btn-danger ${SOLID.danger}`} onClick={() => setConfirmDelete(true)} disabled={busy}>
               <IconTrash width={15} height={15} />
               Delete
             </button>
@@ -349,10 +350,10 @@ export default function ItemActions({ item }: { item: Item }) {
 
   return (
     <section className="card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
         <h2 className="display text-lg">Offload or Stage</h2>
-        <div className="flex items-center gap-2">
-          <button className="btn-secondary" onClick={moveToPurgatory} disabled={busy}>
+        <div className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap max-sm:[&>button]:flex-auto max-sm:[&>button]:px-2">
+          <button className={`btn-secondary ${SOLID.clay}`} onClick={moveToPurgatory} disabled={busy}>
             <IconFlame width={15} height={15} />
             Move to Purgatory
           </button>
@@ -368,8 +369,8 @@ export default function ItemActions({ item }: { item: Item }) {
       {error ? <div className="px-6 pt-4">{errorBanner}</div> : null}
       {offloadForm}
 
-      <div className="flex items-center justify-end gap-3 border-t border-line px-6 py-4">
-        <button className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
+      <div className="flex items-center justify-end gap-3 border-t border-line px-4 py-4 max-sm:[&>button]:flex-1 sm:px-6">
+        <button className={`btn-danger ${SOLID.danger}`} onClick={() => setConfirmDelete(true)} disabled={busy}>
           <IconTrash width={15} height={15} />
           Delete
         </button>

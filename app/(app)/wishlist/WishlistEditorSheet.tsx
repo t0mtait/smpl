@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { WishlistItem } from "@/lib/db";
 import { shouldAutoSelectInput } from "@/lib/device";
+import { sanitizeExternalUrl } from "@/lib/domain";
+import { SOLID } from "@/components/phone";
 import { EditorSheet } from "@/components/EditorSheet";
 import { PriorityRing } from "@/components/ui";
 import { PhotoField } from "@/components/PhotoField";
 import { useImagePaste } from "@/components/useImagePaste";
 import { useEditorPhoto } from "@/components/useEditorPhoto";
-import { IconCheck, IconTrash } from "@/components/icons";
+import { IconCheck, IconExternalLink, IconTrash } from "@/components/icons";
 import type { WishlistActions } from "./useWishlistActions";
 import { DEFAULT_COOLDOWN_DAYS } from "./wishlist-list";
 
@@ -106,6 +108,9 @@ export function WishlistEditorSheet({
 
   if (!item) return null;
 
+  // The rows on phones have no room for the link.
+  const storeLink = sanitizeExternalUrl(item.url);
+
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editName.trim()) return;
@@ -147,11 +152,11 @@ export function WishlistEditorSheet({
       onSubmit={save}
       actions={
         <>
-          <button type="button" onClick={closeThen(actions.remove)} className="btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs">
+          <button type="button" onClick={closeThen(actions.remove)} aria-label="Remove from wishlist" className={`btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${SOLID.danger}`}>
             <IconTrash width={14} height={14} />
-            Remove from wishlist
+            <span>Remove<span className="max-sm:hidden"> from wishlist</span></span>
           </button>
-          <button type="button" onClick={closeThen(onConvert)} className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-accent hover:bg-accent-soft">
+          <button type="button" onClick={closeThen(onConvert)} className={`btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-accent hover:bg-accent-soft ${SOLID.accent}`}>
             <IconCheck width={14} height={14} />
             Add to inventory
           </button>
@@ -216,6 +221,12 @@ export function WishlistEditorSheet({
       <div>
         <label className="label" htmlFor="edit-url">Store / Shopping Link</label>
         <input id="edit-url" type="url" className="input" placeholder="https://..." value={editUrl} onChange={(e) => setEditUrl(e.target.value)} />
+        {storeLink ? (
+          <a href={storeLink} target="_blank" rel="noopener noreferrer" className="btn-secondary mt-2 w-full sm:hidden">
+            <IconExternalLink width={15} height={15} />
+            Open store page
+          </a>
+        ) : null}
       </div>
 
       <div>

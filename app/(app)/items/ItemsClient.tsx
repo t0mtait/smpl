@@ -158,7 +158,7 @@ function InventoryInner({
   const openEditModal = (item: Item) => setEditingItem(item);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       <ItemsFilterBar
         searchInputRef={searchInputRef} query={query} onQueryChange={setQuery}
         status={status} onStatusChange={setStatus}
@@ -169,7 +169,31 @@ function InventoryInner({
         endOfLife={endOfLife} onEndOfLifeChange={setEndOfLife}
         categories={categories} subcategories={subcategories}
         names={items.map((i) => i.name)}
+        sort={sort} onSortChange={setSort}
       />
+
+      {items.length > 0 ? (
+        <div className="flex items-center justify-between gap-3 text-xs text-muted sm:hidden">
+          <span>
+            {filtered.length === items.length ? items.length : `${filtered.length} of ${items.length}`} owned
+          </span>
+          {status !== "all" || category !== "all" || acquired !== "all" || endOfLife !== "all" ? (
+            <button
+              type="button"
+              onClick={() => {
+                setStatus("all");
+                setCategory("all");
+                setSubcategory("all");
+                setAcquired("all");
+                setEndOfLife("all");
+              }}
+              className="-my-2 py-2 font-medium text-accent"
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {error && (
         <div className="card border-danger-line bg-danger-soft p-4 text-sm text-danger flex items-center justify-between gap-3">
@@ -215,8 +239,7 @@ function InventoryInner({
         <div className="card overflow-hidden">
           <ItemsMobileList
             items={paginatedItems} selectedIds={selectedIds} onToggleSelect={toggleOne}
-            onOpen={openEditModal} onMoveToPurgatory={actions.toPurgatory}
-            onDelete={setDeletingItem}
+            onOpen={openEditModal}
           />
 
           <ItemsTable
@@ -252,6 +275,7 @@ function InventoryInner({
       <ItemsDialogs
         selectedCount={selectedIds.size}
         onClearSelection={clear}
+        onSelectAll={allPageSelected ? undefined : toggleAllPage}
         onBulkAction={executeBulkAction}
         deletingItem={deletingItem}
         setDeletingItem={setDeletingItem}

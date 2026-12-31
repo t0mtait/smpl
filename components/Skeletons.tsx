@@ -27,8 +27,11 @@ const times = (count: number, render: (index: number) => ReactNode) =>
 function SearchBone() {
   return (
     <div className="w-full shrink-0 sm:w-72">
-      <span className="label">Search</span>
-      <Bone className="h-10" />
+      <span className="label max-sm:hidden">Search</span>
+      <div className="flex gap-2">
+        <Bone className="h-[42px] flex-1 sm:h-10" />
+        <Bone className="h-[42px] w-[42px] sm:hidden" />
+      </div>
     </div>
   );
 }
@@ -39,10 +42,9 @@ function RowsBone() {
     <div className="card overflow-hidden">
       <div className="divide-y divide-line-soft sm:hidden">
         {times(PAGE_SIZE, (i) => (
-          <div key={i} className="flex items-start gap-3 px-3 py-3">
-            <Bone className="mt-1 h-4 w-4 shrink-0" round="rounded" />
-            <Bone className="h-9 w-9 shrink-0" />
-            <div className="h-[68px] min-w-0 flex-1 space-y-2">
+          <div key={i} className="flex items-start gap-3 p-3">
+            <Bone className="h-11 w-11 shrink-0" />
+            <div className="h-[75px] min-w-0 flex-1 space-y-2">
               <Bone className="h-4 w-3/5" />
               <Bone className="h-3 w-2/5" />
             </div>
@@ -69,16 +71,17 @@ const CONTROLS = "flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items
 
 export function InventorySkeleton() {
   return (
-    <Skeleton className="space-y-5">
+    <Skeleton className="space-y-3 sm:space-y-5">
       <div className={CONTROLS}>
         <SearchBone />
-        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:items-end sm:gap-2.5">
+        <div className="hidden sm:flex sm:items-end sm:gap-2.5">
           <Bone className="h-10 sm:w-32" />
           <Bone className="h-10 sm:w-36" />
           <Bone className="h-10 sm:w-36" />
         </div>
-        <Bone className="h-9 w-20 self-start sm:ml-auto sm:self-auto" />
+        <Bone className="ml-auto h-9 w-20 max-sm:hidden" />
       </div>
+      <Bone className="h-4 w-20 sm:hidden" />
       <RowsBone />
     </Skeleton>
   );
@@ -86,10 +89,11 @@ export function InventorySkeleton() {
 
 export function PurgatorySkeleton() {
   return (
-    <Skeleton className="space-y-5">
+    <Skeleton className="space-y-4 sm:space-y-5">
       <div className={CONTROLS}>
         <SearchBone />
-        <Bone className="h-10 w-full shrink-0 sm:w-40" />
+        <Bone className="h-9 sm:hidden" />
+        <Bone className="h-10 w-40 shrink-0 max-sm:hidden" />
       </div>
       <RowsBone />
     </Skeleton>
@@ -98,10 +102,10 @@ export function PurgatorySkeleton() {
 
 export function OffloadedSkeleton() {
   return (
-    <Skeleton className="space-y-5">
+    <Skeleton className="space-y-4 sm:space-y-5">
       <div className={CONTROLS}>
         <SearchBone />
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-3">
+        <div className="hidden sm:flex sm:items-end sm:gap-3">
           <Bone className="h-10 sm:w-36" />
           <Bone className="h-10 sm:w-40" />
           <Bone className="col-span-2 h-10 sm:w-40" />
@@ -117,11 +121,11 @@ export function WishlistSkeleton() {
     <Skeleton className="space-y-3">
       <div className={CONTROLS}>
         <SearchBone />
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2.5">
+        <div className="hidden sm:flex sm:gap-2.5">
           <Bone className="h-10 sm:w-32" />
           <Bone className="h-10 sm:w-36" />
         </div>
-        <Bone className="h-9 w-60 sm:ml-auto" />
+        <Bone className="h-4 w-24 sm:ml-auto sm:h-9 sm:w-60" />
       </div>
       <RowsBone />
     </Skeleton>
@@ -193,7 +197,7 @@ export function ItemSkeleton() {
 export function AccountSkeleton() {
   return (
     <Skeleton className="space-y-4">
-      <div className="card h-[774px] space-y-4 p-4 sm:h-[443px] sm:p-5">
+      <div className="card h-[910px] space-y-4 p-4 sm:h-[443px] sm:p-5">
         <div className="flex flex-col items-center gap-4 sm:flex-row">
           <Bone className="h-[62px] w-[62px] shrink-0" round="rounded-full" />
           <Bone className="h-10 w-full sm:flex-1" />

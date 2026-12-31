@@ -5,12 +5,17 @@ import { usePathname } from "next/navigation";
 import { UserAvatar } from "@/components/UserAvatar";
 import { CommandPaletteIconButton } from "@/components/CommandPaletteTrigger";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { HEADER_ACTIONS_ID, HEADER_ICON } from "@/components/phone";
+import { openCommandPalette } from "@/components/CommandPaletteTrigger";
 import {
   IconArchive,
+  IconArrowLeft,
   IconBox,
   IconFlame,
   IconHeart,
   IconHouse,
+  IconPerson,
+  IconSearch,
   IconSparkles,
   IconTag,
 } from "@/components/icons";
@@ -89,6 +94,53 @@ function resolveViewMeta(pathname: string, possessiveName: string) {
   };
 }
 
+/** The phone header's short titles, as in the iPhone app, and where Back goes. */
+function phoneView(pathname: string): { title: string; back?: string; search?: boolean } {
+  switch (pathname) {
+    case "/":
+      return { title: "Dashboard", search: true };
+    case "/items":
+      return { title: "Inventory" };
+    case "/items/new":
+      return { title: "Add an item", back: "/items" };
+    case "/purgatory":
+      return { title: "Purgatory" };
+    case "/wishlist":
+      return { title: "Wishlist" };
+    case "/offloaded":
+      return { title: "Offloaded", back: "/account" };
+    case "/share":
+      return { title: "Share", back: "/account" };
+    case "/account":
+      return { title: "Profile", back: "/", search: true };
+  }
+  if (pathname.startsWith("/items/")) return { title: pathname.endsWith("/edit") ? "Edit item" : "Item", search: true };
+  return { title: "smpl." };
+}
+
+/** Phones: Profile or Back, a centred title, and the page's own buttons. */
+function PhoneHeader({ pathname }: { pathname: string }) {
+  const { title, back, search } = phoneView(pathname);
+  return (
+    <header className="sticky top-0 z-30 bg-paper pt-[env(safe-area-inset-top)] sm:hidden">
+      <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center px-1.5">
+        <Link href={back ?? "/account"} aria-label={back ? "Back" : "Profile"} className={HEADER_ICON}>
+          {back ? <IconArrowLeft width={22} height={22} /> : <IconPerson width={24} height={24} />}
+        </Link>
+        <h1 className="display text-xl">{title}</h1>
+        <div className="flex justify-self-end">
+          {search ? (
+            <button type="button" onClick={openCommandPalette} aria-label="Search" className={HEADER_ICON}>
+              <IconSearch width={22} height={22} />
+            </button>
+          ) : null}
+          <div id={HEADER_ACTIONS_ID} className="flex" />
+        </div>
+      </div>
+    </header>
+  );
+}
+
 export function TopNavbar({
   possessiveName,
   accountName,
@@ -101,7 +153,9 @@ export function TopNavbar({
   const { title, icon, badgeClass } = resolveViewMeta(pathname, possessiveName);
 
   return (
-    <header className="relative">
+    <>
+    <PhoneHeader pathname={pathname} />
+    <header className="relative hidden sm:block">
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
         {/* Left: Mobile brand mark + View icon & title */}
         <div className="flex items-center gap-2.5 min-w-0">
@@ -153,7 +207,7 @@ export function TopNavbar({
           </Link>
         </div>
       </div>
-
     </header>
+    </>
   );
 }

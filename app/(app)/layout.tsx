@@ -148,7 +148,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         />
 
         <main className="min-w-0 flex-1">
-          <div className="mx-auto max-w-[1400px] px-4 py-4 pb-20 sm:px-6 lg:px-8 lg:py-5">{children}</div>
+          <div className="mx-auto max-w-[1400px] px-4 pb-[calc(var(--tab-bar)+1.5rem)] pt-2 sm:px-6 sm:pt-4 lg:px-8 lg:py-5">{children}</div>
         </main>
       </div>
 

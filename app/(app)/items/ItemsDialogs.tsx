@@ -2,6 +2,7 @@
 
 import type { Item } from "@/lib/db";
 import { BulkActionBar } from "@/components/BulkActionBar";
+import { SOLID } from "@/components/phone";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { BulkCategoryModal } from "@/components/table/BulkCategoryModal";
 import { IconFlame, IconTag, IconTrash } from "@/components/icons";
@@ -9,6 +10,7 @@ import { IconFlame, IconTag, IconTrash } from "@/components/icons";
 export function ItemsDialogs({
   selectedCount,
   onClearSelection,
+  onSelectAll,
   onBulkAction,
   deletingItem,
   setDeletingItem,
@@ -23,6 +25,8 @@ export function ItemsDialogs({
 }: {
   selectedCount: number;
   onClearSelection: () => void;
+  /** Left out when every row on the page is selected. */
+  onSelectAll?: () => void;
   onBulkAction: (action: "purgatory" | "delete" | "category", category?: string) => void;
   deletingItem: Item | null;
   setDeletingItem: (item: Item | null) => void;
@@ -38,9 +42,9 @@ export function ItemsDialogs({
   return (
     <>
     {/* ---------------- Floating Bulk Action Bar ---------------- */}
-    <BulkActionBar selectedCount={selectedCount} onClear={onClearSelection}>
+    <BulkActionBar selectedCount={selectedCount} onClear={onClearSelection} onSelectAll={onSelectAll}>
       <button type="button" onClick={() => setConfirmBulkPurgatory(true)}
-        className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-clay hover:bg-clay-soft whitespace-nowrap"
+        className={`btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-clay hover:bg-clay-soft whitespace-nowrap ${SOLID.clay}`}
         title="Move selected items to Purgatory">
         <IconFlame width={14} height={14} className="shrink-0" />
         <span>Purgatory</span>
@@ -49,12 +53,12 @@ export function ItemsDialogs({
       <button type="button" onClick={() => setShowBulkCategoryModal(true)}
         className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
         title="Change category for selected items">
-        <IconTag width={14} height={14} className="shrink-0" />
+        <IconTag width={14} height={14} className="shrink-0 max-sm:hidden" />
         <span>Category</span>
       </button>
 
       <button type="button" onClick={() => setConfirmBulkDelete(true)}
-        className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap"
+        className={`btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap ${SOLID.danger}`}
         title="Delete selected items">
         <IconTrash width={14} height={14} className="shrink-0" />
         <span>Delete</span>

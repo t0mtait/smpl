@@ -44,8 +44,8 @@ export default function OffloadModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
-      <div className="card w-full max-w-md border border-line bg-card p-6 shadow-xl">
+    <div className="dialog fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+      <div className="card dialog-card w-full max-w-md border border-line bg-card p-6 shadow-xl">
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-clay-soft text-clay">
             <IconFlame width={18} height={18} />
@@ -65,10 +65,10 @@ export default function OffloadModal({
                 role="radio"
                 aria-checked={outcome === o.value}
                 onClick={() => setOutcome(o.value)}
-                className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                className={`rounded-full border px-3 py-2 text-sm sm:rounded-lg font-medium transition-colors ${
                   outcome === o.value
-                    ? "border-accent bg-accent-soft text-accent"
-                    : "border-line text-muted hover:text-ink"
+                    ? "border-accent bg-accent-soft text-accent max-sm:border-brand max-sm:bg-brand max-sm:text-brand-fg"
+                    : "border-line text-muted hover:text-ink max-sm:border-line-strong max-sm:text-ink"
                 }`}
               >
                 {o.label}
@@ -115,7 +115,7 @@ export default function OffloadModal({
             />
           </div>
 
-          <div className="mt-6 flex justify-end gap-2 pt-2">
+          <div className="dialog-actions mt-6 flex justify-end gap-2 pt-2">
             <button type="button" className="btn-secondary" onClick={onClose}>
               Cancel
             </button>

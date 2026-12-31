@@ -1,11 +1,11 @@
 "use client";
 
 import type { Item } from "@/lib/db";
-import { formatMoney, getItemStatusInfo } from "@/lib/format";
-import { CategoryTag, ItemPhoto } from "@/components/ui";
-import { listPhotoSrc } from "@/lib/photo-names";
+import { formatMoney } from "@/lib/format";
+import { CategoryTag } from "@/components/ui";
+import { PhoneRow, RowMoney } from "@/components/phone";
 import { isRepeatClick } from "@/components/table/isRepeatClick";
-import { IconFlame, IconTrash } from "@/components/icons";
+import { IconChevronRight, IconFlame, IconTrash } from "@/components/icons";
 
 /**
  * The usage indicator dot — the same three tones the table uses.
@@ -27,8 +27,7 @@ export function UsageDot({ statusKey, label }: { statusKey: string; label: strin
 }
 
 /**
- * The per-item actions, shared by the desktop table and the mobile card so
- * both views offer exactly the same thing.
+ * The per-item actions, in the desktop table.
  */
 export function ItemQuickActions({
   onMoveToPurgatory,
@@ -69,94 +68,48 @@ export function ItemQuickActions({
   );
 }
 
-/**
- * The Inventory card list for small screens. Same data, same actions as the
- * table — just stacked instead of tabulated.
- */
+/** The Inventory list on phones: the iPhone app's rows. The row's actions are in its editor. */
 export function ItemsMobileList({
   items,
   selectedIds,
   onToggleSelect,
   onOpen,
-  onMoveToPurgatory,
-  onDelete,
 }: {
   items: Item[];
   selectedIds: Set<number>;
   onToggleSelect: (id: number) => void;
   onOpen: (item: Item) => void;
-  onMoveToPurgatory: (item: Item) => void;
-  onDelete: (item: Item) => void;
 }) {
   if (items.length === 0) return null;
 
   return (
-    <div className="sm:hidden divide-y divide-line-soft">
+    <ul className="divide-y divide-line-soft sm:hidden">
       {items.map((item) => {
-        const statusInfo = getItemStatusInfo(item);
         const meta = [item.brand, item.location].filter(Boolean).join(" · ");
         return (
-          <div key={item.id} className="flex items-start gap-3 px-3 py-3">
-            <input
-              type="checkbox"
-              aria-label={`Select ${item.name}`}
-              checked={selectedIds.has(item.id)}
-              onChange={() => onToggleSelect(item.id)}
-              className="mt-1 h-4 w-4 shrink-0 rounded border-line text-brand focus:ring-accent cursor-pointer"
-            />
-
-            <button
-              type="button"
-              onClick={() => onOpen(item)}
-              title="Open item"
-              aria-label={`Open ${item.name}`}
-              className="shrink-0 overflow-hidden rounded-md border border-line-soft bg-wash [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-4 [&_svg]:w-4"
-            >
-              <span className="block h-9 w-9">
-                <ItemPhoto src={listPhotoSrc(item.photoPath)} alt="" size={36} />
-              </span>
-            </button>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => onOpen(item)}
-                  className="min-w-0 flex-1 text-left"
-                >
-                  <span className="block truncate font-medium text-ink">{item.name}</span>
-                  {meta ? (
-                    <span className="block truncate text-[11px] text-muted">{meta}</span>
-                  ) : null}
-                </button>
-                <div className="shrink-0 text-right">
-                  <span className="block tabular text-[13px] font-medium text-ink">
-                    {formatMoney(item.currentValue)}
-                  </span>
-                  {item.currentValue === null && item.purchasePrice !== null ? (
-                    <span className="block tabular text-[11px] text-muted">
-                      Paid {formatMoney(item.purchasePrice)}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <CategoryTag category={item.category} subcategory={item.subcategory} showSubcategory />
-                <span className="inline-flex items-center" title={statusInfo.label}>
-                  <UsageDot statusKey={statusInfo.key} label={statusInfo.label} />
-                </span>
-              </div>
-            </div>
-
-            <ItemQuickActions
-              onMoveToPurgatory={() => onMoveToPurgatory(item)}
-              onDelete={() => onDelete(item)}
-              className="flex-col items-center"
-            />
-          </div>
+          <PhoneRow
+            key={item.id}
+            name={item.name}
+            photoPath={item.photoPath}
+            selected={selectedIds.has(item.id)}
+            selecting={selectedIds.size > 0}
+            onToggle={() => onToggleSelect(item.id)}
+            onOpen={() => onOpen(item)}
+            aside={
+              <>
+                <RowMoney unknown={item.currentValue === null}>{formatMoney(item.currentValue)}</RowMoney>
+                {item.currentValue === null && item.purchasePrice !== null ? (
+                  <span className="tabular text-xs text-muted">Paid {formatMoney(item.purchasePrice)}</span>
+                ) : null}
+                <IconChevronRight width={14} height={14} className="text-muted" />
+              </>
+            }
+          >
+            {meta ? <p className="truncate text-xs text-muted">{meta}</p> : null}
+            <CategoryTag category={item.category} subcategory={item.subcategory} />
+          </PhoneRow>
         );
       })}
-    </div>
+    </ul>
   );
 }

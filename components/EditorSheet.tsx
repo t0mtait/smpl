@@ -55,9 +55,18 @@ export function EditorSheet({
       <form
         onSubmit={onSubmit}
         onKeyDown={handleFormQuickSave}
-        className="animate-rise flex h-full w-full flex-col bg-card shadow-xl sm:max-w-md sm:border-l sm:border-line"
+        className="sheet animate-rise flex h-full w-full flex-col bg-card shadow-xl sm:max-w-md sm:border-l sm:border-line max-sm:overflow-hidden"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center border-b border-line-soft px-4 sm:hidden">
+          <button type="button" onClick={onClose} className="h-14 justify-self-start text-[15px] text-accent">
+            Cancel
+          </button>
+          <div className="text-center">
+            <p className="display text-lg leading-tight">{title}</p>
+            {subtitle}
+          </div>
+        </div>
+        <div className="hidden items-start justify-between gap-3 border-b sm:flex border-line px-5 py-4">
           <div className="min-w-0">
             <h2 id={titleId} className="display truncate text-xl">
               {title}
@@ -74,7 +83,7 @@ export function EditorSheet({
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           {error ? (
             <div className="rounded-lg border border-danger-line bg-danger-soft p-3 text-sm text-danger">
               {error}
@@ -83,15 +92,15 @@ export function EditorSheet({
           {children}
         </div>
 
-        <div className="space-y-3 border-t border-line bg-card px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="space-y-3 border-t border-line bg-card px-4 py-3 sm:px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-auto max-sm:[&>*]:justify-center">{actions}</div>
           <div className="flex items-center justify-end gap-2">
-            <button type="button" onClick={onClose} className="btn-secondary px-3.5 py-2 text-sm">
+            <button type="button" onClick={onClose} className="btn-secondary px-3.5 py-2 text-sm max-sm:hidden">
               Cancel
             </button>
             <button
               type="submit"
-              className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm"
+              className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm max-sm:w-full"
               title="Save changes (⌘+Enter / Ctrl+Enter)"
             >
               Save changes

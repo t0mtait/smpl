@@ -8,6 +8,7 @@ import type { Item } from "@/lib/db";
 import { quarterToOrder } from "@/lib/dates";
 import { CATEGORIES, formatCategory } from "@/lib/format";
 import { BulkActionBar } from "@/components/BulkActionBar";
+import { SOLID } from "@/components/phone";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ItemEditorDrawer } from "@/components/ItemEditorDrawer";
 import { useTableShortcuts } from "@/components/useTableShortcuts";
@@ -150,7 +151,7 @@ export default function OffloadedClient({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <OffloadedFilterBar
         searchInputRef={searchInputRef}
         query={query}
@@ -219,8 +220,6 @@ export default function OffloadedClient({
             saleAmounts={saleAmounts}
             onToggle={toggleOne}
             onOpen={setDrawerItem}
-            onRestore={actions.restore}
-            onDelete={setDeletingItem}
           />
 
           <Pagination currentPage={safePage} totalItems={filtered.length} onPageChange={setPage} />
@@ -246,10 +245,10 @@ export default function OffloadedClient({
       />
 
       {/* Floating bulk action bar */}
-      <BulkActionBar selectedCount={selectedIds.size} onClear={clear}>
-        <button type="button" onClick={() => executeBulkAction("restore")} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Restore selected items to inventory"><IconUndo width={14} height={14} className="shrink-0" /><span>Restore</span></button>
-        <button type="button" onClick={() => setShowBulkCategoryModal(true)} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Change category for selected items"><IconTag width={14} height={14} className="shrink-0" /><span>Category</span></button>
-        <button type="button" onClick={() => setConfirmBulkDelete(true)} className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Delete selected items"><IconTrash width={14} height={14} className="shrink-0" /><span>Delete</span></button>
+      <BulkActionBar selectedCount={selectedIds.size} onClear={clear} onSelectAll={allPageSelected ? undefined : toggleAllPage}>
+        <button type="button" onClick={() => executeBulkAction("restore")} className={`btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap ${SOLID.accent}`} title="Restore selected items to inventory"><IconUndo width={14} height={14} className="shrink-0" /><span>Restore</span></button>
+        <button type="button" onClick={() => setShowBulkCategoryModal(true)} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Change category for selected items"><IconTag width={14} height={14} className="shrink-0 max-sm:hidden" /><span>Category</span></button>
+        <button type="button" onClick={() => setConfirmBulkDelete(true)} className={`btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap ${SOLID.danger}`} title="Delete selected items"><IconTrash width={14} height={14} className="shrink-0" /><span>Delete</span></button>
       </BulkActionBar>
 
       <ConfirmDialog
