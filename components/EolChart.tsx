@@ -8,8 +8,31 @@ import type { EolTimelinePoint } from "@/lib/stats";
 
 const items = (count: number) => `${count} ${count === 1 ? "item" : "items"}`;
 
-/** A column's label: two lines tall, so "Now" lines up with a quarter over its year. */
-const AXIS = "tabular h-[33px] w-full shrink-0 border-t border-line pt-1 text-center text-[11px] leading-[14px]";
+/** A column's label: "Now" or the quarter. The years are in the row below. */
+const AXIS = "tabular w-full shrink-0 border-t border-line pt-0.5 text-center text-[11px] leading-[14px]";
+
+/** A year, centered under its quarters, with a line up to each of them. */
+function YearLabel({ year, column, quarters }: { year: string; column: number; quarters: number }) {
+  // Two units per column, so every quarter's middle is a whole number.
+  const ticks = Array.from({ length: quarters }, (_, i) => `M${2 * i + 1} 0V1`).join("");
+  return (
+    <div
+      aria-hidden="true"
+      data-year={year}
+      className="row-start-2 text-center"
+      style={{ gridColumn: `${column} / span ${quarters}` }}
+    >
+      <svg
+        viewBox={`0 0 ${2 * quarters} 2`}
+        preserveAspectRatio="none"
+        className="mt-0.5 block h-2 w-full fill-none stroke-muted"
+      >
+        <path d={`${ticks}M1 1H${2 * quarters - 1}M${quarters} 1V2`} vectorEffect="non-scaling-stroke" />
+      </svg>
+      <span className="tabular block text-[11px] leading-[14px] text-muted">{year}</span>
+    </div>
+  );
+}
 
 /**
  * Bars of how many items reach their end of life in each quarter. Only Now and
@@ -22,17 +45,25 @@ export function EolChart({ timeline }: { timeline: EolTimelinePoint[] }) {
   const most = Math.max(...timeline.map((p) => p.count));
   const nowIsEmpty = timeline[0].quartersFromNow > 0;
   const isNow = selected.quartersFromNow === 0;
+  const years: { year: string; column: number; quarters: number }[] = [];
+  timeline.forEach(({ quarter, quartersFromNow }, i) => {
+    if (quartersFromNow === 0) return;
+    const year = formatQuarter(quarter).split(" ")[0];
+    const last = years.at(-1);
+    if (last?.year === year) last.quarters += 1;
+    else years.push({ year, column: i + (nowIsEmpty ? 2 : 1), quarters: 1 });
+  });
 
   return (
     <div className="flex h-full flex-col">
       <div
         role="group"
         aria-label="End of life by quarter"
-        className="grid h-[88px] shrink-0 overflow-x-auto overflow-y-hidden [@media(min-height:760px)]:h-[124px]"
+        className="grid h-[88px] shrink-0 grid-rows-[minmax(0,1fr)_auto] overflow-x-auto overflow-y-hidden [@media(min-height:760px)]:h-[124px]"
         style={{ gridTemplateColumns: `repeat(${timeline.length + (nowIsEmpty ? 1 : 0)}, minmax(32px, 1fr))` }}
       >
         {nowIsEmpty ? (
-          <div className="flex flex-col justify-end">
+          <div className="row-start-1 flex flex-col justify-end">
             <span className={`${AXIS} text-muted`}>Now</span>
           </div>
         ) : null}
@@ -47,7 +78,7 @@ export function EolChart({ timeline }: { timeline: EolTimelinePoint[] }) {
               aria-pressed={active}
               aria-label={`${now ? "Now" : `${year} ${q}`}: ${items(count)}`}
               onClick={() => setPicked(quarter)}
-              className="group flex min-w-0 flex-col items-center justify-end rounded-md focus-visible:-outline-offset-2"
+              className="group row-start-1 flex min-w-0 flex-col items-center justify-end rounded-md focus-visible:-outline-offset-2"
             >
               <span className="flex min-h-0 w-full flex-1 flex-col items-center justify-end">
                 <span className="tabular text-[11px] font-semibold leading-4 text-ink">{count}</span>
@@ -59,19 +90,14 @@ export function EolChart({ timeline }: { timeline: EolTimelinePoint[] }) {
                 />
               </span>
               <span className={`${AXIS} ${active ? "font-semibold text-ink" : "text-muted"}`}>
-                {now ? (
-                  "Now"
-                ) : (
-                  <>
-                    {q}
-                    <br />
-                    {year}
-                  </>
-                )}
+                {now ? "Now" : q}
               </span>
             </button>
           );
         })}
+        {years.map((y) => (
+          <YearLabel key={y.year} {...y} />
+        ))}
       </div>
 
       <div className="mt-2 flex shrink-0 items-baseline justify-between gap-3 text-xs leading-4">

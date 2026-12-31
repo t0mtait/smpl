@@ -1907,11 +1907,13 @@ try {
       await fiveAdd("/api/items", { name, category: "furniture", currentValue, offloadedDate: due });
     }
     await fiveAdd("/api/items", { name: LONG_NAME, category: "furniture", offloadedDate: `${year + 2}-${month}-01` });
+    // Future 07 shares its year with Future 06, in another quarter.
+    const otherMonth = String((quarter % 4) * 3 + 1).padStart(2, "0");
     for (let i = 1; i <= 7; i++) {
       await fiveAdd("/api/items", {
         name: `Future ${String(i).padStart(2, "0")}`,
         category: "furniture",
-        offloadedDate: `${year + 2 + i}-${month}-01`,
+        offloadedDate: i === 7 ? `${year + 8}-${otherMonth}-01` : `${year + 2 + i}-${month}-01`,
       });
     }
     for (const [i, name] of ["Old A", LONG_NAME, "Old C", "Old D", "Old E", "Old F"].entries()) {
@@ -1933,6 +1935,15 @@ try {
         [el, ...el.children].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent)
       );
       assert(spill.length === 0, `${at}: EOL labels spill: ${spill.join(", ")}`);
+      const years = await eolChart.locator("[data-year]").evaluateAll((all) => all.map((y) => y.textContent));
+      assert(years.join() === [2, 3, 4, 5, 6, 7, 8].map((n) => year + n).join(), `${at}: the EOL years are ${years}`);
+      const middle = async (part) => {
+        const { x, width: w } = await part.boundingBox();
+        return x + w / 2;
+      };
+      const shared = await middle(eolChart.locator(`[data-year="${year + 8}"]`));
+      const pair = [await middle(eolBars.nth(7)), await middle(eolBars.nth(8))];
+      assert(Math.abs(shared - (pair[0] + pair[1]) / 2) <= 1, `${at}: ${year + 8} is not centered under its quarters`);
       assert((await eolNames()).join() === "Due A,Due B,Due C,Due D", `${at}: Now names ${await eolNames()}`);
       await eolBars.nth(1).click();
       await until(async () => (await eolNames()).join() === LONG_NAME, `${at}: ${year + 2} Q${quarter} names ${await eolNames()}`);
