@@ -159,6 +159,17 @@ CREATE TABLE IF NOT EXISTS user_categories (
 
 CREATE INDEX IF NOT EXISTS idx_user_categories_user ON user_categories(user_id);
 
+-- Icons shown for items without a photo.
+CREATE TABLE IF NOT EXISTS category_icons (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category    TEXT    NOT NULL,
+  subcategory TEXT    NOT NULL DEFAULT '',  -- '' = the category itself
+  preset      TEXT,                         -- a ready-made icon, or
+  photo_path  TEXT,                         -- an uploaded image
+  UNIQUE(user_id, category, subcategory)
+);
+
 
 -- What became of each wishlist item: skipped ("money not spent") or bought.
 CREATE TABLE IF NOT EXISTS wishlist_decisions (

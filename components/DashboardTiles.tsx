@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { formatDays } from "@/lib/format";
-import { eolColumns, type DashboardTiles as DashboardTilesData } from "@/lib/stats";
+import type { DashboardTiles as DashboardTilesData } from "@/lib/stats";
+import { ItemName } from "@/components/ui";
 import { EolChart } from "@/components/EolChart";
 
 /** The height of a tile's body. Short windows get less, so the dashboard still fits without scrolling. */
@@ -31,7 +32,7 @@ function PurgatoryRow({ id, name, days, longest }: { id: number; name: string; d
       className="flex min-h-11 flex-col justify-center gap-1 py-1 text-sm leading-5 text-ink hover:text-accent md:min-h-10"
     >
       <span className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
+        <ItemName name={name} />
         <span className="tabular shrink-0 text-xs text-muted">{formatDays(days)}</span>
       </span>
       <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-line-soft">
@@ -67,13 +68,13 @@ export function DashboardTiles({ tiles }: { tiles: DashboardTilesData }): ReactN
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Tile
-        title="End of life"
+        title="EOL Summary"
         right={<Total total={endOfLife.total} href="/items?sort=offloaded&direction=asc" place="Inventory" />}
       >
         {endOfLife.total === 0 ? (
           <Empty>No end of life estimates.</Empty>
         ) : (
-          <EolChart columns={eolColumns(endOfLife.timeline)} />
+          <EolChart timeline={endOfLife.timeline} />
         )}
       </Tile>
       <Tile

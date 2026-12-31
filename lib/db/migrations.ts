@@ -572,6 +572,33 @@ function migrateV12(d: DatabaseSync): void {
   }
 }
 
+/** Icons for categories and subcategories. */
+function migrateV13(d: DatabaseSync): void {
+  d.exec("BEGIN;");
+  try {
+    d.exec(`
+      CREATE TABLE IF NOT EXISTS category_icons (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        category    TEXT    NOT NULL,
+        subcategory TEXT    NOT NULL DEFAULT '',  -- '' = the category itself
+        preset      TEXT,                         -- a ready-made icon, or
+        photo_path  TEXT,                         -- an uploaded image
+        UNIQUE(user_id, category, subcategory)
+      );
+    `);
+    d.exec("PRAGMA user_version = 13;");
+    d.exec("COMMIT;");
+  } catch (err) {
+    try {
+      d.exec("ROLLBACK;");
+    } catch {
+      /* not open */
+    }
+    throw err;
+  }
+}
+
 const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 1, run: migrateV1 },
   { version: 2, run: migrateV2 },
@@ -585,6 +612,7 @@ const MIGRATIONS: { version: number; run: (d: DatabaseSync) => void }[] = [
   { version: 10, run: migrateV10 },
   { version: 11, run: migrateV11 },
   { version: 12, run: migrateV12 },
+  { version: 13, run: migrateV13 },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

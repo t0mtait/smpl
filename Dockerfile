@@ -57,6 +57,7 @@ COPY --from=builder --chown=node:node /app/lib/format.ts ./lib/format.ts
 COPY --from=builder --chown=node:node /app/lib/storage.ts ./lib/storage.ts
 COPY --from=builder --chown=node:node /app/lib/bucket-config.ts ./lib/bucket-config.ts
 COPY --from=builder --chown=node:node /app/lib/photo-names.ts ./lib/photo-names.ts
+COPY --from=builder --chown=node:node /app/lib/category-icons.ts ./lib/category-icons.ts
 COPY --from=builder --chown=node:node /app/lib/background-removal.ts ./lib/background-removal.ts
 COPY --from=builder --chown=node:node /app/scripts/remove-white-backgrounds.mjs ./scripts/remove-white-backgrounds.mjs
 COPY --from=builder --chown=node:node /app/scripts/restore-drill.mjs ./scripts/restore-drill.mjs

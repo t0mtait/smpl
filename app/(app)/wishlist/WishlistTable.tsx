@@ -4,7 +4,7 @@ import { useTimezone } from "@/components/TimezoneProvider";
 import type { WishlistItem } from "@/lib/db";
 import { sanitizeExternalUrl, wishlistDaysWaiting } from "@/lib/domain";
 import { formatMoney } from "@/lib/format";
-import { CategoryTag, PriorityRing, RowPhoto } from "@/components/ui";
+import { ItemName, CategoryTag, PriorityRing, RowPhoto } from "@/components/ui";
 import { InlineCell, InlineEditor } from "@/components/table/InlineCells";
 import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { SortableTh } from "@/components/table/SortableTh";
@@ -30,16 +30,17 @@ const CELL_R = "px-3 py-1 align-middle text-right";
  * Column widths, and how wide the table must be before a column shows. The
  * table is `table-fixed`, so it never outgrows its container: Item takes the
  * space the other columns leave.
- * As space runs out, columns go in this order: Category, Store Link, Actions.
+ * As space runs out, columns go in this order: Category, Store Link, Actions,
+ * Priority, so that a name of 30 letters fits on one line.
  * Everything hidden is still in the editor that opens from the row.
  */
 const COL: Record<Exclude<WishlistSortKey, "name"> | "actions", string> = {
-  priority: "w-[106px]",
-  category: "hidden [@container(min-width:1030px)]:table-cell w-[max(200px,20cqw)]",
+  priority: "hidden [@container(min-width:680px)]:table-cell w-[106px]",
+  category: "hidden [@container(min-width:1100px)]:table-cell w-[max(184px,17cqw)]",
   price: "w-[96px]",
-  url: "hidden [@container(min-width:820px)]:table-cell w-[184px]",
+  url: "hidden [@container(min-width:910px)]:table-cell w-[184px]",
   waiting: "w-[124px]",
-  actions: "hidden [@container(min-width:640px)]:table-cell w-[92px]",
+  actions: "hidden [@container(min-width:730px)]:table-cell w-[92px]",
 };
 
 const clampPriority = (value: string) => Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
@@ -56,9 +57,9 @@ function CooldownRing({ days, total }: { days: number; total: number }) {
   return (
     <span className="inline-flex items-center justify-end" title={`${d} ${d === 1 ? "day" : "days"} waiting${ready ? " — cooldown passed (ready to purchase)" : ` · ${total - d}d remaining of ${total}d`}`}>
       <span className="relative inline-flex h-10 w-10 items-center justify-center">
-        <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90" aria-hidden="true">
-          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="3" className="stroke-line" />
-          <circle cx="22" cy="22" r={r} fill="none" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${pct * c} ${c}`} className={ready ? "stroke-accent" : "stroke-accent/70"} />
+        <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden="true">
+          <circle cx="20" cy="20" r={r} fill="none" strokeWidth="3" className="stroke-line" />
+          <circle cx="20" cy="20" r={r} fill="none" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${pct * c} ${c}`} className={ready ? "stroke-accent" : "stroke-accent/70"} />
         </svg>
         <span className={`tabular relative text-[11px] font-semibold ${ready ? "text-accent" : "text-ink"}`}>{Math.round(pct * 100)}%</span>
       </span>
@@ -117,17 +118,17 @@ export function WishlistTable({
                 {/* Item Name (click to open the edit popup) */}
                 <th scope="row" className={`${CELL} text-left font-normal`}>
                   <div className="flex items-center gap-2">
-                    <RowPhoto photoPath={item.photoPath} />
+                    <RowPhoto item={item} />
                     <div className="min-w-0 flex-1">
-                      <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="group block max-w-full cursor-pointer text-left [overflow-wrap:anywhere] font-medium leading-tight text-ink transition-colors hover:text-accent" title="Click to edit item">
-                        <span className="group-hover:underline underline-offset-2">{item.name}</span>
+                      <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }} className="block w-full cursor-pointer text-left font-medium leading-tight text-ink transition-colors hover:text-accent" title="Click to edit item">
+                        <ItemName name={item.name} className="underline-offset-2 hover:underline" />
                       </button>
                       {item.notes && <p className="truncate text-[11px] font-normal leading-tight text-muted" title={item.notes}>{item.notes}</p>}
                     </div>
                   </div>
                 </th>
                 {/* Priority */}
-                <td className={CELL}>
+                <td className={`${CELL} ${COL.priority}`}>
                   <InlineCell className="!py-0 align-middle" editing={isEditing(item.id, "priority")} onStartEdit={() => startEdit(item.id, "priority")} type="number" value={String(item.priority)} onSave={(v) => saveInline(item.id, { priority: clampPriority(v) })} onCancel={cancelEdit} title="Click to edit priority (0–100)">
                     <PriorityRing priority={item.priority} size={40} stroke={3} />
                   </InlineCell>

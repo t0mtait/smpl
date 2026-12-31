@@ -272,39 +272,6 @@ export interface EolTimelinePoint {
   items: { id: number; name: string; offloadedDate: string }[];
 }
 
-export interface EolColumn {
-  /** "Now", a year, or the first of the years that share the last column ("2035+"). */
-  label: string;
-  isNow: boolean;
-  items: { id: number; name: string; quarter: string }[];
-}
-
-/**
- * The timeline as evenly spaced columns: Now, then every year up to the last
- * end of life. Empty years stay, so the gaps are true. Years past `max` columns
- * share the last one.
- */
-export function eolColumns(timeline: EolTimelinePoint[], max = 10): EolColumn[] {
-  const now: EolColumn = { label: "Now", isNow: true, items: [] };
-  const later: { year: number; items: EolColumn["items"] }[] = [];
-  for (const point of timeline) {
-    const items = point.items.map(({ id, name }) => ({ id, name, quarter: point.quarter }));
-    if (point.quartersFromNow === 0) now.items.push(...items);
-    else later.push({ year: Number(point.quarter.slice(-4)), items });
-  }
-  if (later.length === 0) return [now];
-  const first = later[0].year;
-  const last = later[later.length - 1].year;
-  const size = Math.min(last - first + 1, max - 1);
-  const years: EolColumn[] = Array.from({ length: size }, (_, i) => ({
-    label: `${first + i}${i === size - 1 && last > first + i ? "+" : ""}`,
-    isNow: false,
-    items: [],
-  }));
-  for (const { year, items } of later) years[Math.min(year - first, size - 1)].items.push(...items);
-  return [now, ...years];
-}
-
 export interface DashboardTiles {
   /** Owned items with an Est. EOL: the 10 soonest, and how many there are, plus quarterly timeline buckets. */
   endOfLife: {

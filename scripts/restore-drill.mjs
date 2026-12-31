@@ -39,7 +39,7 @@ export function checkSnapshot(file) {
       if (!tables.includes(required)) report.problems.push(`no ${required} table`);
     }
     const referenced = new Set();
-    for (const [table, column] of [["items", "photo_path"], ["wishlist_items", "photo_path"], ["users", "avatar_path"]]) {
+    for (const [table, column] of [["items", "photo_path"], ["wishlist_items", "photo_path"], ["category_icons", "photo_path"], ["users", "avatar_path"]]) {
       const columns = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
       if (!columns.includes(column)) continue;
       for (const row of db.prepare(`SELECT ${column} AS p FROM ${table} WHERE ${column} IS NOT NULL`).all()) {

@@ -5,6 +5,7 @@
 import {
   getAvoidedTotals,
   listAvoidedWishlistItems,
+  listCategoryIcons,
   listDecisions,
   listDisposals,
   listItems,
@@ -36,6 +37,7 @@ export function buildJsonExport(user: User): string {
       decisions: listDecisions(user.id),
       disposals: listDisposals(user.id),
       categories: listUserCategories(user.id),
+      categoryIcons: listCategoryIcons(user.id).map((icon) => ({ ...icon, url: photoUrl(icon.photoPath) })),
       photos: items
         .filter((i) => i.photoPath)
         .map((i) => ({ itemId: i.id, path: i.photoPath, url: photoUrl(i.photoPath) })),

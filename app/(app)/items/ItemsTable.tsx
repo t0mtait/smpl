@@ -28,17 +28,18 @@ type EditorOptions = { value: string; label: string }[];
  * Column widths, and how wide the table must be before a column shows. The
  * table is `table-fixed`, so it never outgrows its container: Item takes the
  * space the other columns leave.
- * As space runs out, columns go in this order: Category, Brand, Actions.
+ * As space runs out, columns go in this order: Category, Brand, Actions,
+ * Quality, so that a name of 30 letters fits on one line.
  * Everything hidden is still in the editor that opens from the item's name.
  */
 const COL: Partial<Record<SortKey | "actions", string>> = {
-  brand: "hidden [@container(min-width:850px)]:table-cell w-[max(150px,15cqw)]",
-  category: "hidden [@container(min-width:1040px)]:table-cell w-[max(200px,20cqw)]",
-  quality: "w-[92px]",
+  brand: "hidden [@container(min-width:916px)]:table-cell w-[max(130px,12cqw)]",
+  category: "hidden [@container(min-width:1100px)]:table-cell w-[max(184px,17cqw)]",
+  quality: "hidden [@container(min-width:680px)]:table-cell w-[92px]",
   status: "w-[78px]",
   acquired: "w-[112px]",
   offloaded: "w-[104px]",
-  actions: "hidden [@container(min-width:700px)]:table-cell w-[92px]",
+  actions: "hidden [@container(min-width:760px)]:table-cell w-[92px]",
 };
 
 export function ItemsTable({
@@ -122,7 +123,7 @@ export function ItemsTable({
                 {/* Item Name */}
                 <th scope="row" className="px-3 py-1 align-middle text-left font-normal">
                   <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }}
-                    className="block max-w-full text-left group cursor-pointer" title="Click to edit item">
+                    className="block w-full text-left group cursor-pointer" title="Click to edit item">
                     <span className="block font-medium text-ink group-hover:text-accent group-hover:underline underline-offset-2 transition-colors">
                       <ItemNameContent item={item} />
                     </span>
@@ -155,7 +156,7 @@ export function ItemsTable({
                 </td>
 
                 {/* Quality */}
-                <td className="px-2 py-1 align-middle text-center text-[13px] text-ink-soft">
+                <td className={`${COL.quality} px-2 py-1 align-middle text-center text-[13px] text-ink-soft`}>
                   <InlineCell editing={isEditing(item.id, "quality")} onStartEdit={() => startEdit(item.id, "quality")}
                     type="select" value={item.quality || ""} options={QUALITY_OPTIONS}
                     onSave={(v) => saveInline(item.id, { quality: v })} onCancel={cancelEdit}

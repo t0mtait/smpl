@@ -80,6 +80,9 @@ async function run(): Promise<void> {
   const buy = db.createWishlistItem(source.id, { name: "Kettle", price: 30, category: "kitchen" });
   db.convertWishlistItemToInventory(source.id, buy.id, 25);
 
+  db.setCategoryIcon(source.id, "garage", "bikes", { preset: "bike" });
+  db.setCategoryIcon(source.id, "garage", "", { photoPath: "u1-item-c1-1.jpg" });
+
   const exported = JSON.parse(buildJsonExport(source)) as Record<string, unknown>;
   eq("the export names its format", `${exported.format} ${exported.version}`, "smpl-export 2");
 
@@ -89,6 +92,8 @@ async function run(): Promise<void> {
   eq("four identical rows survive", db.listItems(target.id).filter((i) => i.name === "Chair").length, 4);
   eq("the copy matches the original", comparable(target.id), comparable(source.id));
   check("photo paths are not restored", db.listItems(target.id).every((i) => i.photoPath === null));
+
+  eq("ready-made icons are restored, uploaded ones are not", JSON.stringify(db.listCategoryIcons(target.id)), '[{"category":"garage","subcategory":"bikes","preset":"bike","photoPath":null}]');
 
   const again = db.restoreBackup(target.id, parse(exported));
   eq(

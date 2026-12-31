@@ -157,7 +157,7 @@ export function DashboardSkeleton() {
   return (
     <Skeleton className="grid gap-4 lg:h-[calc(100dvh-6rem)] lg:min-h-[440px] lg:grid-rows-[auto_minmax(0,560px)] lg:content-center">
       <div className="grid gap-4 md:grid-cols-2">
-        <TileBone title="End of life" />
+        <TileBone title="EOL Summary" />
         <TileBone title="Purgatory Summary" />
       </div>
       <div className="grid min-h-0 items-stretch gap-4 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">

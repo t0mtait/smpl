@@ -1,7 +1,6 @@
 import {
   buildCategoryHierarchy,
   computeDashboardTiles,
-  eolColumns,
   computeStats,
   quarterlySegmentTone,
 } from "../lib/stats.ts";
@@ -283,15 +282,6 @@ const now = new Date(2026, 10, 23);
     eolTimeline.timeline.map((p) => `${p.quartersFromNow}:${p.quarter}:${p.count}`).join(","),
     "0:Q4 2026:2,1:Q1 2027:2,4:Q4 2027:1"
   );
-
-  const columns = (dates: string[], max?: number) =>
-    eolColumns(tiles(dates.map((offloadedDate, i) => makeItem({ id: i + 1, offloadedDate }))).endOfLife.timeline, max)
-      .map((c) => `${c.label}:${c.items.length}`)
-      .join();
-  eq("eol columns: none", columns([]), "Now:0");
-  eq("eol columns: only now", columns(["2025-10-01"]), "Now:1");
-  eq("eol columns: a year's quarters add up, and empty years stay", columns(["2026-11-15", "2027-02-01", "2027-10-01", "2029-01-01"]), "Now:1,2027:2,2028:0,2029:1");
-  eq("eol columns: the last one holds the later years", columns(["2027-02-01", "2028-02-01", "2040-10-01"], 3), "Now:0,2027:1,2028+:2");
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

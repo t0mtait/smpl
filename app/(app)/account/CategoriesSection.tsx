@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
+import { CategoryIconButton, CategoryIconDialog, type IconTarget } from "./CategoryIconDialog";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { IconChevronDown, IconPlus } from "@/components/icons";
 import { formatCategory, getCategoryStyle } from "@/lib/format";
@@ -37,6 +38,7 @@ export default function CategoriesSection({
   onError,
   mutateCategories,
 }: CategoriesSectionProps) {
+  const [iconTarget, setIconTarget] = useState<IconTarget | null>(null);
   // New category input
   const [newCatName, setNewCatName] = useState("");
   // Editing category
@@ -303,6 +305,7 @@ export default function CategoriesSection({
                         </div>
                       ) : (
                         <div className="flex items-center gap-2 truncate">
+                          <CategoryIconButton target={{ category: c.category, subcategory: "" }} onOpen={setIconTarget} />
                           <button
                             type="button"
                             onClick={() => toggleCatExpand(c.category)}
@@ -403,6 +406,7 @@ export default function CategoriesSection({
                               </div>
                             ) : (
                               <>
+                                <CategoryIconButton target={{ category: c.category, subcategory: sub }} onOpen={setIconTarget} />
                                 <span className="font-medium text-ink truncate max-w-[120px] sm:max-w-[100px]">{sub}</span>
                                 <div className="ml-2 sm:ml-1.5 flex items-center gap-1 text-muted">
                                   <button
@@ -477,6 +481,8 @@ export default function CategoriesSection({
           )}
         </div>
       </section>
+
+      {iconTarget ? <CategoryIconDialog target={iconTarget} onClose={() => setIconTarget(null)} /> : null}
 
       <ConfirmDialog
         open={Boolean(catToDelete)}

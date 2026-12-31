@@ -90,7 +90,7 @@ export function ItemsMobileList({
           <PhoneRow
             key={item.id}
             name={item.name}
-            photoPath={item.photoPath}
+            item={item}
             selected={selectedIds.has(item.id)}
             selecting={selectedIds.size > 0}
             onToggle={() => onToggleSelect(item.id)}

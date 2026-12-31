@@ -7,6 +7,7 @@
  */
 import { sanitizeExternalUrl } from "./domain.ts";
 import { EXPORT_FORMAT, EXPORT_VERSION } from "./export-format.ts";
+import { isIconPreset, type IconPreset } from "./category-icons.ts";
 import { normalizeCategory } from "./format.ts";
 import {
   cleanText,
@@ -71,6 +72,8 @@ export interface RestoreData {
   disposals: RestoreDisposal[];
   decisions: RestoreDecision[];
   categories: { category: string; subcategory: string }[];
+  /** Ready-made icons only. Uploaded images, like photos, are not restored. */
+  categoryIcons: { category: string; subcategory: string; preset: IconPreset }[];
   /** Rows that could not be used, such as those without a name. */
   invalid: { items: number; wishlist: number; disposals: number; decisions: number };
 }
@@ -112,12 +115,13 @@ export function parseBackup(json: unknown, now: Date = new Date()): ParseBackupR
   const usingDecisions = Array.isArray(json.decisions);
   const decisions = list(usingDecisions ? json.decisions : json.wishlistAvoided);
   const categories = list(json.categories);
+  const categoryIcons = list(json.categoryIcons);
   const categoryRows = categories.reduce<number>(
     (n, c) => n + 1 + (isRow(c) ? list(c.subcategories).length : 0),
     0
   );
   if (
-    Math.max(items.length, wishlist.length, disposals.length, decisions.length, categoryRows) > MAX_RESTORE_ROWS
+    Math.max(items.length, wishlist.length, disposals.length, decisions.length, categoryRows, categoryIcons.length) > MAX_RESTORE_ROWS
   ) {
     return bad(`Too many rows (max ${MAX_RESTORE_ROWS} per list).`);
   }
@@ -128,6 +132,7 @@ export function parseBackup(json: unknown, now: Date = new Date()): ParseBackupR
     disposals: [],
     decisions: [],
     categories: [],
+    categoryIcons: [],
     invalid: { items: 0, wishlist: 0, disposals: 0, decisions: 0 },
   };
 
@@ -221,6 +226,12 @@ export function parseBackup(json: unknown, now: Date = new Date()): ParseBackupR
       const subcategory = cleanText(sub, "", 80);
       if (subcategory) data.categories.push({ category, subcategory });
     }
+  }
+
+  for (const raw of categoryIcons) {
+    if (!isRow(raw) || !isIconPreset(raw.preset)) continue;
+    const category = cleanText(raw.category, "", 80).toLowerCase();
+    if (category) data.categoryIcons.push({ category, subcategory: cleanText(raw.subcategory, "", 80), preset: raw.preset });
   }
 
   return { ok: true, data };

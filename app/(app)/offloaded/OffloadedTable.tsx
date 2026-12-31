@@ -38,17 +38,17 @@ const QUARTER_CHIP = "inline-block rounded px-2 py-0.5 text-[11px] font-medium t
  * table is `table-fixed`, so it never outgrows its container: Item takes the
  * space the other columns leave.
  * As space runs out, columns go in this order: Category, Brand, Return,
- * Actions. Everything hidden is still in the editor that opens from the name,
+ * Actions, Acquired. Everything hidden is still in the editor that opens from the name,
  * except Return, which is on the item's own page.
  */
 const COL: Record<Exclude<OffloadedSortKey, "name"> | "actions", string> = {
-  brand: "hidden [@container(min-width:900px)]:table-cell w-[max(150px,15cqw)]",
-  category: "hidden [@container(min-width:1100px)]:table-cell w-[max(200px,18cqw)]",
+  brand: "hidden [@container(min-width:980px)]:table-cell w-[max(130px,12cqw)]",
+  category: "hidden [@container(min-width:1172px)]:table-cell w-[max(184px,17cqw)]",
   status: "w-[122px]",
-  return: "hidden [@container(min-width:760px)]:table-cell w-[100px]",
-  acquired: "w-[112px]",
+  return: "hidden [@container(min-width:860px)]:table-cell w-[100px]",
+  acquired: "hidden [@container(min-width:680px)]:table-cell w-[112px]",
   offloaded: "w-[120px]",
-  actions: "hidden [@container(min-width:660px)]:table-cell w-[88px]",
+  actions: "hidden [@container(min-width:760px)]:table-cell w-[88px]",
 };
 
 type Options = { value: string; label: string }[];
@@ -101,7 +101,7 @@ export function OffloadedTable({
                   <input type="checkbox" aria-label={`Select ${item.name}`} checked={selectedIds.has(item.id)} onChange={() => onToggleOne(item.id)} className="h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer" />
                 </td>
                 <th scope="row" className={`${CELL} text-left font-normal`}>
-                  <button type="button" onClick={() => onOpen(item)} className="font-medium text-ink hover:text-accent transition-colors text-left block max-w-full cursor-pointer" title="Click to edit item"><ItemNameContent item={item} /></button>
+                  <button type="button" onClick={() => onOpen(item)} className="font-medium text-ink hover:text-accent transition-colors text-left block w-full cursor-pointer" title="Click to edit item"><ItemNameContent item={item} /></button>
                 </th>
                 <td className={`${CELL} ${COL.brand} text-[13px] text-ink-soft`}>
                   <InlineCell editing={isEditing(item.id, "brand")} onStartEdit={() => startEdit(item.id, "brand")} type="text" value={item.brand || ""} onSave={(v) => saveInline(item.id, { brand: v.trim() })} onCancel={cancelEdit} title="Click to edit brand" className="max-w-full">{item.brand ? <span className="truncate">{item.brand}</span> : <span className="text-muted">—</span>}</InlineCell>
@@ -119,7 +119,7 @@ export function OffloadedTable({
                   <InlineCell editing={isEditing(item.id, "status")} onStartEdit={() => startEdit(item.id, "status")} type="select" value={item.status} options={STATUS_OPTIONS} onSave={(v) => saveInline(item.id, { status: v })} onCancel={cancelEdit} title="Click to edit status"><StatusTag status={statusInfo} /></InlineCell>
                 </td>
                 <td className={`${CELL_R} ${COL.return} truncate tabular text-[13px] font-medium text-ink`}>{item.status === "sold" ? formatMoney(saleAmounts[item.id] ?? null) : "—"}</td>
-                <td className={`${CELL_R} tabular text-[13px]`}>
+                <td className={`${CELL_R} ${COL.acquired} tabular text-[13px]`}>
                   <InlineCell editing={isEditing(item.id, "acquired")} onStartEdit={() => startEdit(item.id, "acquired")} type="text" value={item.purchaseDate || ""} placeholder="YYYY-MM-DD or Q1 2024" editorClassName="tabular text-right !px-1" onSave={(v) => saveInline(item.id, { purchaseDate: v.trim() || null })} onCancel={cancelEdit} title="Click to edit acquired date">{item.purchaseDate ? <span className={`${QUARTER_CHIP} ${getYearStyle(item.purchaseDate)}`}>{formatQuarter(item.purchaseDate)}</span> : <span className="text-muted">—</span>}</InlineCell>
                 </td>
                 <td className={`${CELL_R} tabular text-[13px]`}>

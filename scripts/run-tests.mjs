@@ -84,6 +84,7 @@ const tsc = spawnSync(
     "lib/storage.ts",
     "lib/bucket-config.ts",
     "lib/photo-names.ts",
+    "lib/category-icons.ts",
     "lib/background-removal.ts",
     "lib/photo-upload.ts",
     "lib/image-compression.ts",

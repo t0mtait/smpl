@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ItemName } from "@/components/ui";
 import {
   GUEST_WISHLIST_KEY,
   MAX_GUEST_ITEMS,
@@ -198,7 +199,7 @@ export default function GuestCooldown() {
                 <li key={`${it.addedAt}-${i}`} className="flex items-center gap-3 py-2.5">
                   <Ring pct={pct} />
                   <div className="min-w-0 flex-1">
-                    <p className="[overflow-wrap:anywhere] text-[14px] font-medium text-ink">{it.name}</p>
+                    <div className="text-[14px] font-medium text-ink"><ItemName name={it.name} /></div>
                     <p className="text-[12px] text-muted">
                       {it.price !== null ? `$${it.price.toLocaleString()} · ` : ""}
                       {pct >= 100 ? "Cooldown passed. Still want it?" : `${left} ${left === 1 ? "day" : "days"} to go`}

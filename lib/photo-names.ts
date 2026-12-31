@@ -5,11 +5,11 @@
 export const THUMB_SIZE = 96;
 export const THUMB_MAX_BYTES = 20 * 1024;
 
-/** An item's id, or a wish's id with a "w" in front. */
-export type PhotoSubject = number | `w${number}`;
+/** An item's id, a wish's id with a "w" in front, or a category icon's random number with a "c". */
+export type PhotoSubject = number | `w${number}` | `c${number}`;
 
-const WITH_THUMB = /^u\d+-item-w?\d+-\d+-t\.[a-z0-9]+$/;
-const WITH_WEBP_THUMB = /^u\d+-item-w?\d+-\d+-tw\.[a-z0-9]+$/;
+const WITH_THUMB = /^u\d+-item-[wc]?\d+-\d+-t\.[a-z0-9]+$/;
+const WITH_WEBP_THUMB = /^u\d+-item-[wc]?\d+-\d+-tw\.[a-z0-9]+$/;
 const THUMB_SUFFIX = ".thumb.jpg";
 const WEBP_THUMB_SUFFIX = ".thumb.webp";
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ItemName } from "@/components/ui";
 import { IconChevronDown } from "@/components/icons";
 
 export interface DeletedEntry {
@@ -61,8 +62,8 @@ export default function RecentlyDeleted({ items }: { items: DeletedEntry[] }) {
         <ul className="mt-2 max-h-64 divide-y divide-line-soft overflow-y-auto rounded-lg border border-line">
           {items.map((item) => (
             <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
-              <div className="min-w-0">
-                <p className="[overflow-wrap:anywhere] text-sm text-ink">{item.name}</p>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm text-ink"><ItemName name={item.name} /></div>
                 <p className="text-xs text-muted">Deleted {item.deletedOn}</p>
               </div>
               <button

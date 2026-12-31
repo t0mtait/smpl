@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ItemPhoto } from "@/components/ui";
+import { ListPhoto } from "@/components/CategoryIcons";
+import { ItemName } from "@/components/ui";
 import { IconCheck } from "@/components/icons";
 import { isRepeatClick } from "@/components/table/isRepeatClick";
-import { listPhotoSrc } from "@/lib/photo-names";
 
 /* The parts of the iPhone app that only phones show (below `sm`). */
 
@@ -79,7 +79,7 @@ function useHold(onHold: () => void) {
  */
 export function PhoneRow({
   name,
-  photoPath,
+  item,
   selected,
   selecting,
   onToggle,
@@ -89,7 +89,8 @@ export function PhoneRow({
   children,
 }: {
   name: string;
-  photoPath?: string | null;
+  /** For the photo, or the icon in its place. */
+  item: { photoPath?: string | null; category?: string | null; subcategory?: string | null };
   selected: boolean;
   selecting: boolean;
   onToggle: () => void;
@@ -131,10 +132,10 @@ export function PhoneRow({
           />
         </span>
         <span className="pointer-events-none h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-line bg-wash [&_svg]:h-4 [&_svg]:w-4">
-          <ItemPhoto src={listPhotoSrc(photoPath)} alt="" size={44} />
+          <ListPhoto photoPath={item.photoPath} category={item.category} subcategory={item.subcategory} size={44} />
         </span>
         <div className="pointer-events-none min-w-0 flex-1 space-y-1.5">
-          <p className="[overflow-wrap:anywhere] text-lg font-semibold leading-snug text-ink">{name}</p>
+          <div className="text-lg font-semibold leading-snug text-ink"><ItemName name={name} /></div>
           {children}
         </div>
         {aside ? (

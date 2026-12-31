@@ -75,7 +75,7 @@ export default function WishlistMobileList({
           <PhoneRow
             key={item.id}
             name={item.name}
-            photoPath={item.photoPath}
+            item={item}
             selected={selectedIds.has(item.id)}
             selecting={selectedIds.size > 0}
             onToggle={() => onToggleOne(item.id)}

@@ -256,7 +256,25 @@ const d = db.getDb();
   const updatedSub = updatedCats.find((c) => c.category === "camera gear");
   check("subcategory renamed", updatedSub?.subcategories.includes("Prime Lenses") === true);
 
+  // Icons follow their category through renames, and go with it.
+  const icons = () => db.listCategoryIcons(catUser.id).map((i) => `${i.category}/${i.subcategory}:${i.preset ?? i.photoPath}`).join();
+  const iconPhoto = `u${catUser.id}-item-c5-1-t.webp`;
+  db.setCategoryIcon(catUser.id, "Camera Gear", "", { preset: "camera" });
+  db.setCategoryIcon(catUser.id, "camera gear", "Prime Lenses", { photoPath: iconPhoto });
+  check("icons are kept per category and subcategory", icons() === `camera gear/:camera,camera gear/Prime Lenses:${iconPhoto}`, icons());
+  check("only the owner may see an icon's image", db.ownsPhoto(catUser.id, iconPhoto) && !db.ownsPhoto(catUser.id + 1, iconPhoto));
+  check("cleanup keeps an icon's image", db.listReferencedPhotos().includes(iconPhoto) && db.isPhotoReferenced(iconPhoto));
+  db.renameUserSubcategory(catUser.id, "camera gear", "Prime Lenses", "Lenses");
+  db.renameUserCategory(catUser.id, "camera gear", "optics");
+  check("renames keep the icons", icons() === `optics/:camera,optics/Lenses:${iconPhoto}`, icons());
+  db.renameUserCategory(catUser.id, "optics", "camera gear");
+  db.renameUserSubcategory(catUser.id, "camera gear", "Lenses", "Prime Lenses");
+  const replacedIcon = db.setCategoryIcon(catUser.id, "camera gear", "Prime Lenses", { preset: "gem" });
+  check("replacing an uploaded icon returns its image", replacedIcon === iconPhoto && !db.isPhotoReferenced(iconPhoto));
+  check("an account has only its own categories", db.hasUserCategory(catUser.id, "camera gear", "Prime Lenses") && !db.hasUserCategory(catUser.id, "camera gear", "Nope") && !db.hasUserCategory(catUser.id, "nope", ""));
+
   db.deleteUserSubcategory(catUser.id, "camera gear", "Prime Lenses");
+  check("a deleted subcategory loses its icon", icons() === "camera gear/:camera", icons());
   updatedCats = db.listUserCategories(catUser.id);
   check("subcategory deleted", updatedCats.find((c) => c.category === "camera gear")?.subcategories.includes("Prime Lenses") === false);
 

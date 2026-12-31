@@ -1,3 +1,4 @@
+import { ItemName } from "@/components/ui";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getItem, listUserCategories } from "@/lib/db";
@@ -45,7 +46,9 @@ export default async function EditItemPage({
       <ActiveSectionSync section={navSection} />
       <header className="animate-rise">
         <p className="eyebrow max-sm:hidden">Edit</p>
-        <h1 className="display text-2xl leading-[1.1] sm:mt-2 sm:text-4xl">{item.name}</h1>
+        <h1 className="display text-2xl leading-tight sm:mt-2 sm:text-4xl">
+          <ItemName name={item.name} />
+        </h1>
         <Link
           href={backHref}
           className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-muted transition-colors hover:text-ink"

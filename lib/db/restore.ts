@@ -181,6 +181,12 @@ export function restoreBackup(ownerId: number, data: RestoreData): RestoreCounts
       if (Number(res.changes) > 0) counts.categories.added++;
       else counts.categories.skipped++;
     }
+
+    // An icon chosen since the export stays.
+    const insertIcon = d.prepare(
+      "INSERT OR IGNORE INTO category_icons (user_id, category, subcategory, preset) VALUES (?, ?, ?, ?)"
+    );
+    for (const icon of data.categoryIcons) insertIcon.run(ownerId, icon.category, icon.subcategory, icon.preset);
   });
 
   scheduleAutoBackup();

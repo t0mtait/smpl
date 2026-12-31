@@ -8,7 +8,12 @@ import {
   addUserSubcategory,
   renameUserSubcategory,
   deleteUserSubcategory,
+  hasUserCategory,
+  listCategoryIcons,
+  setCategoryIcon,
 } from "@/lib/db";
+import { isIconPreset } from "@/lib/category-icons";
+import { trashPhoto } from "@/lib/storage";
 import {
   FREE_CATEGORY_LIMIT_ERROR,
   FREE_SUBCATEGORY_LIMIT_ERROR,
@@ -46,7 +51,19 @@ export async function POST(req: Request) {
   const oldSubcategory = String(body.oldSubcategory || "").trim();
   const newSubcategory = String(body.newSubcategory || "").trim();
 
+  const iconsBefore = listCategoryIcons(user.id);
+
   switch (action) {
+    case "set_icon": {
+      // An uploaded image goes to ./icon, so a file name never comes from the client.
+      const preset = body.preset ?? null;
+      if (preset !== null && !isIconPreset(preset)) return NextResponse.json({ error: "Unknown icon" }, { status: 400 });
+      if (!hasUserCategory(user.id, category, subcategory)) {
+        return NextResponse.json({ error: "Category not found" }, { status: 404 });
+      }
+      setCategoryIcon(user.id, category, subcategory, preset ? { preset } : null);
+      break;
+    }
     case "add_category": {
       if (!category) return NextResponse.json({ error: "Category name required" }, { status: 400 });
       if (categoryAddBlocked(user.plan, listUserCategories(user.id).length)) {
@@ -102,6 +119,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `Unknown action "${action}"` }, { status: 400 });
   }
 
+  // Images no icon uses any more: replaced, or gone with their category.
+  const icons = listCategoryIcons(user.id);
+  for (const { photoPath } of iconsBefore) {
+    if (photoPath && !icons.some((icon) => icon.photoPath === photoPath)) await trashPhoto(photoPath, user.id);
+  }
+
   const updated = listUserCategories(user.id);
-  return NextResponse.json({ ok: true, categories: updated });
+  return NextResponse.json({ ok: true, categories: updated, icons });
 }

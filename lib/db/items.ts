@@ -133,17 +133,19 @@ export function ownsPhoto(ownerId: number, photoPath: string): boolean {
   return !!getDb()
     .prepare(
       `SELECT 1 FROM items WHERE photo_path = ? AND owner_id = ?
-       UNION ALL SELECT 1 FROM wishlist_items WHERE photo_path = ? AND owner_id = ? LIMIT 1`
+       UNION ALL SELECT 1 FROM wishlist_items WHERE photo_path = ? AND owner_id = ?
+       UNION ALL SELECT 1 FROM category_icons WHERE photo_path = ? AND user_id = ? LIMIT 1`
     )
-    .get(photoPath, ownerId, photoPath, ownerId);
+    .get(photoPath, ownerId, photoPath, ownerId, photoPath, ownerId);
 }
 
-/** Every photo in use, of all accounts: items, wishes and avatars. For storage upkeep only. */
+/** Every photo in use, of all accounts: items, wishes, category icons and avatars. For storage upkeep only. */
 export function listReferencedPhotos(): string[] {
   const rows = getDb()
     .prepare(
       `SELECT photo_path AS p FROM items WHERE photo_path IS NOT NULL
        UNION SELECT photo_path FROM wishlist_items WHERE photo_path IS NOT NULL
+       UNION SELECT photo_path FROM category_icons WHERE photo_path IS NOT NULL
        UNION SELECT avatar_path FROM users WHERE avatar_path IS NOT NULL`
     )
     .all() as { p: string }[];
@@ -492,9 +494,10 @@ export function isPhotoReferenced(photoPath: string): boolean {
     .prepare(
       `SELECT 1 FROM items WHERE photo_path = ?
        UNION ALL SELECT 1 FROM wishlist_items WHERE photo_path = ?
+       UNION ALL SELECT 1 FROM category_icons WHERE photo_path = ?
        UNION ALL SELECT 1 FROM users WHERE avatar_path = ? LIMIT 1`
     )
-    .get(photoPath, photoPath, photoPath);
+    .get(photoPath, photoPath, photoPath, photoPath);
 }
 
 /** An existing row keeps its original time. */

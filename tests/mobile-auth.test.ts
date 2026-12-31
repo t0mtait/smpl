@@ -5,7 +5,7 @@
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import * as db from "../lib/db.ts";
-import { getSchemaVersion, runMigrations } from "../lib/db/migrations.ts";
+import { getSchemaVersion, LATEST_SCHEMA_VERSION, runMigrations } from "../lib/db/migrations.ts";
 import { createOAuthState, isGoogleConfiguredNow, parseOAuthState } from "../lib/oauth.ts";
 import {
   appleAudiences,
@@ -34,7 +34,7 @@ function eq(label: string, actual: unknown, expected: unknown): void {
 {
   const fresh = new DatabaseSync(":memory:");
   runMigrations(fresh);
-  eq("migration v12 from v0 reaches version 12", getSchemaVersion(fresh), 12);
+  eq("migration v12 from v0 reaches the latest version", getSchemaVersion(fresh), LATEST_SCHEMA_VERSION);
   const tbl = fresh
     .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='mobile_auth_codes'")
     .get() as { name?: string } | undefined;
@@ -46,7 +46,7 @@ function eq(label: string, actual: unknown, expected: unknown): void {
   v11.exec("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE);");
   v11.exec("PRAGMA user_version = 11;");
   runMigrations(v11);
-  eq("migration v12 from v11 reaches version 12", getSchemaVersion(v11), 12);
+  eq("migration v12 from v11 reaches the latest version", getSchemaVersion(v11), LATEST_SCHEMA_VERSION);
   const tbl11 = v11
     .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='mobile_auth_codes'")
     .get() as { name?: string } | undefined;

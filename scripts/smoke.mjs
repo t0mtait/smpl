@@ -630,15 +630,31 @@ try {
     await post(`/api/items/${sold.item.id}/offload`, { disposition: "sold", amount: 123456, date: "2025-01-01" });
     await post("/api/wishlist", { ...long, price: 123456, url: "https://www.a-long-store-name.example.com/chair" });
 
+    // As long as the longest names people use, and shown whole at every width.
+    const usual = { ...long, name: "Wireless Mechanical Keyboard Pro" };
+    await post("/api/items", usual);
+    const usualStaged = await post("/api/items", usual);
+    await post(`/api/items/${usualStaged.item.id}/purgatory`, {});
+    const usualSold = await post("/api/items", usual);
+    await post(`/api/items/${usualSold.item.id}/offload`, { disposition: "sold", amount: 5, date: "2025-01-01" });
+    await post("/api/wishlist", usual);
+
     for (const url of ["/items", "/purgatory", "/offloaded", "/wishlist"]) {
       await page.goto(`${base}${url}`);
       await row(long.name).waitFor();
+      await row(usual.name).waitFor();
       for (const width of [640, 768, 820, 1023, 1024, 1180, 1280, 1366, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 });
         const problems = await page.evaluate((name) => {
           const found = [];
           for (const el of document.querySelectorAll("tbody th span, tbody th button")) {
             if (el.textContent === name && getComputedStyle(el).textOverflow === "ellipsis") found.push("a name is cut");
+          }
+          for (const el of document.querySelectorAll("tbody [data-item-name]")) {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            if (range.getClientRects().length > 1) found.push(`"${el.textContent}" is on more than one line`);
+            if (el.textContent.length <= 32 && el.scrollWidth > el.clientWidth + 1) found.push(`"${el.textContent}" does not fit`);
           }
           const root = document.documentElement;
           if (root.scrollWidth > root.clientWidth) found.push("the page scrolls sideways");
@@ -1087,6 +1103,83 @@ try {
       assert(problems.length === 0, `at ${width}px: ${problems.join("; ")}`);
     }
     await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  await step("a category's icon stands in for a missing photo", async () => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await addItem("Iconless chair", { category: "icon-room", subcategory: "Seats" });
+    await addItem("Iconless shelf", { category: "icon-room" });
+    const dialog = page.getByRole("dialog", { name: /^Icon for / });
+    const open = async (name) => {
+      await page.getByRole("button", { name: `Icon for ${name}`, exact: true }).click();
+      await dialog.waitFor();
+    };
+    const photo = (name) => row(name).locator("th svg[data-preset], th img").first();
+    const saved = () => page.waitForResponse((r) => /\/api\/user\/categories/.test(r.url()) && r.request().method() === "POST");
+
+    await page.goto(`${base}/account`);
+    await page.waitForLoadState("networkidle");
+    await open("Icon-room");
+    await dialog.getByRole("button", { name: "Sofa", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    await page.locator("aside nav").getByRole("link", { name: "Inventory" }).click();
+    await row("Iconless chair").waitFor();
+    for (const name of ["Iconless chair", "Iconless shelf"]) {
+      assert((await photo(name).getAttribute("data-preset")) === "sofa", `${name} does not show its category's icon`);
+    }
+
+    // The subcategory's own icon wins. Uploaded, then pasted over.
+    await page.goto(`${base}/account`);
+    await page.waitForLoadState("networkidle");
+    await page.getByTitle("Expand subcategories").filter({ hasText: "Icon-room" }).click();
+    const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#3366cc" } }).png().toBuffer();
+    await open("Seats");
+    let done = saved();
+    await dialog.locator('input[type="file"]').setInputFiles({ name: "icon.png", mimeType: "image/png", buffer: png });
+    assert((await done).ok(), "the icon was not uploaded");
+    await dialog.waitFor({ state: "detached" });
+    const shown = () => page.getByRole("button", { name: "Icon for Seats", exact: true }).locator("img").getAttribute("src");
+    const uploaded = await shown();
+    await open("Seats");
+    done = saved();
+    await page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const clipboard = new DataTransfer();
+      clipboard.items.add(new File([bytes], "pasted.png", { type: "image/png" }));
+      window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: clipboard, bubbles: true, cancelable: true }));
+    }, png.toString("base64"));
+    assert((await done).ok(), "the icon was not pasted");
+    await dialog.waitFor({ state: "detached" });
+    const pasted = await shown();
+    assert(pasted !== uploaded, "the pasted icon did not replace the uploaded one");
+    assert((await page.request.get(`${base}${pasted}`)).ok(), "the icon's image is not served");
+
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/items`);
+      const chair = width === 390 ? page.locator("li", { hasText: "Iconless chair" }).locator("img") : photo("Iconless chair");
+      await chair.waitFor();
+      assert((await chair.getAttribute("src")) === pasted, `at ${width}px the chair does not show its subcategory's icon`);
+      await page.goto(`${base}/account`);
+      await page.waitForLoadState("networkidle");
+      await open("Icon-room");
+      assert((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, `the page scrolls sideways at ${width}px`);
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    const refused = await page.request.post(`${base}/api/user/categories`, {
+      data: { action: "set_icon", category: "icon-room", preset: "u1-item-1-1.jpg" },
+    });
+    assert(refused.status() === 400, `an unknown icon returned ${refused.status()}`);
+    await open("Icon-room");
+    await dialog.getByRole("button", { name: "Remove icon" }).click();
+    await dialog.waitFor({ state: "detached" });
+    await page.goto(`${base}/items`);
+    await row("Iconless shelf").waitFor();
+    assert((await photo("Iconless shelf").count()) === 0, "a removed icon still shows");
+    assert((await photo("Iconless chair").getAttribute("src")) === pasted, "the subcategory lost its icon");
   });
 
   await step("each category opens from the list", async () => {
@@ -1712,7 +1805,7 @@ try {
   fivePage.setDefaultTimeout(10_000);
   fivePage.on("pageerror", (e) => pageErrors.push(e.message));
   const WIDTHS = [1440, 1024, 390];
-  const TITLES = ["End of life", "Purgatory Summary"];
+  const TITLES = ["EOL Summary", "Purgatory Summary"];
   const heading = (title) => fivePage.getByRole("heading", { name: title, exact: true });
   const tile = (title) => fivePage.locator("main section.card", { has: heading(title) });
   const fiveAdd = async (url, data) => {
@@ -1769,7 +1862,7 @@ try {
     const month = String(quarter * 3 - 2).padStart(2, "0");
     return { year: Number(year), quarter: Number(quarter), month, due: `${year}-${month}-01`, label: `${year} Q${quarter}` };
   };
-  const eolChart = eol.getByRole("group", { name: "End of life by year", exact: true });
+  const eolChart = eol.getByRole("group", { name: "End of life by quarter", exact: true });
   const eolBars = eolChart.getByRole("button");
   const checkTileBodies = async (at) => {
     for (const card of [eol, purgatory]) {
@@ -1809,7 +1902,7 @@ try {
 
   const LONG_NAME = "Remastered office chair with an unusually long product name, in the original colour, second edition";
   await step("the dashboard tiles show what needs attention", async () => {
-    const { year, month, due } = await quarterStart();
+    const { year, quarter, month, due } = await quarterStart();
     for (const [name, currentValue] of [["Due A", 80], ["Due B"], ["Due C", 0], ["Due D", 5]]) {
       await fiveAdd("/api/items", { name, category: "furniture", currentValue, offloadedDate: due });
     }
@@ -1835,18 +1928,22 @@ try {
       await eolChart.waitFor();
       assert((await count(eol, 12, "Inventory").textContent()) === "12", `${at}: end of life does not count 12`);
       const bars = await eolBars.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
-      assert(bars[0] === "Now: 4 items" && bars[1] === `${year + 2}: 1 item`, `${at}: the EOL bars are ${bars.join("; ")}`);
+      assert(bars[0] === "Now: 4 items" && bars[1] === `${year + 2} Q${quarter}: 1 item` && bars.length === 9, `${at}: the EOL bars are ${bars.join("; ")}`);
       const spill = await eolChart.evaluate((el) =>
-        [...el.children].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent)
+        [el, ...el.children].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent)
       );
       assert(spill.length === 0, `${at}: EOL labels spill: ${spill.join(", ")}`);
       assert((await eolNames()).join() === "Due A,Due B,Due C,Due D", `${at}: Now names ${await eolNames()}`);
       await eolBars.nth(1).click();
-      await until(async () => (await eolNames()).join() === LONG_NAME, `${at}: ${year + 2} names ${await eolNames()}`);
+      await until(async () => (await eolNames()).join() === LONG_NAME, `${at}: ${year + 2} Q${quarter} names ${await eolNames()}`);
       for (const text of await fivePage.locator("main section.card").getByText(LONG_NAME, { exact: true }).all()) {
         assert(
-          await text.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && getComputedStyle(el).textOverflow !== "ellipsis"),
-          `${at}: a long name is cut`
+          await text.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getClientRects().length === 1 && getComputedStyle(el).textOverflow !== "ellipsis";
+          }),
+          `${at}: a long name is cut, or on two lines`
         );
       }
 

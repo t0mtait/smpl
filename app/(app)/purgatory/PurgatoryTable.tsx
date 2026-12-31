@@ -31,12 +31,12 @@ const COLUMNS: { key: PurgatorySortKey; label: string; align?: "left" | "right" 
  * Everything hidden is still in the editor.
  */
 const COL: Record<Exclude<PurgatorySortKey, "name"> | "actions", string> = {
-  brand: "hidden [@container(min-width:790px)]:table-cell w-[max(150px,15cqw)]",
-  category: "hidden [@container(min-width:990px)]:table-cell w-[max(200px,20cqw)]",
+  brand: "hidden [@container(min-width:864px)]:table-cell w-[max(130px,12cqw)]",
+  category: "hidden [@container(min-width:1060px)]:table-cell w-[max(184px,17cqw)]",
   value: "w-[96px]",
   acquired: "w-[112px]",
   purgatoryDate: "w-[84px]",
-  actions: "hidden [@container(min-width:700px)]:table-cell w-[132px]",
+  actions: "hidden [@container(min-width:734px)]:table-cell w-[132px]",
 };
 
 const CHECKBOX = "h-4 w-4 rounded border-line text-brand focus:ring-accent cursor-pointer";
@@ -103,7 +103,7 @@ export function PurgatoryTable({
               </td>
               <th scope="row" className="px-3 py-1 align-middle text-left font-normal">
                 <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(item); }}
-                  className="block max-w-full text-left group cursor-pointer" title="Click to edit item">
+                  className="block w-full text-left group cursor-pointer" title="Click to edit item">
                   <span className="block font-medium text-ink group-hover:text-accent group-hover:underline underline-offset-2 transition-colors">
                     <ItemNameContent item={item} />
                   </span>

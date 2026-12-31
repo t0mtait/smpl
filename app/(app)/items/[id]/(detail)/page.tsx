@@ -9,7 +9,7 @@ import { parsePositiveIntId } from "@/lib/validation";
 import { PhotoLightbox } from "@/components/PhotoLightbox";
 import { PhotoCredit } from "@/components/PhotoCredit";
 import { ActiveSectionSync } from "@/components/NavigationContext";
-import { StatusTag, CategoryTag } from "@/components/ui";
+import { StatusTag, CategoryTag, fitName, ONE_LINE } from "@/components/ui";
 import { IconArrowLeft, IconPencil } from "@/components/icons";
 import ItemActions from "../ItemActions";
 import { DuplicateButton } from "../DuplicateButton";
@@ -114,8 +114,10 @@ export default async function ItemPage({
               ) : null}
             </div>
             <div className="min-w-0 flex-1 max-sm:rounded-2xl max-sm:border max-sm:border-line max-sm:bg-card max-sm:p-3.5">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="display text-2xl leading-[1.1] sm:text-4xl">{item.name}</h1>
+            <div className="flex flex-wrap items-center gap-3 [container-type:inline-size]">
+              <h1 className="display max-w-full text-2xl leading-tight sm:text-4xl">
+                <span className={ONE_LINE} style={fitName(item.name)}>{item.name}</span>
+              </h1>
               <StatusTag status={statusInfo} />
             </div>
             {item.description ? (

@@ -5,6 +5,8 @@ import { BottomNav } from "@/components/BottomNav";
 import { NavigationProvider } from "@/components/NavigationContext";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserAvatar } from "@/components/UserAvatar";
+import { CategoryIconsProvider } from "@/components/CategoryIcons";
+import { listCategoryIcons } from "@/lib/db";
 import { CurrencySync } from "@/components/CurrencySync";
 import { TimezoneProvider } from "@/components/TimezoneProvider";
 import { TimezoneSync } from "@/components/TimezoneSync";
@@ -53,6 +55,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <TimezoneProvider timezone={user.timezone}>
     <WritesProvider>
     <NavigationProvider>
+    <CategoryIconsProvider initial={listCategoryIcons(user.id)}>
       <UndoToastProvider>
       <script
         dangerouslySetInnerHTML={{
@@ -154,6 +157,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <BottomNav />
     </div>
       </UndoToastProvider>
+    </CategoryIconsProvider>
   </NavigationProvider>
     </WritesProvider>
     </TimezoneProvider>

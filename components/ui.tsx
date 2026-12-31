@@ -1,12 +1,42 @@
 import { formatCategory, getCategoryStyle, getSubcategoryStyle } from "@/lib/format";
-import { listPhotoSrc } from "@/lib/photo-names";
+import { ListPhoto } from "./CategoryIcons";
 import { Pagination } from "./Pagination";
 
 /** The small photo in a table row: 28px, and 63px from a 1280px window up. */
-export function RowPhoto({ photoPath }: { photoPath?: string | null }) {
+export function RowPhoto({
+  item,
+}: {
+  item: { photoPath?: string | null; category?: string | null; subcategory?: string | null };
+}) {
   return (
     <span className="h-7 w-7 shrink-0 overflow-hidden rounded-md border border-line-soft bg-wash xl:h-[63px] xl:w-[63px] [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-4 [&_svg]:w-4 xl:[&_svg]:h-8 xl:[&_svg]:w-8">
-      <ItemPhoto src={listPhotoSrc(photoPath)} alt="" size={63} />
+      <ListPhoto photoPath={item.photoPath} category={item.category} subcategory={item.subcategory} size={63} />
+    </span>
+  );
+}
+
+/** Roughly how wide a name is, in ems, with a little to spare. */
+function nameEms(name: string): number {
+  let ems = 0;
+  for (const char of name) {
+    ems += /[ijlftrI.,:;'|!()\[\]\s-]/.test(char) ? 0.4 : /[A-Zmw@%&]/.test(char) ? 0.8 : char > "\u2e80" ? 1.05 : 0.6;
+  }
+  return Math.max(1, ems);
+}
+
+/** One line, never cut with an ellipsis. Needs `fitName` and a container-type ancestor. */
+export const ONE_LINE = "block overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+
+/** Shrinks a long name to its container's width, to 11px at the least. Past that, it scrolls. */
+export const fitName = (name: string) => ({ fontSize: `clamp(11px, ${(100 / nameEms(name)).toFixed(2)}cqw, 1em)` });
+
+/** An item's full name on one line. It fills the width it is given. */
+export function ItemName({ name, className = "" }: { name: string; className?: string }) {
+  return (
+    <span className={`block w-full min-w-0 [container-type:inline-size] ${className}`}>
+      <span data-item-name className={ONE_LINE} style={fitName(name)}>
+        {name}
+      </span>
     </span>
   );
 }
@@ -15,13 +45,19 @@ export function RowPhoto({ photoPath }: { photoPath?: string | null }) {
 export function ItemNameContent({
   item,
 }: {
-  item: { name: string; location?: string | null; photoPath?: string | null };
+  item: {
+    name: string;
+    location?: string | null;
+    photoPath?: string | null;
+    category?: string | null;
+    subcategory?: string | null;
+  };
 }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-2 align-middle">
-      <RowPhoto photoPath={item.photoPath} />
-      <span className="min-w-0">
-        <span className="block leading-tight [overflow-wrap:anywhere]">{item.name}</span>
+    <span className="flex w-full items-center gap-2">
+      <RowPhoto item={item} />
+      <span className="min-w-0 flex-1">
+        <ItemName name={item.name} />
         {item.location ? (
           <span className="block truncate text-[11px] font-normal text-muted">{item.location}</span>
         ) : null}
