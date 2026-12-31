@@ -25,7 +25,7 @@ export function PhotoLightbox({ src, alt }: { src?: string | null; alt: string }
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="group block h-36 w-36 shrink-0 overflow-hidden rounded-2xl border border-line bg-wash sm:h-44 sm:w-44"
+        className="group block h-[280px] w-full shrink-0 overflow-hidden rounded-2xl border border-line bg-wash sm:h-44 sm:w-44"
         aria-label={`View photo of ${alt}`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}

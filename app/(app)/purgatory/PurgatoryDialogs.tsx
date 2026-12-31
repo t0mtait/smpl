@@ -2,6 +2,7 @@
 
 import type { Item } from "@/lib/db";
 import { BulkActionBar } from "@/components/BulkActionBar";
+import { SOLID } from "@/components/phone";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { BulkCategoryModal } from "@/components/table/BulkCategoryModal";
 import { IconCheck, IconTag, IconTrash, IconUndo } from "@/components/icons";
@@ -11,6 +12,7 @@ const BULK_BTN = "text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whites
 export function PurgatoryDialogs({
   selectedCount,
   onClearSelection,
+  onSelectAll,
   onBulkAction,
   deletingItem,
   setDeletingItem,
@@ -26,6 +28,8 @@ export function PurgatoryDialogs({
 }: {
   selectedCount: number;
   onClearSelection: () => void;
+  /** Left out when every row on the page is selected. */
+  onSelectAll?: () => void;
   onBulkAction: (action: "restore" | "offload" | "delete" | "category", category?: string) => void;
   deletingItem: Item | null;
   setDeletingItem: (item: Item | null) => void;
@@ -40,10 +44,10 @@ export function PurgatoryDialogs({
   currencySymbol: string;
 }) {
   const bulkActions = [
-    { key: "restore", label: "Restore", title: "Restore selected items to inventory", Icon: IconUndo, tone: "", run: () => onBulkAction("restore") },
-    { key: "offload", label: "Offload", title: "Offload selected items", Icon: IconCheck, tone: "text-clay hover:bg-clay-soft", run: () => setConfirmBulkOffload(true) },
+    { key: "restore", label: "Restore", title: "Restore selected items to inventory", Icon: IconUndo, tone: SOLID.accent, run: () => onBulkAction("restore") },
+    { key: "offload", label: "Offload", title: "Offload selected items", Icon: IconCheck, tone: `text-clay hover:bg-clay-soft ${SOLID.clay}`, run: () => setConfirmBulkOffload(true) },
     { key: "category", label: "Category", title: "Change category for selected items", Icon: IconTag, tone: "", run: () => setShowBulkCategoryModal(true) },
-    { key: "delete", label: "Delete", title: "Delete selected items", Icon: IconTrash, tone: "", run: () => setConfirmBulkDelete(true) },
+    { key: "delete", label: "Delete", title: "Delete selected items", Icon: IconTrash, tone: SOLID.danger, run: () => setConfirmBulkDelete(true) },
   ];
 
   return (
@@ -65,7 +69,7 @@ export function PurgatoryDialogs({
       onCancel={() => setDeletingItem(null)}
     />
 
-    <BulkActionBar selectedCount={selectedCount} onClear={onClearSelection}>
+    <BulkActionBar selectedCount={selectedCount} onClear={onClearSelection} onSelectAll={onSelectAll}>
       {bulkActions.map(({ key, label, title, Icon, tone, run }) => (
         <button
           key={key}
@@ -74,7 +78,7 @@ export function PurgatoryDialogs({
           title={title}
           className={`${key === "delete" ? "btn-danger" : "btn-secondary"} ${BULK_BTN} ${tone}`}
         >
-          <Icon width={14} height={14} className="shrink-0" />
+          <Icon width={14} height={14} className="shrink-0 max-sm:hidden" />
           <span>{label}</span>
         </button>
       ))}

@@ -10,6 +10,7 @@ import { sendJson } from "@/lib/save-client";
 import { shouldAutoSelectInput } from "@/lib/device";
 import { useUserCategories, type UserCategoryGroup } from "@/components/useUserCategories";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { SOLID } from "@/components/phone";
 import { EditorSheet } from "@/components/EditorSheet";
 import { PhotoCredit } from "@/components/PhotoCredit";
 import { PhotoField } from "@/components/PhotoField";
@@ -261,7 +262,7 @@ export function ItemEditorDrawer({
               type="button"
               onClick={closeThen(actions.toPurgatory)}
               disabled={actionBusy}
-              className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-clay hover:bg-clay-soft"
+              className={`btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-clay hover:bg-clay-soft ${SOLID.clay}`}
             >
               <IconFlame width={14} height={14} />
               Purgatory
@@ -271,7 +272,7 @@ export function ItemEditorDrawer({
               type="button"
               onClick={closeThen(actions.restore)}
               disabled={actionBusy}
-              className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              className={`btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${SOLID.accent}`}
             >
               <IconUndo width={14} height={14} />
               Restore
@@ -282,7 +283,7 @@ export function ItemEditorDrawer({
               type="button"
               onClick={closeThen(onOffload)}
               disabled={actionBusy}
-              className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-clay hover:bg-clay-soft"
+              className={`btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-clay hover:bg-clay-soft ${SOLID.clay}`}
             >
               <IconCheck width={14} height={14} />
               Offload
@@ -292,7 +293,7 @@ export function ItemEditorDrawer({
             type="button"
             onClick={() => setConfirmDelete(true)}
             disabled={actionBusy}
-            className="btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+            className={`btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 text-xs ${SOLID.danger}`}
           >
             <IconTrash width={14} height={14} />
             Delete

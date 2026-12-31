@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { User } from "@/lib/db";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { IconChevronRight } from "@/components/icons";
+import { ThemeChoice } from "@/components/ThemeToggle";
 import { LegalLinks } from "@/components/LegalPage";
 import { setClientCurrency } from "@/lib/format";
 import { compressImage } from "@/lib/image-compression";
@@ -276,6 +279,16 @@ export default function AccountClient({ initialUser, initialCategories = [], str
         <ShareSection stats={shareStats} />
         <PrivacySection isPro={isPro} deletedItems={deletedItems} />
       </ProfileSection>
+
+      {/* Phones only: what the sidebar and the tabs carry on larger screens. */}
+      <Link href="/offloaded" className="card flex items-center justify-between p-3.5 text-[15px] font-medium text-ink sm:hidden">
+        Offloaded items
+        <IconChevronRight width={14} height={14} className="text-muted" />
+      </Link>
+      <section className="card p-3.5 sm:hidden">
+        <h2 className="eyebrow mb-3">Appearance</h2>
+        <ThemeChoice />
+      </section>
 
       {/* Categories & Membership Side by Side */}
       <div className="grid gap-4 lg:grid-cols-2 items-stretch">

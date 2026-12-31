@@ -10,10 +10,11 @@ export default async function NewItemPage() {
   const initialCategories = listUserCategories(user.id);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-7">
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-7">
       {/* The button sits outside the header, whose animation would trap the dialog. */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <header className="animate-rise">
+        {/* On phones the top bar has the title. */}
+        <header className="animate-rise max-sm:hidden">
           <p className="eyebrow">New item</p>
           <h1 className="display mt-2 text-4xl leading-[1.1]">Add an item</h1>
           <p className="mt-2 text-[15px] text-muted">

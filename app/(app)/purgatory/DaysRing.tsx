@@ -1,4 +1,4 @@
-const PURGATORY_LIMIT_DAYS = 30;
+export const PURGATORY_LIMIT_DAYS = 30;
 
 /** Circular progress that fills completely at 30 days in purgatory. */
 export default function DaysRing({ days }: { days: number | null }) {

@@ -41,11 +41,11 @@ export function BulkCategoryModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="bulk-cat-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="dialog fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
       onClick={onCancel}
     >
       <div
-        className="card w-full max-w-sm border border-line bg-card p-5 shadow-2xl"
+        className="card dialog-card w-full max-w-sm border border-line bg-card p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <h3 id="bulk-cat-title" className="display text-lg">
@@ -71,7 +71,7 @@ export function BulkCategoryModal({
             ))}
           </select>
         </div>
-        <div className="mt-5 flex items-center justify-end gap-2">
+        <div className="dialog-actions mt-5 flex items-center justify-end gap-2">
           <button type="button" onClick={onCancel} className="btn border border-line text-xs">
             Cancel
           </button>

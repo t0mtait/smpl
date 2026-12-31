@@ -260,6 +260,7 @@ export default function WishlistClient({
       <WishlistDialogs
         selectedCount={selectedIds.size}
         onClearSelection={clear}
+        onSelectAll={allPageSelected ? undefined : toggleAllPage}
         onBulkAction={executeBulkAction}
         confirmBulkRemoval={confirmBulkRemoval}
         setConfirmBulkRemoval={setConfirmBulkRemoval}

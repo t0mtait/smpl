@@ -1,7 +1,8 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useState, type RefObject } from "react";
 import { formatCategory } from "@/lib/format";
+import { FilterChips } from "@/components/phone";
 import { SearchField } from "@/components/SearchField";
 
 export function OffloadedFilterBar({
@@ -31,12 +32,48 @@ export function OffloadedFilterBar({
   currentQuarterLabel: string;
   names: string[];
 }) {
+  const [showFilters, setShowFilters] = useState(false);
+  const active = statusFilter !== "all" || categoryFilter !== "all" || quarterFilter !== "all";
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end">
-        <SearchField id="offload-q" inputRef={searchInputRef} value={query} onChange={onQueryChange} names={names} />
+        <SearchField id="offload-q" inputRef={searchInputRef} value={query} onChange={onQueryChange} names={names}
+          filters={{ open: showFilters, active, onToggle: () => setShowFilters(!showFilters) }} />
 
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end sm:gap-3">
+        {showFilters ? (
+          <FilterChips
+            groups={[
+              {
+                label: "Category",
+                value: categoryFilter,
+                onChange: onCategoryChange,
+                options: [{ value: "all", label: "All" }, ...categories.map((c) => ({ value: c, label: formatCategory(c) }))],
+              },
+              {
+                label: "Status",
+                value: statusFilter,
+                onChange: onStatusChange,
+                options: [
+                  { value: "all", label: "All statuses" },
+                  { value: "sold", label: "Sold" },
+                  { value: "donated", label: "Donated" },
+                  { value: "disposed", label: "Disposed" },
+                  { value: "closed", label: "Closed" },
+                ],
+              },
+              ...(currentQuarterLabel
+                ? [{
+                    label: "Quarter",
+                    value: quarterFilter as string,
+                    onChange: (value: string) => onQuarterChange(value === "this_quarter" ? "this_quarter" : "all"),
+                    options: [{ value: "all", label: "All time" }, { value: "this_quarter", label: "This quarter" }],
+                  }]
+                : []),
+            ]}
+          />
+        ) : null}
+
+        <div className="hidden sm:flex sm:items-end sm:gap-3">
           <div className="sm:w-36">
             <label className="label hidden sm:block" htmlFor="offload-status">Status</label>
             <select id="offload-status" className="input text-xs sm:text-sm h-10 px-2 py-1.5" value={statusFilter} onChange={(e) => onStatusChange(e.target.value)}>

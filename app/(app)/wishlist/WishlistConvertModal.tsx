@@ -21,15 +21,15 @@ export default function WishlistConvertModal({
   onCancel: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+    <div className="dialog fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
       <form
         onSubmit={onSubmit}
         onKeyDown={handleFormQuickSave}
-        className="card animate-rise w-full max-w-md space-y-4 p-6 shadow-xl"
+        className="card dialog-card animate-rise w-full max-w-md space-y-4 p-6 shadow-xl"
       >
         <div className="flex items-center justify-between border-b border-line pb-3">
           <h2 className="display text-xl">Add to inventory</h2>
-          <button type="button" onClick={onCancel} className="text-xs text-muted hover:text-ink">
+          <button type="button" onClick={onCancel} className="text-xs text-muted hover:text-ink max-sm:hidden">
             Cancel
           </button>
         </div>
@@ -59,7 +59,7 @@ export default function WishlistConvertModal({
           />
         </div>
 
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="dialog-actions flex justify-end gap-3 pt-2">
           <button type="button" onClick={onCancel} className="btn border border-line-strong">
             Cancel
           </button>

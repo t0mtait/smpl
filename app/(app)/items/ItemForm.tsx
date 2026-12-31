@@ -293,7 +293,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
         <div className="card border-danger-line bg-danger-soft p-4 text-sm text-danger">{error}</div>
       ) : null}
 
-      <section className="card p-6">
+      <section className="card p-4 sm:p-6">
         <h2 className="display text-lg">The basics</h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <div>
@@ -420,7 +420,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
         </div>
       </section>
 
-      <section className="card p-6">
+      <section className="card p-4 sm:p-6">
         <h2 className="display text-lg">Money & Dates</h2>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <div>
@@ -542,7 +542,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
       </section>
 
       {/* Photo Attachment Section */}
-      <section className="card p-6">
+      <section className="card p-4 sm:p-6">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="display text-lg">Photo</h2>
@@ -625,7 +625,7 @@ export default function ItemForm({ item, initialCategories }: Props) {
         <div className="flex gap-2">
           <button
             type="submit"
-            className="btn-primary"
+            className="btn-primary max-sm:flex-1"
             disabled={saving}
             title="Save (⌘+Enter / Ctrl+Enter)"
           >

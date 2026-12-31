@@ -1,6 +1,7 @@
 "use client";
 
 import { BulkActionBar } from "@/components/BulkActionBar";
+import { SOLID } from "@/components/phone";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { BulkCategoryModal } from "@/components/table/BulkCategoryModal";
 import { IconCheck, IconTag, IconTrash } from "@/components/icons";
@@ -8,6 +9,7 @@ import { IconCheck, IconTag, IconTrash } from "@/components/icons";
 export function WishlistDialogs({
   selectedCount,
   onClearSelection,
+  onSelectAll,
   onBulkAction,
   confirmBulkRemoval,
   setConfirmBulkRemoval,
@@ -19,6 +21,8 @@ export function WishlistDialogs({
 }: {
   selectedCount: number;
   onClearSelection: () => void;
+  /** Left out when every row on the page is selected. */
+  onSelectAll?: () => void;
   onBulkAction: (action: "remove" | "convert" | "category", category?: string) => void;
   confirmBulkRemoval: boolean;
   setConfirmBulkRemoval: (open: boolean) => void;
@@ -31,16 +35,16 @@ export function WishlistDialogs({
   return (
     <>
     {/* ---------------- Floating Bulk Action Bar ---------------- */}
-    <BulkActionBar selectedCount={selectedCount} onClear={onClearSelection}>
-      <button type="button" onClick={() => setConfirmBulkConvert(true)} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-accent hover:bg-accent-soft whitespace-nowrap" title="Add selected items to inventory">
+    <BulkActionBar selectedCount={selectedCount} onClear={onClearSelection} onSelectAll={onSelectAll}>
+      <button type="button" onClick={() => setConfirmBulkConvert(true)} className={`btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 text-accent hover:bg-accent-soft whitespace-nowrap ${SOLID.accent}`} title="Add selected items to inventory">
         <IconCheck width={14} height={14} className="shrink-0" />
-        <span>Add to inventory</span>
+        <span className="truncate">Add to inventory</span>
       </button>
       <button type="button" onClick={() => setShowBulkCategoryModal(true)} className="btn-secondary text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Change category for selected items">
-        <IconTag width={14} height={14} className="shrink-0" />
+        <IconTag width={14} height={14} className="shrink-0 max-sm:hidden" />
         <span>Category</span>
       </button>
-      <button type="button" onClick={() => setConfirmBulkRemoval(true)} className="btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap" title="Remove selected items from the wishlist">
+      <button type="button" onClick={() => setConfirmBulkRemoval(true)} className={`btn-danger text-xs py-1.5 px-2.5 sm:px-3 flex items-center gap-1.5 whitespace-nowrap ${SOLID.danger}`} title="Remove selected items from the wishlist">
         <IconTrash width={14} height={14} className="shrink-0" />
         <span>Remove</span>
       </button>

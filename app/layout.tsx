@@ -1,6 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { lora } from "./fonts";
+import { fraunces, inter, lora } from "./fonts";
 import { SmoothCaret } from "@/components/SmoothCaret";
 
 export const metadata: Metadata = {
@@ -46,6 +46,13 @@ export const metadata: Metadata = {
   },
 };
 
+/** Lets the phone bars reach the screen edges; they pad themselves with the safe area. */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 /**
  * The theme initializer.
  *
@@ -87,7 +94,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={lora.variable}
+      className={`${lora.variable} ${inter.variable} ${fraunces.variable}`}
       // The initializer mutates <html> before React hydrates, so the
       // class and data-theme it sets will not match the server render.
       suppressHydrationWarning

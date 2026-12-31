@@ -88,7 +88,7 @@ export default async function ItemPage({
   ];
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-4 sm:space-y-7">
       <ActiveSectionSync section={navSection} />
       <Link
         href={backHref}
@@ -100,8 +100,8 @@ export default async function ItemPage({
 
       <div className="grid gap-6 lg:gap-8">
         {/* ---------------- Main ---------------- */}
-        <div className="space-y-6">
-          <header className="flex flex-col gap-5 sm:flex-row sm:items-start">
+        <div className="space-y-4 sm:space-y-6">
+          <header className="flex flex-col gap-4 sm:flex-row sm:gap-5 sm:items-start">
             <div className="space-y-1.5">
               <PhotoLightbox
                 src={item.photoPath ? `/api/photos/${item.photoPath}` : null}
@@ -113,9 +113,9 @@ export default async function ItemPage({
                 </div>
               ) : null}
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 max-sm:rounded-2xl max-sm:border max-sm:border-line max-sm:bg-card max-sm:p-3.5">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="display text-4xl leading-[1.1]">{item.name}</h1>
+              <h1 className="display text-2xl leading-[1.1] sm:text-4xl">{item.name}</h1>
               <StatusTag status={statusInfo} />
             </div>
             {item.description ? (
@@ -123,7 +123,7 @@ export default async function ItemPage({
                 {item.description}
               </p>
             ) : null}
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-2 max-sm:[&>*]:flex-auto">
               <Link
                 href={`/items/${item.id}/edit${rawReturnTo ? `?returnTo=${encodeURIComponent(rawReturnTo)}` : item.status === "purgatory" ? "?returnTo=/purgatory" : isOffloaded ? "?returnTo=/offloaded" : ""}`}
                 className="btn-secondary"
@@ -136,11 +136,11 @@ export default async function ItemPage({
             </div>
           </header>
 
-          <div className="card grid grid-cols-2 gap-x-4 gap-y-5 p-6 sm:grid-cols-4">
+          <div className="card p-3.5 sm:grid sm:grid-cols-4 sm:gap-x-4 sm:gap-y-5 sm:p-6">
             {facts.map((f) => (
-              <div key={f.label}>
-                <p className="label">{f.label}</p>
-                <p className="text-sm text-ink">{f.value}</p>
+              <div key={f.label} className="max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-4 max-sm:py-2">
+                <p className="label max-sm:mb-0 max-sm:text-[13px] max-sm:font-normal max-sm:normal-case max-sm:tracking-normal">{f.label}</p>
+                <p className="text-[13px] font-medium text-ink sm:text-sm sm:font-normal">{f.value}</p>
               </div>
             ))}
           </div>

@@ -4,12 +4,12 @@ import { useTimezone } from "@/components/TimezoneProvider";
 import type { ComponentType, SVGProps } from "react";
 import type { Item } from "@/lib/db";
 import { daysSinceDateIn } from "@/lib/dates";
-import { FREQUENCY_LABELS, STATUS_STYLES, formatMoney } from "@/lib/format";
-import { CategoryTag, ItemPhoto } from "@/components/ui";
-import { listPhotoSrc } from "@/lib/photo-names";
+import { formatMoney } from "@/lib/format";
+import { CategoryTag } from "@/components/ui";
+import { PhoneRow, RowButton, RowMoney } from "@/components/phone";
 import { isRepeatClick } from "@/components/table/isRepeatClick";
 import { IconCheck, IconTrash, IconUndo } from "@/components/icons";
-import DaysRing from "./DaysRing";
+import DaysRing, { PURGATORY_LIMIT_DAYS } from "./DaysRing";
 
 type RowAction = {
   key: string;
@@ -20,8 +20,7 @@ type RowAction = {
 };
 
 /**
- * The per-item actions, shared by the desktop table and the mobile card so
- * both views offer exactly the same thing.
+ * The per-item actions, in the desktop table.
  */
 export function PurgatoryRowActions({
   onRestore,
@@ -58,21 +57,7 @@ export function PurgatoryRowActions({
   );
 }
 
-/** How often the item is used, as a chip label + Warm Paper style. */
-function usageInfo(item: Item): { key: string; label: string; style: string } {
-  const freq = item.useFrequency || "monthly";
-  const label = FREQUENCY_LABELS[freq] ?? FREQUENCY_LABELS.monthly;
-  if (freq === "daily" || freq === "weekly") return { key: "heavy_use", label, style: STATUS_STYLES.heavy_use };
-  if (freq === "rare" || freq === "never") return { key: "rare_use", label, style: STATUS_STYLES.rare_use };
-  if (freq === "seasonal") return { key: "seasonal", label, style: "bg-wash text-muted" };
-  if (freq === "unknown") return { key: "unknown", label, style: "bg-wash text-muted" };
-  return { key: "occasional_use", label, style: STATUS_STYLES.occasional_use };
-}
-
-/**
- * The Purgatory card list for small screens. Same data and same actions as
- * the table — just stacked instead of tabulated.
- */
+/** The Purgatory list on phones: the iPhone app's rows. Delete is in the row's editor. */
 export default function PurgatoryMobileList({
   items,
   selectedIds,
@@ -80,7 +65,6 @@ export default function PurgatoryMobileList({
   onOpen,
   onRestore,
   onOffload,
-  onDelete,
 }: {
   items: Item[];
   selectedIds: Set<number>;
@@ -88,70 +72,46 @@ export default function PurgatoryMobileList({
   onOpen: (item: Item) => void;
   onRestore: (item: Item) => void;
   onOffload: (item: Item) => void;
-  onDelete: (item: Item) => void;
 }) {
   const tz = useTimezone();
   if (items.length === 0) return null;
 
   return (
-    <div className="sm:hidden divide-y divide-line-soft">
+    <ul className="divide-y divide-line-soft sm:hidden">
       {items.map((item) => {
-        const usage = usageInfo(item);
-        const meta = [item.brand, item.location].filter(Boolean).join(" · ");
+        const days = daysSinceDateIn(item.purgatoryDate, tz);
+        const left = days === null ? null : PURGATORY_LIMIT_DAYS - Math.max(0, days);
         return (
-          <div key={item.id} className="flex items-start gap-3 px-3 py-3">
-            <input
-              type="checkbox"
-              aria-label={`Select ${item.name}`}
-              checked={selectedIds.has(item.id)}
-              onChange={() => onToggle(item.id)}
-              className="mt-1 h-4 w-4 shrink-0 rounded border-line text-brand focus:ring-accent cursor-pointer"
-            />
-
-            <button
-              type="button"
-              onClick={() => onOpen(item)}
-              title="Open item"
-              aria-label={`Open ${item.name}`}
-              className="shrink-0 overflow-hidden rounded-md border border-line-soft bg-wash [&_.photo-empty]:h-full [&_.photo-empty]:w-full [&_svg]:h-4 [&_svg]:w-4"
-            >
-              <span className="block h-9 w-9">
-                <ItemPhoto src={listPhotoSrc(item.photoPath)} alt={item.name} size={36} />
-              </span>
-            </button>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-2">
-                <button type="button" onClick={() => onOpen(item)} className="min-w-0 flex-1 text-left">
-                  <span className="block truncate font-medium text-ink">{item.name}</span>
-                  {meta ? <span className="block truncate text-[11px] text-muted">{meta}</span> : null}
-                </button>
-                <div className="shrink-0 text-right">
-                  <span className="block tabular text-[13px] font-medium text-ink">{formatMoney(item.currentValue)}</span>
-                  {item.currentValue === null && item.purchasePrice !== null ? (
-                    <span className="block tabular text-[11px] text-muted">Paid {formatMoney(item.purchasePrice)}</span>
-                  ) : null}
-                  <DaysRing days={daysSinceDateIn(item.purgatoryDate, tz)} />
-                </div>
-              </div>
-
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <CategoryTag category={item.category} subcategory={item.subcategory} showSubcategory />
-                <span className={`status-tag ${usage.style}`} title={usage.label}>
-                  <span className="status-tag-eyelet" aria-hidden="true" />
-                  <span>{usage.label}</span>
-                </span>
-              </div>
-            </div>
-
-            <PurgatoryRowActions
-              onRestore={() => onRestore(item)}
-              onOffload={() => onOffload(item)}
-              onDelete={() => onDelete(item)}
-            />
-          </div>
+          <PhoneRow
+            key={item.id}
+            name={item.name}
+            photoPath={item.photoPath}
+            selected={selectedIds.has(item.id)}
+            selecting={selectedIds.size > 0}
+            onToggle={() => onToggle(item.id)}
+            onOpen={() => onOpen(item)}
+            aside={
+              <>
+                <RowMoney unknown={item.currentValue === null}>{formatMoney(item.currentValue)}</RowMoney>
+                <DaysRing days={days} />
+              </>
+            }
+            actions={
+              <>
+                <RowButton tone="accent" onClick={() => onRestore(item)}>Keep</RowButton>
+                <RowButton tone="clay" onClick={() => onOffload(item)}>Let go</RowButton>
+              </>
+            }
+          >
+            <CategoryTag category={item.category} subcategory={item.subcategory} />
+            {left === null ? null : (
+              <p className={`text-xs ${left <= 0 ? "text-clay" : "text-muted"}`}>
+                {left <= 0 ? "Time to decide" : `${left}d left`}
+              </p>
+            )}
+          </PhoneRow>
         );
       })}
-    </div>
+    </ul>
   );
 }
