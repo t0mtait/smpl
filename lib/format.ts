@@ -109,6 +109,18 @@ export function formatDate(value: string | null | undefined): string {
   return trimmed;
 }
 
+/** Runs of quarters in the same year, in order: where each starts, and how many it has. */
+export function quarterYears(quarters: string[]): { year: string; start: number; count: number }[] {
+  const years: { year: string; start: number; count: number }[] = [];
+  quarters.forEach((quarter, start) => {
+    const year = formatQuarter(quarter).split(" ")[0];
+    const last = years.at(-1);
+    if (last?.year === year) last.count += 1;
+    else years.push({ year, start, count: 1 });
+  });
+  return years;
+}
+
 /**
  * Format a calendar date or quarter string as "QN YYYY" (e.g. "Q3 2024").
  * Returns an em dash for missing values.

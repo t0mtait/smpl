@@ -222,6 +222,22 @@ try {
     ]);
     assert(answer.ok(), `${method} ${answer.url()} returned ${answer.status()}`);
   };
+  const until = async (test, message) => {
+    for (let i = 0; i < 100; i++) {
+      if (await test()) return;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    throw new Error(message);
+  };
+  /** Opens the Profile page with these groups open. */
+  const openAccount = async (...groups) => {
+    await page.goto(`${base}/account`);
+    await page.waitForLoadState("networkidle");
+    await openGroups(...groups);
+  };
+  const openGroups = async (...groups) => {
+    for (const name of groups) await page.getByRole("button", { name: new RegExp(`^${name}`), expanded: false }).click();
+  };
   const ONE_ITEM = /\/api\/items\/\d+$/;
   const STAGE = /\/api\/items\/\d+\/purgatory$/;
 
@@ -360,15 +376,92 @@ try {
   });
 
   await step("Account shows the plan card with no “Coming soon”", async () => {
-    await page.goto(`${base}/account`);
+    await page.goto(`${base}/account#subscription`);
     const card = page.locator("#subscription");
-    await card.getByRole("heading", { name: /Membership & plan/ }).waitFor();
+    await card.getByText("Billing is unavailable in this environment.").waitFor(); // the link opens the group
+    await card.getByRole("heading", { name: "Membership" }).waitFor();
     assert(!/coming soon/i.test(await card.innerText()), "plan card still says Coming soon");
+  });
+
+  await step("the Profile page's groups open and close", async () => {
+    const group = (title) => page.locator("section.card", { has: page.getByRole("heading", { name: title }) });
+    const holds = {
+      "Profile Options": ["#user-name", "#user-email", "#user-currency", 'button:text-is("Sign out")'],
+      "Data and Security": ["#current-password", "#new-password", 'a:has-text("Download my data")', 'button:has-text("Share win")'],
+      Membership: ["text=Billing is unavailable"],
+      "Preference Options": ['button:text-is("Dark")', 'button:has-text("Categories")', 'a[href="/offloaded"]', "text=reset your password", 'button:has-text("Delete my account")'],
+    };
+    const shows = async (title, open, at) => {
+      for (const part of holds[title]) {
+        const found = group(title).locator(part).first();
+        await until(async () => (await found.isVisible()) === open, `${at}: ${part} ${open ? "does not show" : "shows"} in ${title}`);
+      }
+    };
+    for (const width of [1280, 390]) {
+      const at = `at ${width}px`;
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${base}/account`);
+      await page.waitForLoadState("networkidle");
+      const titles = await page.locator("main section.card > h2 button > span:first-child").allTextContents();
+      assert(titles.join() === Object.keys(holds).join(), `${at}: the groups are ${titles}`);
+      for (const title of titles) await shows(title, title === "Profile Options", at);
+      await page.fill("#user-name", "Half typed");
+      for (const title of titles) await group(title).getByRole("button", { name: title }).first().click();
+      for (const title of titles) await shows(title, title !== "Profile Options", at);
+      await group("Profile Options").getByRole("button", { name: "Profile Options" }).click();
+      assert((await page.inputValue("#user-name")) === "Half typed", `${at}: closing the group lost what was typed`);
+
+      await group("Preference Options").getByRole("button", { name: "Categories" }).click();
+      const [field, add, row] = await Promise.all(
+        [page.getByLabel("New category"), page.getByRole("button", { name: "Add", exact: true }), page.locator("form", { has: page.getByLabel("New category") })].map((part) => part.boundingBox())
+      );
+      assert(Math.abs(add.x + add.width - (row.x + row.width)) <= 1, `${at}: Add is not at the right edge`);
+      assert(field.width + add.width + 8 >= row.width - 1, `${at}: the category field is ${field.width}px of ${row.width}px`);
+      const [out, save] = await Promise.all(["Sign out", "Save changes"].map((name) => page.getByRole("button", { name }).boundingBox()));
+      if (width === 390) assert(Math.abs(out.width - save.width) <= 1, `Sign out is ${out.width}px wide, Save changes ${save.width}px`);
+      assert((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, `${at}: the page scrolls sideways`);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  await step("the sign-in email changes with the password, and without a new one", async () => {
+    const mine = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      const password = "smoke-test-password-e";
+      const registered = await mine.request.post(`${base}/api/auth/register`, { data: { email: "smoke.before@example.com", password, name: "Mover" } });
+      assert(registered.status() === 201, `registration returned ${registered.status()}`);
+      const p = await mine.newPage();
+      p.setDefaultTimeout(10_000);
+      await p.goto(`${base}/account`);
+      await p.waitForLoadState("networkidle");
+      assert((await p.locator("#email-password").count()) === 0, "the password is asked for before the email changes");
+      await p.fill("#user-email", "smoke.after@example.com");
+      await p.fill("#email-password", password);
+      await p.getByRole("button", { name: "Save changes" }).click();
+      await p.getByText("Account updated.", { exact: true }).waitFor();
+      await p.getByRole("button", { name: "Data and Security" }).click();
+      await p.fill("#current-password", "not the password");
+      await p.fill("#new-password", "smoke-test-password-f");
+      await p.getByRole("button", { name: "Change password" }).click();
+      await p.getByText("Current password is required and was incorrect").waitFor();
+      await p.fill("#current-password", password);
+      await p.getByRole("button", { name: "Change password" }).click();
+      await p.getByText("Password updated. Other devices were signed out.").waitFor();
+      const again = await fetch(`${base}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "smoke.after@example.com", password: "smoke-test-password-f" }),
+      });
+      assert(again.ok, `signing in with the new email and password returned ${again.status}`);
+    } finally {
+      await mine.close();
+    }
   });
 
   await step("restore a JSON export from Account", async () => {
     const exported = await page.request.get(`${base}/api/export?type=json`);
     assert(exported.ok(), `export returned ${exported.status()}`);
+    await openAccount("Data and Security");
     await page.getByLabel("JSON export to restore").setInputFiles({
       name: "export.json",
       mimeType: "application/json",
@@ -762,6 +855,21 @@ try {
 
   await step("headers line up with their values, and are divided", () => headersLineUp(page));
 
+  /** "Items by category" holds its rows, and scrolls clear of the tab bar. */
+  const lastTileIsWhole = async (p) => {
+    await p.goto(`${base}/`);
+    const last = p.locator("section.card", { hasText: "Items by category" });
+    const row = last.locator("ul li button").last();
+    await row.waitFor();
+    await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const [tile, button, bar] = await Promise.all(
+      [last, row, p.getByRole("navigation", { name: "Mobile navigation" })].map((part) => part.boundingBox())
+    );
+    const ends = [button, tile].map((box) => box.y + box.height);
+    assert(ends[0] <= ends[1], `the last category ends at ${ends[0]}px, below its tile at ${ends[1]}px`);
+    assert(ends[1] <= bar.y, `the tile ends at ${ends[1]}px, under the tab bar at ${bar.y}px`);
+  };
+
   if (process.env.SMOKE_WEBKIT === "1") {
     await step("headers line up in WebKit", async () => {
       const safari = await webkit.launch();
@@ -778,19 +886,26 @@ try {
         await safari.close();
       }
     });
+    await step("the last dashboard tile is whole on a phone in WebKit", async () => {
+      const safari = await webkit.launch();
+      try {
+        const other = await safari.newContext({
+          viewport: { width: 390, height: 664 },
+          storageState: await context.storageState(),
+        });
+        const p = await other.newPage();
+        p.setDefaultTimeout(10_000);
+        await lastTileIsWhole(p);
+      } finally {
+        await safari.close();
+      }
+    });
   } else {
-    console.log("  skip headers line up in WebKit (set SMOKE_WEBKIT=1)");
+    console.log("  skip WebKit (set SMOKE_WEBKIT=1)");
   }
 
   // ---- Lighter pages (docs/lighter-pages.md) ----
 
-  const until = async (test, message) => {
-    for (let i = 0; i < 100; i++) {
-      if (await test()) return;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    throw new Error(message);
-  };
   const sideways = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const api = async (url, data) => {
     const r = await page.request.post(`${base}${url}`, { data });
@@ -899,6 +1014,7 @@ try {
     await row("Instant two").waitFor();
     await page.locator('aside a[href="/account"]').click();
     await page.waitForURL(/\/account/);
+    await openGroups("Preference Options", "Categories");
     const card = page.locator("div.rounded-lg.border", { has: page.getByText("Smoke-sixth", { exact: true }) }).last();
     await card.getByRole("button", { name: "Rename", exact: true }).click();
     await page.locator("input:focus").fill("smoke-renamed");
@@ -974,7 +1090,7 @@ try {
     await open();
     await text.waitFor();
     assert((await text.inputValue()) === "Name\nKept text", "the pasted text was lost");
-    await page.goto(`${base}/account`);
+    await openAccount("Data and Security");
     await page.getByRole("button", { name: "Share win" }).click();
     await page.getByRole("dialog", { name: "Share your declutter win" }).waitFor();
   });
@@ -1117,8 +1233,7 @@ try {
     const photo = (name) => row(name).locator("th svg[data-preset], th img").first();
     const saved = () => page.waitForResponse((r) => /\/api\/user\/categories/.test(r.url()) && r.request().method() === "POST");
 
-    await page.goto(`${base}/account`);
-    await page.waitForLoadState("networkidle");
+    await openAccount("Preference Options", "Categories");
     await open("Icon-room");
     await dialog.getByRole("button", { name: "Sofa", exact: true }).click();
     await dialog.waitFor({ state: "detached" });
@@ -1129,8 +1244,7 @@ try {
     }
 
     // The subcategory's own icon wins. Uploaded, then pasted over.
-    await page.goto(`${base}/account`);
-    await page.waitForLoadState("networkidle");
+    await openAccount("Preference Options", "Categories");
     await page.getByTitle("Expand subcategories").filter({ hasText: "Icon-room" }).click();
     const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: "#3366cc" } }).png().toBuffer();
     await open("Seats");
@@ -1160,8 +1274,7 @@ try {
       const chair = width === 390 ? page.locator("li", { hasText: "Iconless chair" }).locator("img") : photo("Iconless chair");
       await chair.waitFor();
       assert((await chair.getAttribute("src")) === pasted, `at ${width}px the chair does not show its subcategory's icon`);
-      await page.goto(`${base}/account`);
-      await page.waitForLoadState("networkidle");
+      await openAccount("Preference Options", "Categories");
       await open("Icon-room");
       assert((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, `the page scrolls sideways at ${width}px`);
       await page.keyboard.press("Escape");
@@ -1378,6 +1491,9 @@ try {
       await page.waitForLoadState("networkidle");
       const circles = quarterSection.locator("svg circle");
       assert((await circles.count()) === data.length, "not one point a quarter");
+      const years = [...new Set(data.map((d) => d.quarter.split(" ")[1]))];
+      const shownYears = await quarterSection.locator("[data-year]").evaluateAll((all) => all.map((y) => y.textContent));
+      assert(shownYears.join() === years.join(), `at ${width}×${height} the years are ${shownYears}`);
       for (const i of [0, 3, data.length - 1]) {
         await circles.nth(i).scrollIntoViewIfNeeded();
         const box = await circles.nth(i).boundingBox();
@@ -1850,7 +1966,8 @@ try {
     card
       .locator('a[href^="/items/"]')
       .evaluateAll((links) => links.map((a) => [...a.firstElementChild.children].map((c) => c.textContent)));
-  /** The names shown under the end of life chart. */
+  const eolToggle = eol.getByRole("button", { name: /^(Now|\d{4} Q\d) · / });
+  /** The names shown under the end of life chart, once it is opened. */
   const eolNames = () => eol.locator('a[href^="/items/"] > span:first-child').allTextContents();
   const count = (card, total, place) =>
     card.getByRole("link", { name: `${total} ${total === 1 ? "item" : "items"}, show in ${place}`, exact: true });
@@ -1887,6 +2004,8 @@ try {
       await eolChart.waitFor();
       assert(await eolChart.getByText("Now", { exact: true }).isVisible(), `${at}: EOL timeline missing "Now"`);
       assert((await eolBars.count()) === 1, `${at}: the EOL chart expected 1 bar`);
+      assert((await eolNames()).length === 0, `${at}: the EOL names show before they are asked for`);
+      await eolToggle.click();
       assert((await eolNames()).join() === "Only due", `${at}: the EOL chart names ${await eolNames()}`);
       assert((await count(eol, 1, "Inventory").textContent()) === "1", `${at}: end of life does not count 1`);
       const old = JSON.stringify(await rows(purgatory));
@@ -1930,21 +2049,36 @@ try {
       await eolChart.waitFor();
       assert((await count(eol, 12, "Inventory").textContent()) === "12", `${at}: end of life does not count 12`);
       const bars = await eolBars.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
-      assert(bars[0] === "Now: 4 items" && bars[1] === `${year + 2} Q${quarter}: 1 item` && bars.length === 9, `${at}: the EOL bars are ${bars.join("; ")}`);
+      assert(bars[0] === "Now: 4 items" && bars[1] === `${year + 2} Q${quarter}: 1 item` && bars.length === 8, `${at}: the EOL bars are ${bars.join("; ")}`);
       const spill = await eolChart.evaluate((el) =>
         [el, ...el.children].filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent)
       );
       assert(spill.length === 0, `${at}: EOL labels spill: ${spill.join(", ")}`);
       const years = await eolChart.locator("[data-year]").evaluateAll((all) => all.map((y) => y.textContent));
-      assert(years.join() === [2, 3, 4, 5, 6, 7, 8].map((n) => year + n).join(), `${at}: the EOL years are ${years}`);
+      assert(years.join() === [0, 2, 3, 4, 5, 6, 7, 8].map((n) => year + n).join(), `${at}: the EOL years are ${years}`);
+      assert(await eolChart.evaluate((el) => el.scrollWidth <= el.clientWidth), `${at}: the EOL chart scrolls sideways`);
       const middle = async (part) => {
         const { x, width: w } = await part.boundingBox();
         return x + w / 2;
       };
+      const present = await middle(eolChart.locator(`[data-year="${year}"]`));
+      assert(Math.abs(present - (await middle(eolBars.nth(0)))) <= 1, `${at}: Now is not under ${year}`);
+      // The ninth quarter is one step later, beside the other one of its year.
+      const [earlier, later] = ["Earlier quarters", "Later quarters"].map((name) => eol.getByRole("button", { name, exact: true }));
+      assert(await earlier.isDisabled(), `${at}: the EOL chart does not start at Now`);
+      await later.click();
+      await until(async () => (await eolBars.first().getAttribute("aria-label")).startsWith(`${year + 2} `), `${at}: the EOL chart did not move`);
+      assert((await eolBars.count()) === 8 && (await later.isDisabled()), `${at}: the EOL chart does not end at its last quarter`);
       const shared = await middle(eolChart.locator(`[data-year="${year + 8}"]`));
-      const pair = [await middle(eolBars.nth(7)), await middle(eolBars.nth(8))];
+      const pair = [await middle(eolBars.nth(6)), await middle(eolBars.nth(7))];
       assert(Math.abs(shared - (pair[0] + pair[1]) / 2) <= 1, `${at}: ${year + 8} is not centered under its quarters`);
+      await earlier.click();
+      await until(async () => (await eolBars.first().getAttribute("aria-label")).startsWith("Now"), `${at}: the EOL chart did not move back`);
+      assert((await eolNames()).length === 0, `${at}: the EOL names show before they are asked for`);
+      await eolToggle.click();
       assert((await eolNames()).join() === "Due A,Due B,Due C,Due D", `${at}: Now names ${await eolNames()}`);
+      await eolToggle.click();
+      assert((await eolNames()).length === 0, `${at}: the EOL names stay after closing them`);
       await eolBars.nth(1).click();
       await until(async () => (await eolNames()).join() === LONG_NAME, `${at}: ${year + 2} Q${quarter} names ${await eolNames()}`);
       for (const text of await fivePage.locator("main section.card").getByText(LONG_NAME, { exact: true }).all()) {
@@ -1964,9 +2098,12 @@ try {
       assert(days.every((d, i) => d > 300 && (i === 0 || d < days[i - 1])), `${at}: the days are ${JSON.stringify(old)}`);
       assert((await count(purgatory, 6, "Purgatory").textContent()) === "6", `${at}: Purgatory does not count 6`);
       if (width === 390) {
-        for (const link of await fivePage.locator('main section.card a[href^="/items/"]').all()) {
-          const { height } = await link.boundingBox();
-          assert(height >= 44, `a row is ${height}px tall at 390px`);
+        // The end of life names are close together on purpose: 24px is the least a finger needs.
+        for (const [card, least] of [[eol, 24], [purgatory, 44]]) {
+          for (const link of await card.locator('a[href^="/items/"]').all()) {
+            const { height } = await link.boundingBox();
+            assert(height >= least, `a row is ${height}px tall at 390px`);
+          }
         }
       } else {
         const heights = await Promise.all([eol, purgatory].map(async (c) => (await c.boundingBox()).height));
@@ -2148,8 +2285,7 @@ try {
     for (const width of WIDTHS) {
       const at = `at ${width}px`;
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`${base}/account`);
-      await page.waitForLoadState("networkidle");
+      await openAccount("Data and Security");
       await isOpen(false, at);
       await toggle.click();
       await isOpen(true, at);
@@ -2178,7 +2314,7 @@ try {
     assert((await number()) === before - 1, `the number went from ${before} to ${await number()}`);
     const { items } = await (await page.request.get(`${base}/api/items`)).json();
     assert(items.some((item) => item.name === "Deleted lamp"), "the item was not restored");
-    await page.reload();
+    await openAccount("Data and Security");
     await toggle.waitFor();
     assert((await toggle.getAttribute("aria-expanded")) === "false", "the list is open after a reload");
     await page.setViewportSize(DESKTOP);
@@ -2571,6 +2707,7 @@ try {
     await page.getByRole("button", { name: "Clear filters" }).click();
     await page.getByRole("button", { name: /^Open / }).first().waitFor();
     await page.getByRole("link", { name: "Profile", exact: true }).click();
+    await openGroups("Preference Options");
     await page.getByRole("link", { name: "Offloaded items" }).click();
     await page.waitForURL(`${base}/offloaded`);
     await page.setViewportSize({ width: 1280, height: 900 });

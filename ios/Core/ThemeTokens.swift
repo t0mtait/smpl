@@ -35,6 +35,7 @@ enum ThemeTokens {
     static let accentSoft = ColorPair(light: (226, 237, 221), dark: (33, 43, 30))
     static let clay = ColorPair(light: (130, 66, 40), dark: (224, 161, 132))
     static let claySoft = ColorPair(light: (248, 233, 225), dark: (44, 33, 28))
+    static let clayMark = ColorPair(light: (174, 98, 63), dark: (208, 147, 117))
     static let danger = ColorPair(light: (160, 20, 20), dark: (242, 145, 137))
     static let dangerSoft = ColorPair(light: (252, 236, 234), dark: (46, 25, 23))
 

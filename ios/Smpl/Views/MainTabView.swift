@@ -57,9 +57,9 @@ struct SmplTabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            tab(.wishlist, title: "Wishlist", icon: "IconHeart")
-            tab(.inventory, title: "Inventory", icon: "IconBox")
-            tab(.purgatory, title: "Purgatory", icon: "IconFlame")
+            tab(.wishlist, title: "Wishlist", icon: "IconHeart", color: Theme.danger)
+            tab(.inventory, title: "Inventory", icon: "IconBox", color: Theme.accent)
+            tab(.purgatory, title: "Purgatory", icon: "IconFlame", color: Theme.clayMark)
         }
         .padding(.top, 10)
         .padding(.bottom, 8)
@@ -72,7 +72,7 @@ struct SmplTabBar: View {
         }
     }
 
-    private func tab(_ value: AppTab, title: String, icon: String) -> some View {
+    private func tab(_ value: AppTab, title: String, icon: String, color: Color) -> some View {
         let active = selection == value
         return Button {
             selection = value
@@ -80,13 +80,13 @@ struct SmplTabBar: View {
             VStack(spacing: 6) {
                 if active {
                     Capsule()
-                        .fill(Theme.accent)
+                        .fill(color)
                         .frame(width: 28, height: 2)
                 } else {
                     Color.clear.frame(width: 28, height: 2)
                 }
                 SmplIcon(name: icon, size: 30)
-                    .foregroundStyle(active ? Theme.accent : Theme.muted)
+                    .foregroundStyle(color)
                     .scaleEffect(active ? 1.06 : 1)
             }
             .frame(maxWidth: .infinity)

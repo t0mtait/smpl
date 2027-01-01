@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 /**
  * The theme toggle.
@@ -31,6 +31,15 @@ function readTheme(): Theme {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
+const watchTheme = (onChange: () => void) => {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+};
+
+/** The applied theme, the same in every control on the page. Null until the page is live. */
+const useTheme = () => useSyncExternalStore<Theme | null>(watchTheme, readTheme, () => null);
+
 /** Apply a theme to the document and remember the choice. */
 function applyTheme(next: Theme) {
   const root = document.documentElement;
@@ -45,13 +54,9 @@ function applyTheme(next: Theme) {
   }
 }
 
-/** Light or dark, as a pair of buttons: Appearance on the phone's Profile page. */
+/** Light or dark, as a pair of buttons: Appearance on the Profile page. */
 export function ThemeChoice() {
-  const [theme, setTheme] = useState<Theme | null>(null);
-
-  useEffect(() => {
-    setTheme(readTheme());
-  }, []);
+  const theme = useTheme();
 
   return (
     <div role="group" aria-label="Appearance" className="flex gap-2">
@@ -60,10 +65,7 @@ export function ThemeChoice() {
           key={option}
           type="button"
           aria-pressed={theme === option}
-          onClick={() => {
-            applyTheme(option);
-            setTheme(option);
-          }}
+          onClick={() => applyTheme(option)}
           className={`min-h-[44px] flex-1 rounded-lg border text-[13px] font-medium ${
             theme === option ? "border-brand bg-brand text-brand-fg" : "border-line-strong bg-card text-ink"
           }`}
@@ -82,19 +84,8 @@ export function ThemeChoice() {
  * default form carries a text label for the desktop sidebar.
  */
 export function ThemeToggle({ variant = "full" }: { variant?: "full" | "icon" }) {
-  // Starts at "light" so the server render and the first client render
-  // agree; the effect corrects it to the real theme once mounted.
-  const [theme, setTheme] = useState<Theme>("light");
-
-  useEffect(() => {
-    setTheme(readTheme());
-  }, []);
-
-  const toggle = () => {
-    const next: Theme = readTheme() === "dark" ? "light" : "dark";
-    applyTheme(next);
-    setTheme(next);
-  };
+  const theme = useTheme();
+  const toggle = () => applyTheme(readTheme() === "dark" ? "light" : "dark");
 
   const label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
 

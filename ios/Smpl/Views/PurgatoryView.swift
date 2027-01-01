@@ -31,10 +31,6 @@ struct PurgatoryView: View {
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            Text("Park what you are unsure about. After 30 days, keep it or let it go.")
-                                .font(Theme.sans(13))
-                                .foregroundStyle(Theme.muted)
-
                             if let error = library.error {
                                 ErrorBanner(message: error)
                             }

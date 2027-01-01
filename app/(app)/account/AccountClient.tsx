@@ -12,10 +12,13 @@ import { setClientCurrency } from "@/lib/format";
 import { compressImage } from "@/lib/image-compression";
 import ProfileSection, { type ProfilePayload, type ProfileResult } from "./ProfileSection";
 import CategoriesSection, { type UserCategoryData } from "./CategoriesSection";
-import SubscriptionSection from "./SubscriptionSection";
-import PrivacySection from "./PrivacySection";
+import SubscriptionSection, { PlanBadge } from "./SubscriptionSection";
+import AccountSection from "./AccountSection";
+import AutoPhotosToggle from "./AutoPhotosToggle";
+import DataSection from "./DataSection";
+import DeleteAccount from "./DeleteAccount";
+import PasswordForm from "./PasswordForm";
 import type { DeletedEntry } from "./RecentlyDeleted";
-import ShareSection from "./ShareSection";
 import type { ShareWinStats } from "@/components/ShareWinModal";
 
 export type { UserCategoryData } from "./CategoriesSection";
@@ -38,6 +41,8 @@ interface AccountClientProps {
   initialUser: User;
   /** Set after Google sign-in removed an unproven password. */
   googleLinkedNotice?: boolean;
+  /** Back from checkout: show the plan. */
+  showMembership?: boolean;
   initialCategories?: UserCategoryData[];
   stats?: AccountStats;
   initialBackup?: unknown;
@@ -55,7 +60,7 @@ function initialIntervalFor(user: User, trialAvailable: boolean): Interval {
   return user.subscriptionInterval === "yearly" ? "yearly" : "monthly";
 }
 
-export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, trialAvailable = false, autoPhotosAvailable = false, googleLinkedNotice = false, shareStats, deletedItems = [] }: AccountClientProps) {
+export default function AccountClient({ initialUser, initialCategories = [], stripeEnabled = true, trialAvailable = false, autoPhotosAvailable = false, googleLinkedNotice = false, showMembership = false, shareStats, deletedItems = [] }: AccountClientProps) {
   const router = useRouter();
 
   const [user, setUser] = useState<User>(initialUser);
@@ -79,6 +84,8 @@ export default function AccountClient({ initialUser, initialCategories = [], str
   }, [initialCategories]);
 
   const isPro = user.plan === "premium";
+  /** False only for accounts that have never set a password. */
+  const hasPassword = user.hasPassword !== false;
 
   const offerTrial = trialAvailable && !isPro;
   const uiSubInterval: Interval = subInterval === "trial" && !offerTrial ? "monthly" : subInterval;
@@ -265,43 +272,29 @@ export default function AccountClient({ initialUser, initialCategories = [], str
           verified. You can set a new one below.
         </p>
       )}
-      <ProfileSection
-        user={user}
-        hasPassword={initialUser.hasPassword !== false}
-        profileBusy={profileBusy}
-        avatarBusy={avatarBusy}
-        onSave={handleSaveProfile}
-        autoPhotosAvailable={autoPhotosAvailable}
-        onToggleAutoPhotos={handleToggleAutoPhotos}
-        onUploadAvatar={handleUploadAvatar}
-        onRemoveAvatar={handleRemoveAvatar}
-      >
-        <ShareSection stats={shareStats} />
-        <PrivacySection isPro={isPro} deletedItems={deletedItems} />
-      </ProfileSection>
-
-      <Link href="/offloaded" className="card flex items-center justify-between p-3.5 text-[15px] font-medium text-ink transition-colors hover:text-accent">
-        Offloaded items
-        <IconChevronRight width={14} height={14} className="text-muted" />
-      </Link>
-      {/* Phones only: the sidebar and the top bar carry this on larger screens. */}
-      <section className="card p-3.5 sm:hidden">
-        <h2 className="eyebrow mb-3">Appearance</h2>
-        <ThemeChoice />
-      </section>
-
-      {/* Categories & Membership Side by Side */}
-      <div className="grid gap-4 lg:grid-cols-2 items-stretch">
-        <CategoriesSection
-          categories={categories}
-          isPro={isPro}
-          busy={catBusy}
-          error={catError}
-          onCategoriesChange={setCategories}
-          onError={setCatError}
-          mutateCategories={mutateCategories}
+      <AccountSection id="profile" title="Profile Options" defaultOpen>
+        <ProfileSection
+          user={user}
+          hasPassword={hasPassword}
+          profileBusy={profileBusy}
+          avatarBusy={avatarBusy}
+          onSave={handleSaveProfile}
+          onUploadAvatar={handleUploadAvatar}
+          onRemoveAvatar={handleRemoveAvatar}
         />
-        {/* Membership & Subscription Card */}
+      </AccountSection>
+
+      <AccountSection id="data" title="Data and Security" defaultOpen={googleLinkedNotice}>
+        <PasswordForm hasPassword={hasPassword} busy={profileBusy} onSave={handleSaveProfile} />
+        <DataSection isPro={isPro} deletedItems={deletedItems} shareStats={shareStats} />
+      </AccountSection>
+
+      <AccountSection
+        id="subscription"
+        title="Membership"
+        badge={stripeEnabled ? <PlanBadge isPro={isPro} /> : null}
+        defaultOpen={showMembership}
+      >
         <SubscriptionSection
           user={user}
           isPro={isPro}
@@ -314,7 +307,47 @@ export default function AccountClient({ initialUser, initialCategories = [], str
           handleSubscribe={handleSubscribe}
           setConfirmCancelSub={setConfirmCancelSub}
         />
-      </div>
+      </AccountSection>
+
+      <AccountSection id="preferences" title="Preference Options">
+        <div className="divide-y divide-line-soft">
+          <div className="pb-4">
+            <h3 className="mb-2 text-sm font-medium text-ink">Appearance</h3>
+            <div className="sm:max-w-xs">
+              <ThemeChoice />
+            </div>
+          </div>
+          <div className="py-2">
+            <CategoriesSection
+              categories={categories}
+              isPro={isPro}
+              busy={catBusy}
+              error={catError}
+              onCategoriesChange={setCategories}
+              onError={setCatError}
+              mutateCategories={mutateCategories}
+            />
+          </div>
+          <div className="py-2">
+            <Link href="/offloaded" className="flex min-h-[44px] items-center justify-between text-sm font-medium text-ink hover:text-accent">
+              Offloaded items
+              <IconChevronRight aria-hidden="true" width={14} height={14} className="text-muted" />
+            </Link>
+          </div>
+          <div className="py-4">
+            <h3 className="text-sm font-medium text-ink">Emails</h3>
+            <p className="mt-0.5 text-xs text-muted">We only email you when you ask to reset your password.</p>
+          </div>
+          {autoPhotosAvailable && (
+            <div className="py-4">
+              <AutoPhotosToggle enabled={user.autoPhotos} onToggle={handleToggleAutoPhotos} />
+            </div>
+          )}
+          <div className="pt-4">
+            <DeleteAccount />
+          </div>
+        </div>
+      </AccountSection>
 
       <p className="text-center text-xs text-muted">
         <LegalLinks />
