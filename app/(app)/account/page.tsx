@@ -69,6 +69,7 @@ export default async function AccountPage({
       }))}
       initialUser={freshUser}
       googleLinkedNotice={notice === "google-linked"}
+      showMembership={Boolean(session_id)}
       initialCategories={initialCategories}
       stripeEnabled={isStripeConfigured()}
       trialAvailable={!isTrialUsed(freshUser.id) && !freshUser.stripeSubscriptionId}

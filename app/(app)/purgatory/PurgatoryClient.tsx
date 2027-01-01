@@ -179,9 +179,6 @@ export default function PurgatoryClient({
               }]}
             />
           ) : null}
-          <p className="text-[13px] leading-snug text-muted sm:hidden">
-            Park what you are unsure about. After 30 days, keep it or let it go.
-          </p>
           <div className="hidden w-40 shrink-0 sm:block">
             <label className="label hidden sm:block" htmlFor="purgatory-cat">
               Category

@@ -17,6 +17,7 @@ enum Theme {
     static let accentSoft = adaptive(ThemeTokens.accentSoft)
     static let clay = adaptive(ThemeTokens.clay)
     static let claySoft = adaptive(ThemeTokens.claySoft)
+    static let clayMark = adaptive(ThemeTokens.clayMark)
     static let danger = adaptive(ThemeTokens.danger)
     static let dangerSoft = adaptive(ThemeTokens.dangerSoft)
 

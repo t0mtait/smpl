@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatMoney, getCurrencySymbol } from "@/lib/format";
+import { formatMoney, formatQuarter, getCurrencySymbol, quarterYears } from "@/lib/format";
 import { quarterlySegmentTone, type QuarterlySegmentTone } from "@/lib/domain";
 import { MetricToggle, type Metric } from "@/components/MetricToggle";
 
@@ -24,14 +24,6 @@ const STROKE_CLASS: Record<QuarterlySegmentTone, string> = {
   red: "stroke-danger",
   flat: "stroke-chart-ink",
 };
-
-function formatQuarterLabel(q: string): string {
-  const m = /^Q([1-4])\s*(?:20)?(\d{2})$/i.exec(q.trim());
-  if (m) {
-    return `Q${m[1]} '${m[2]}`;
-  }
-  return q;
-}
 
 function niceValueMax(maxVal: number): number {
   if (maxVal <= 0) return 100;
@@ -91,7 +83,7 @@ export function PossessionsOverTimeChart({
 
   const w = 480;
   const h = 320;
-  const pad = { top: 14, right: 24, bottom: 28, left: 60 };
+  const pad = { top: 14, right: 24, bottom: 44, left: 60 };
   const innerW = w - pad.left - pad.right;
   const innerH = h - pad.top - pad.bottom;
 
@@ -279,12 +271,32 @@ export function PossessionsOverTimeChart({
                   />
                   <text
                     x={x(i)}
-                    y={h - 8}
+                    y={h - pad.bottom + 15}
                     textAnchor="middle"
                     fontSize="12"
                     className={`tabular transition-colors ${isHovered ? "fill-ink font-semibold" : "fill-chart-ink"}`}
                   >
-                    {formatQuarterLabel(d.quarter)}
+                    {formatQuarter(d.quarter).split(" ")[1]}
+                  </text>
+                </g>
+              );
+            })}
+
+            {/* Each year once, with a line up to each of its quarters, as in the end of life chart. */}
+            {quarterYears(data.map((d) => d.quarter)).map(({ year, start, count }) => {
+              const ends = [x(start), x(start + count - 1)];
+              const middle = (ends[0] + ends[1]) / 2;
+              const top = h - pad.bottom + 20;
+              const ticks = Array.from({ length: count }, (_, i) => `M${x(start + i)} ${top}v4`).join("");
+              return (
+                <g key={year} data-year={year}>
+                  <path
+                    d={`${ticks}M${ends[0]} ${top + 4}H${ends[1]}M${middle} ${top + 4}v4`}
+                    vectorEffect="non-scaling-stroke"
+                    className="fill-none stroke-muted"
+                  />
+                  <text x={middle} y={h - 4} textAnchor="middle" fontSize="12" className="tabular fill-chart-ink">
+                    {year}
                   </text>
                 </g>
               );

@@ -8,17 +8,30 @@ import { EolChart } from "@/components/EolChart";
 /** The height of a tile's body. Short windows get less, so the dashboard still fits without scrolling. */
 export const TILE_BODY = "md:h-[144px] md:[@media(min-height:760px)]:h-[200px]";
 
+/** The same height at the least, for a body that grows with what it holds. */
+const GROWING_BODY = "flex flex-col md:min-h-[144px] md:[@media(min-height:760px)]:min-h-[200px]";
+
 /** Days in Purgatory after which it is time to decide. */
 const DECIDE_AFTER = 30;
 
-function Tile({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+function Tile({
+  title,
+  right,
+  body = `${TILE_BODY} md:overflow-y-auto`,
+  children,
+}: {
+  title: string;
+  right?: ReactNode;
+  body?: string;
+  children: ReactNode;
+}) {
   return (
     <section className="card min-w-0 p-4">
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 className="display truncate text-[15px] leading-6">{title}</h2>
         {right}
       </div>
-      <div className={`${TILE_BODY} md:overflow-y-auto`}>{children}</div>
+      <div className={body}>{children}</div>
     </section>
   );
 }
@@ -69,12 +82,13 @@ export function DashboardTiles({ tiles }: { tiles: DashboardTilesData }): ReactN
     <div className="grid gap-4 md:grid-cols-2">
       <Tile
         title="EOL Summary"
+        body={GROWING_BODY}
         right={<Total total={endOfLife.total} href="/items?sort=offloaded&direction=asc" place="Inventory" />}
       >
         {endOfLife.total === 0 ? (
           <Empty>No end of life estimates.</Empty>
         ) : (
-          <EolChart timeline={endOfLife.timeline} />
+          <EolChart timeline={endOfLife.timeline} currentQuarter={endOfLife.currentQuarter} />
         )}
       </Tile>
       <Tile

@@ -93,7 +93,6 @@ export function PurgatorySkeleton() {
     <Skeleton className="space-y-4 sm:space-y-5">
       <div className={CONTROLS}>
         <SearchBone />
-        <Bone className="h-9 sm:hidden" />
         <Bone className="h-10 w-40 shrink-0 max-sm:hidden" />
       </div>
       <RowsBone />
@@ -135,7 +134,7 @@ export function WishlistSkeleton() {
 
 function ChartBone({ title }: { title: string }) {
   return (
-    <div className="card flex h-full min-h-0 flex-col p-4 sm:p-5">
+    <div className="card flex min-h-0 flex-col p-4 sm:p-5">
       <h2 className="display mb-3 text-lg">{title}</h2>
       <Bone className="min-h-[200px] flex-1 lg:min-h-0" />
     </div>
@@ -197,18 +196,21 @@ export function ItemSkeleton() {
 export function AccountSkeleton() {
   return (
     <Skeleton className="space-y-4">
-      <div className="card h-[910px] space-y-4 p-4 sm:h-[443px] sm:p-5">
-        <div className="flex flex-col items-center gap-4 sm:flex-row">
-          <Bone className="h-[62px] w-[62px] shrink-0" round="rounded-full" />
-          <Bone className="h-10 w-full sm:flex-1" />
+      <div className="card">
+        <h2 className="display flex min-h-[56px] items-center px-4 text-lg sm:px-5">Profile Options</h2>
+        <div className="space-y-3.5 px-4 pb-4 pt-1 sm:px-5 sm:pb-5">
+          <div className="flex flex-col items-center gap-4 sm:flex-row">
+            <Bone className="h-[62px] w-[62px] shrink-0" round="rounded-full" />
+            <Bone className="h-[218px] w-full sm:h-[61px] sm:flex-1" />
+          </div>
+          <Bone className="h-12 sm:h-9" />
         </div>
-        <Bone className="h-10" />
-        <Bone className="h-32" />
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="card h-[418px] lg:h-[366px]" />
-        <div className="card h-[82px] lg:h-[366px]" />
-      </div>
+      {["Data and Security", "Membership", "Preference Options"].map((title) => (
+        <div key={title} className="card">
+          <h2 className="display flex min-h-[56px] items-center px-4 text-lg sm:px-5">{title}</h2>
+        </div>
+      ))}
     </Skeleton>
   );
 }

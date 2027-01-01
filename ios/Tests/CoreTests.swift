@@ -309,6 +309,7 @@ final class ThemeTokensTests: XCTestCase {
             for surface in [T.paper, T.card] {
                 XCTAssertGreaterThanOrEqual(contrast(T.lineStrong[keyPath: mode], surface[keyPath: mode]), 3, "\(name) button edge")
             }
+            XCTAssertGreaterThanOrEqual(contrast(T.clayMark[keyPath: mode], T.card[keyPath: mode]), 3, "\(name) tab icon")
         }
     }
 
@@ -328,6 +329,7 @@ final class ThemeTokensTests: XCTestCase {
         assertRGB(ThemeTokens.accentSoft.light, (226, 237, 221))
         assertRGB(ThemeTokens.clay.light, (130, 66, 40))
         assertRGB(ThemeTokens.claySoft.light, (248, 233, 225))
+        assertRGB(ThemeTokens.clayMark.light, (174, 98, 63))
         assertRGB(ThemeTokens.danger.light, (160, 20, 20))
         assertRGB(ThemeTokens.dangerSoft.light, (252, 236, 234))
 

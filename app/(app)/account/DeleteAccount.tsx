@@ -3,16 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DELETE_CONFIRMATION } from "@/lib/account-privacy";
-import { IconExport, IconTrash } from "@/components/icons";
-import RestoreBackup from "./RestoreBackup";
-import RecentlyDeleted, { type DeletedEntry } from "./RecentlyDeleted";
+import { IconTrash } from "@/components/icons";
 
-interface PrivacySectionProps {
-  isPro: boolean;
-  deletedItems: DeletedEntry[];
-}
-
-export default function PrivacySection({ isPro, deletedItems }: PrivacySectionProps) {
+/** A button that deletes the account, after a typed confirmation. */
+export default function DeleteAccount() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -53,40 +47,15 @@ export default function PrivacySection({ isPro, deletedItems }: PrivacySectionPr
   };
 
   return (
-    <div className="mt-4 border-t border-line-soft pt-4">
-      <h2 className="display text-lg text-ink">Your data</h2>
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <a
-          href="/api/export?type=json"
-          download
-          className="btn-secondary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5"
-        >
-          <IconExport width={13} height={13} />
-          <span>Download my data</span>
-        </a>
-        <RestoreBackup />
-        {isPro ? (
-          <a
-            href="/api/export"
-            download
-            className="btn-secondary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5"
-          >
-            <IconExport width={13} height={13} />
-            <span>Export spreadsheets</span>
-          </a>
-        ) : null}
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="btn-secondary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 text-danger hover:bg-danger-soft hover:border-danger-line"
-        >
-          <IconTrash width={13} height={13} />
-          <span>Delete my account</span>
-        </button>
-      </div>
-
-      <RecentlyDeleted items={deletedItems} />
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="btn-secondary px-3.5 py-1.5 text-xs text-danger hover:bg-danger-soft hover:border-danger-line max-sm:w-full"
+      >
+        <IconTrash width={13} height={13} />
+        <span>Delete my account</span>
+      </button>
 
       {open ? (
         <div
@@ -137,6 +106,6 @@ export default function PrivacySection({ isPro, deletedItems }: PrivacySectionPr
           </div>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

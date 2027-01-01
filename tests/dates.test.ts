@@ -17,7 +17,7 @@ import {
   todayIn,
 } from "../lib/dates.ts";
 import { wishlistDaysWaiting } from "../lib/domain.ts";
-import { formatDate, formatDays, formatQuarter } from "../lib/format.ts";
+import { formatDate, formatDays, formatQuarter, quarterYears } from "../lib/format.ts";
 
 let passed = 0;
 let failed = 0;
@@ -94,6 +94,13 @@ const lateLA = new Date("2026-03-11T06:30:00Z");
 /* ------------------------------------------------------- formatQuarter */
 
 {
+  const runs = quarterYears(["Q4 2026", "Q1 2027", "Q3 2027", "Q1 2029"]);
+  eq("quarterYears groups quarters by year", JSON.stringify(runs), JSON.stringify([
+    { year: "2026", start: 0, count: 1 },
+    { year: "2027", start: 1, count: 2 },
+    { year: "2029", start: 3, count: 1 },
+  ]));
+  eq("quarterYears of nothing is nothing", quarterYears([]).length, 0);
   eq("formatQuarter handles null", formatQuarter(null), "—");
   eq("formatQuarter handles empty string", formatQuarter(""), "—");
   eq("formatQuarter Q1 from ISO", formatQuarter("2024-01-15"), "2024 Q1");
