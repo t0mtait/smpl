@@ -10,7 +10,7 @@ export default function PrivacyPage() {
         <ul>
           <li>Your email, name, password hash (never the password), profile picture, currency and timezone.</li>
           <li>Your items, categories, photos, wishlist and the decisions you make about it.</li>
-          <li>If you sign in with Google, the Google account ID and email.</li>
+          <li>If you sign in with Google or Apple, the account ID and email.</li>
           <li>For Pro, Stripe customer and subscription IDs. Card details stay with Stripe.</li>
           <li>
             If you create a share link, anyone who has it can see totals such as item counts and value. They
@@ -50,7 +50,7 @@ export default function PrivacyPage() {
           <li>A second storage provider, if one is set up, holds another copy of photos and backups.</li>
           <li>Stripe: payments.</li>
           <li>Resend: password reset email.</li>
-          <li>Google: only if you use it to sign in.</li>
+          <li>Google and Apple: only if you use them to sign in.</li>
           <li>
             Openverse: only if you turn on automatic photos. The item&apos;s name and brand are sent to search for
             a picture.

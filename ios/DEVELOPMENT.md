@@ -33,7 +33,7 @@ File names must be unique across all folders. After adding, moving or deleting a
 | `Widget/` | Home Screen widget | |
 | `Tests/` | tests for `Core`; `ServerTests` talks to the local server | |
 
-The app, share sheet and widget share the session cookie and a little data through the app group `group.app.smpl.ios`. Signing out must clear the cookie, reminders and widget data.
+The app, share sheet and widget share the session cookie and a little data through the app group `group.app.gosmpl.ios` and Keychain access group `app.gosmpl.ios.session`. Signing out must clear the cookie, reminders and widget data.
 
 Money and dates follow rules 5 and 6 in the root `CLAUDE.md`: a blank price is `null` and shows `—`, `0` is free, dates are local `YYYY-MM-DD`. Use `Money.parse` and `Formatters`; do not write new ones.
 
@@ -77,4 +77,4 @@ Known problems:
 ## What still needs a real iPhone or a paid Apple account
 
 - The camera.
-- TestFlight, the App Store and installing on a phone. The app group (`group.app.smpl.ios`), Sign in with Apple capability (`com.apple.developer.applesignin`), and Keychain Sharing access group (`SmplKeychainAccessGroup` in `Info.plist` plus matching Team ID in `Smpl.entitlements`) must be registered for the app, the share sheet and the widget.
+- Installing and testing on a real device via TestFlight (uploaded by `.github/workflows/ios-release.yml`).

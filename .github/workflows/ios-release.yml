@@ -1,0 +1,118 @@
+name: iOS Release
+
+# Builds, signs, and uploads GoSMPL to TestFlight / App Store Connect without a local Mac.
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "CFBundleVersion (leave empty to use GitHub run number)"
+        required: false
+        type: string
+      upload:
+        description: "Upload archive to App Store Connect / TestFlight"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    env:
+      DEVELOPMENT_TEAM: M642W76GB8
+      KEYCHAIN_NAME: smpl-release.keychain-db
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Apple Distribution signing keychain
+        env:
+          P12_B64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}
+          P12_PASS: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
+        run: |
+          KEYCHAIN_PASS=$(openssl rand -base64 24)
+          echo "::add-mask::$KEYCHAIN_PASS"
+          echo "KEYCHAIN_PASS=$KEYCHAIN_PASS" >> "$GITHUB_ENV"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_NAME"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_NAME"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_NAME"
+
+          echo "$P12_B64" | base64 --decode > /tmp/dist.p12
+          security import /tmp/dist.p12 -P "$P12_PASS" -A -t cert -f pkcs12 -k "$KEYCHAIN_NAME"
+          rm -f /tmp/dist.p12
+
+          security list-keychains -d user -s "$KEYCHAIN_NAME" login.keychain-db
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_NAME"
+          security find-identity -v -p codesigning "$KEYCHAIN_NAME"
+
+      - name: Fetch App Store provisioning profiles
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_P8_BASE64: ${{ secrets.ASC_PRIVATE_KEY_P8_BASE64 }}
+          APPLE_DIST_CERT_ID: ${{ secrets.APPLE_DIST_CERT_ID }}
+          EXPORT_OPTIONS_PLIST: build/ExportOptions.plist
+        run: |
+          mkdir -p build
+          python3 scripts/asc-profiles.py
+
+      - name: Archive Release build
+        env:
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          BUILD_NUMBER="${INPUT_BUILD_NUMBER:-${GITHUB_RUN_NUMBER}}"
+          echo "Archiving build $BUILD_NUMBER"
+          xcodebuild \
+            -project Smpl.xcodeproj \
+            -scheme Smpl \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Smpl.xcarchive \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
+            SMPL_PROFILE_APP="$SMPL_PROFILE_APP" \
+            SMPL_PROFILE_SHARE="$SMPL_PROFILE_SHARE" \
+            SMPL_PROFILE_WIDGET="$SMPL_PROFILE_WIDGET" \
+            archive
+
+      - name: Export IPA
+        run: |
+          xcodebuild \
+            -exportArchive \
+            -archivePath build/Smpl.xcarchive \
+            -exportPath build/export \
+            -exportOptionsPlist build/ExportOptions.plist
+
+      - name: Upload to App Store Connect
+        if: ${{ inputs.upload }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_P8_BASE64: ${{ secrets.ASC_PRIVATE_KEY_P8_BASE64 }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo "$ASC_PRIVATE_KEY_P8_BASE64" | base64 --decode > ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          chmod 600 ~/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8
+          xcrun altool --upload-app \
+            --type ios \
+            --file build/export/Smpl.ipa \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID"
+
+      - name: Clean up signing artifacts
+        if: always()
+        run: |
+          security delete-keychain "$KEYCHAIN_NAME" 2>/dev/null || true
+          rm -rf ~/.appstoreconnect/private_keys /tmp/dist.p12

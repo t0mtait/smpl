@@ -24,7 +24,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>app.smpl.ios</string>
+			<string>app.gosmpl.ios</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>smpl</string>
@@ -42,6 +42,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo of something you own.</string>
+	<key>SmplKeychainAccessGroup</key>
+	<string>$(AppIdentifierPrefix)app.gosmpl.ios.session</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
