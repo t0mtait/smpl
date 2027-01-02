@@ -2217,16 +2217,16 @@ try {
       await fivePage.setViewportSize({ width, height: 900 });
       await fivePage.goto(`${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
       await fivePage.waitForLoadState("networkidle");
-      await fivePage.getByText(/Showing 1–15 of 20 items/).waitFor();
+      await fivePage.getByText(/Showing 1–10 of 20 items/).waitFor();
       await until(async () => {
         const rows = await listed();
-        return rows.length === 15 && rows[0] === "Overdue 01" && rows[14] === "Overdue 15";
-      }, `${at}: page 1 is not Overdue 01..15`);
+        return rows.length === 10 && rows[0] === "Overdue 01" && rows[9] === "Overdue 10";
+      }, `${at}: page 1 is not Overdue 01..10`);
       if (width === 1440) {
         await fivePage.getByRole("button", { name: "Next", exact: true }).click();
         await until(
-          async () => (await listed()).join() === "Overdue 16,Due A,Due B,Due C,Due D",
-          `${at}: page 2 is not Overdue 16 + Due A..D`
+          async () => (await listed()).join() === "Overdue 11,Overdue 12,Overdue 13,Overdue 14,Overdue 15,Overdue 16,Due A,Due B,Due C,Due D",
+          `${at}: page 2 is not Overdue 11..16 + Due A..D`
         );
       }
     };
@@ -2235,7 +2235,7 @@ try {
       await until(async () => {
         const all = await listed();
         const text = await fivePage.locator("main").textContent();
-        return all.length === 15 && all[0] === "Overdue 01" && !/Showing 1–15 of 20 items/.test(text ?? "");
+        return all.length === 10 && all[0] === "Overdue 01" && !/Showing 1–10 of 20 items/.test(text ?? "");
       }, `${at}: the list is not everything`);
     };
     await dashboard(1440);
@@ -2246,7 +2246,7 @@ try {
     await eol.getByRole("link", { name: "Show in Inventory", exact: true }).click();
     await fivePage.waitForURL(`${base}/items?eol=this_quarter&sort=offloaded&direction=asc`);
     await bar.waitFor();
-    await fivePage.getByText(/Showing 1–15 of 20 items/).waitFor();
+    await fivePage.getByText(/Showing 1–10 of 20 items/).waitFor();
     for (const width of WIDTHS) {
       const at = `at ${width}px`;
       await onlyDue(width, at);
@@ -2636,7 +2636,7 @@ try {
   const sellItem = (id) => api(`/api/items/${id}/offload`, { disposition: "sold", amount: 1, date: "2025-01-01" });
 
   area("lists");
-  await step("every list shows 15 rows a page", async () => {
+  await step("every list shows 10 rows a page", async () => {
     for (let i = 1; i <= 16; i++) {
       const name = `Paged ${String(i).padStart(2, "0")}`;
       await addItem(name);
@@ -2663,9 +2663,9 @@ try {
           const over = await sideways(page);
           assert(over <= 0, `${url} scrolls sideways by ${over}px at ${width}px`);
         };
-        await shows(15, /Showing 1–15 of 16 items/);
+        await shows(10, /Showing 1–10 of 16 items/);
         await page.getByRole("button", { name: "Next", exact: true }).click();
-        await shows(1, /Showing 16–16 of 16 items/);
+        await shows(6, /Showing 11–16 of 16 items/);
       }
     }
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -2675,7 +2675,7 @@ try {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const url of LISTS) {
       await searchFor(page, url, "Paged");
-      await page.getByText(/Showing 1–15 of 16 items/).waitFor();
+      await page.getByText(/Showing 1–10 of 16 items/).waitFor();
       const first = page.getByRole("button", { name: /^Open Paged/ }).first();
       const { x, y } = await first.boundingBox();
       await page.mouse.move(x + 150, y + 20);
@@ -2686,7 +2686,7 @@ try {
       await page.getByRole("button", { name: /^Select Paged/ }).first().click();
       await page.getByText("2 selected", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Select all", exact: true }).click();
-      await page.getByText("15 selected", { exact: true }).waitFor();
+      await page.getByText("10 selected", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Cancel", exact: true }).click();
       await first.click();
       await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
@@ -2716,21 +2716,21 @@ try {
   await step("arrow keys paginate lists unless typing or in a dialog", async () => {
     for (const [url, searchId] of [["/items", "#q"], ["/wishlist", "#wishlist-q"]]) {
       await searchFor(page, url, "Paged");
-      await page.getByText(/Showing 1–15 of 16 items/).waitFor();
+      await page.getByText(/Showing 1–10 of 16 items/).waitFor();
       await page.locator(searchId).focus();
       await page.keyboard.press("ArrowRight");
-      await page.getByText(/Showing 1–15 of 16 items/).waitFor();
+      await page.getByText(/Showing 1–10 of 16 items/).waitFor();
       await page.locator(searchId).blur();
       await page.locator("tbody tr").first().getByTitle("Click to edit item").click();
       await page.getByRole("dialog").waitFor();
       await page.keyboard.press("ArrowRight");
-      await page.getByText(/Showing 1–15 of 16 items/).waitFor();
+      await page.getByText(/Showing 1–10 of 16 items/).waitFor();
       await page.keyboard.press("Escape");
       await page.getByRole("dialog").waitFor({ state: "detached" });
       await page.keyboard.press("ArrowRight");
-      await page.getByText(/Showing 16–16 of 16 items/).waitFor();
+      await page.getByText(/Showing 11–16 of 16 items/).waitFor();
       await page.keyboard.press("ArrowLeft");
-      await page.getByText(/Showing 1–15 of 16 items/).waitFor();
+      await page.getByText(/Showing 1–10 of 16 items/).waitFor();
     }
   });
 
@@ -2766,7 +2766,7 @@ try {
     await loading.waitFor();
     const bones = loading.locator("div.hidden > div.border-line-soft");
     const count = await bones.count();
-    assert(count === 15, `the skeleton has ${count} table rows`);
+    assert(count === 10, `the skeleton has ${count} table rows`);
     const bone = (await bones.first().boundingBox()).height;
     slow();
     await page.unroute(isPageData, handler);
