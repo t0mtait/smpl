@@ -10,7 +10,7 @@ struct SmplWidgets: WidgetBundle {
 
 struct WaitWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "app.smpl.ios.wait", provider: WaitProvider()) { entry in
+        StaticConfiguration(kind: "app.gosmpl.ios.wait", provider: WaitProvider()) { entry in
             WaitView(entry: entry)
                 .containerBackground(Theme.paper, for: .widget)
                 .widgetURL(URL(string: "smpl://wishlist"))

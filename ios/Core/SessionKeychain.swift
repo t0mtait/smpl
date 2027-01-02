@@ -127,7 +127,7 @@ struct KeychainOps {
 }
 
 final class KeychainSessionStore: SessionTokenStore {
-    static let service = "app.smpl.ios.session"
+    static let service = "app.gosmpl.ios.session"
 
     private let accessGroup: String?
     private let ops: KeychainOps

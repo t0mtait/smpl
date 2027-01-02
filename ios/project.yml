@@ -1,6 +1,6 @@
 name: Smpl
 options:
-  bundleIdPrefix: app.smpl
+  bundleIdPrefix: app.gosmpl
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
@@ -8,10 +8,11 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: M642W76GB8
     TARGETED_DEVICE_FAMILY: "1"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-    MARKETING_VERSION: "0.2.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
 schemes:
   Smpl:
     build:
@@ -40,7 +41,7 @@ targets:
       - target: SmplWidget
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.smpl.ios
+        PRODUCT_BUNDLE_IDENTIFIER: app.gosmpl.ios
         PRODUCT_NAME: Smpl
         GENERATE_INFOPLIST_FILE: false
         INFOPLIST_FILE: Smpl/Info.plist
@@ -49,6 +50,9 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: false
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: false
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: $(SMPL_PROFILE_APP)
   SmplShare:
     type: app-extension
     platform: iOS
@@ -62,10 +66,13 @@ targets:
       - path: Smpl/PrivacyInfo.xcprivacy
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.smpl.ios.share
+        PRODUCT_BUNDLE_IDENTIFIER: app.gosmpl.ios.share
         GENERATE_INFOPLIST_FILE: false
         INFOPLIST_FILE: Share/Info.plist
-        CODE_SIGN_ENTITLEMENTS: Smpl.entitlements
+        CODE_SIGN_ENTITLEMENTS: SmplExtension.entitlements
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: $(SMPL_PROFILE_SHARE)
   SmplWidget:
     type: app-extension
     platform: iOS
@@ -79,10 +86,13 @@ targets:
       - path: Smpl/PrivacyInfo.xcprivacy
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.smpl.ios.widget
+        PRODUCT_BUNDLE_IDENTIFIER: app.gosmpl.ios.widget
         GENERATE_INFOPLIST_FILE: false
         INFOPLIST_FILE: Widget/Info.plist
-        CODE_SIGN_ENTITLEMENTS: Smpl.entitlements
+        CODE_SIGN_ENTITLEMENTS: SmplExtension.entitlements
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: $(SMPL_PROFILE_WIDGET)
   SmplTests:
     type: bundle.unit-test
     platform: iOS
@@ -91,5 +101,5 @@ targets:
       - path: Tests
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.smpl.ios.tests
+        PRODUCT_BUNDLE_IDENTIFIER: app.gosmpl.ios.tests
         GENERATE_INFOPLIST_FILE: true

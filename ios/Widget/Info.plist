@@ -30,6 +30,8 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>SmplKeychainAccessGroup</key>
+	<string>$(AppIdentifierPrefix)app.gosmpl.ios.session</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Inter-Variable.ttf</string>

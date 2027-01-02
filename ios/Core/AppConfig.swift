@@ -5,7 +5,7 @@ import FoundationNetworking
 
 /// What the app, the share extension and the widget have in common.
 enum AppConfig {
-    static let appGroup = "group.app.smpl.ios"
+    static let appGroup = "group.app.gosmpl.ios"
     static let defaultServer = "https://gosmpl.app"
     static let serverKey = "smpl.serverURL"
 
