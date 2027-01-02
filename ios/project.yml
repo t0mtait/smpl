@@ -43,6 +43,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.gosmpl.ios
         PRODUCT_NAME: Smpl
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: false
         INFOPLIST_FILE: Smpl/Info.plist
         CODE_SIGN_ENTITLEMENTS: Smpl.entitlements
@@ -67,6 +68,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.gosmpl.ios.share
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: false
         INFOPLIST_FILE: Share/Info.plist
         CODE_SIGN_ENTITLEMENTS: SmplExtension.entitlements
@@ -87,6 +89,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.gosmpl.ios.widget
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: false
         INFOPLIST_FILE: Widget/Info.plist
         CODE_SIGN_ENTITLEMENTS: SmplExtension.entitlements
@@ -102,4 +105,5 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.gosmpl.ios.tests
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: true
