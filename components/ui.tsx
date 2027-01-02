@@ -347,10 +347,10 @@ export function QualityIcon({ quality }: { quality?: string | null }) {
 }
 
 /* ------------------------------------------------------------------
-   Pagination component — 15 items per page with page numbers & arrows
+   Pagination component — 10 items per page with page numbers & arrows
    ------------------------------------------------------------------ */
 
 /** Rows on one page of every list. */
-export const PAGE_SIZE = 15;
+export const PAGE_SIZE = 10;
 
 export { Pagination };

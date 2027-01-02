@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { paginationArrowDelta } from "@/lib/keyboard";
 
 /** Rows on one page of every list. Keep in sync with `PAGE_SIZE` in `components/ui.tsx`. */
-const DEFAULT_PAGE_SIZE = 15;
+const DEFAULT_PAGE_SIZE = 10;
 
 export function Pagination({
   currentPage,
